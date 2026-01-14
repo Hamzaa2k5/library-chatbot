@@ -12,6 +12,26 @@ dist/
 
 # Compiled Python bytecode
 *.py[cod]
+__pycache__/
+*.so
+.Python
+
+# Virtual environments
+venv/
+env/
+ENV/
+.venv
+
+# Django
+*.db
+*.sqlite3
+.env
+.env.local
+
+# IDE
+.vscode/
+*.swp
+*.swo
 
 # Log files
 *.log
