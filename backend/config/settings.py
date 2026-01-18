@@ -50,6 +50,11 @@ INSTALLED_APPS = [
     
     # Apps
     'health',
+    'accounts',
+    'catalog',
+    'circulation',
+    'holds',
+    'fines',
 ]
 
 MIDDLEWARE = [
