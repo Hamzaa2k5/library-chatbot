@@ -1,115 +1,124 @@
-# Backend Setup Guide
+# How to Set Up the Backend (for everyone)
 
-This guide helps team members set up the Django backend for local development.
+Follow these steps to get the backend running on your computer.
 
-## Prerequisites
+## What You Need First
 
-- Python 3.10+
+- Python 3.10 or higher
 - Git
-- Windows PowerShell or Linux/Mac terminal
+- Terminal (PowerShell on Windows, Terminal on Mac, any shell on Linux)
 
-## Setup Instructions
-
-### 1. Navigate to Backend Directory
+## Step 1: Go to Backend Folder
 
 ```bash
 cd backend
 ```
 
-### 2. Create and Activate Virtual Environment
+## Step 2: Create Virtual Environment
 
-**Windows (PowerShell):**
+This creates an isolated space for our project so Python packages don't conflict with other stuff.
+
+**Windows:**
 ```powershell
 python -m venv venv
 .\venv\Scripts\Activate.ps1
 ```
 
-**If activation is blocked (Windows):**
+**If you get an error about scripts being blocked:**
 ```powershell
 Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 .\venv\Scripts\Activate.ps1
 ```
 
-**Linux/Mac:**
+**Mac/Linux:**
 ```bash
 python -m venv venv
 source venv/bin/activate
 ```
 
-### 3. Install Dependencies
+When it works, you should see `(venv)` at the start of your terminal line.
+
+## Step 3: Install Packages
 
 ```bash
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-### 4. Run Migrations
+This downloads all the Django stuff and other packages we need.
+
+## Step 4: Set Up Database
 
 ```bash
 python manage.py migrate
 ```
 
-This creates the SQLite database and applies all initial migrations.
+This creates the database and sets up tables.
 
-### 5. Start Development Server
+## Step 5: Start the Server
 
 ```bash
 python manage.py runserver
 ```
 
-The server will start at `http://127.0.0.1:8000/`
+The server starts at `http://127.0.0.1:8000/`
 
-### 6. Access API Documentation
+## Step 6: Test It
 
-Open your browser and navigate to:
+Open your browser:
 
-- **Swagger UI**: http://127.0.0.1:8000/api/docs/
-- **Health Check**: http://127.0.0.1:8000/api/health/
-- **Admin Panel**: http://127.0.0.1:8000/admin/
+- **API Docs (Swagger):** http://127.0.0.1:8000/api/docs/ 
+  - You should see a Swagger UI with all the API endpoints
+  
+- **Health Check:** http://127.0.0.1:8000/api/health/
+  - Should show `{"status": "ok"}`
+  
+- **Admin Panel:** http://127.0.0.1:8000/admin/
+  - For managing data (we'll use this later)
 
-## Project Structure
+If these all load, you're good! ✅
+
+## Folder Layout
 
 ```
 backend/
-├── config/              # Main project configuration
-│   ├── settings.py     # Django settings
-│   ├── urls.py         # URL routing
-│   └── wsgi.py         # WSGI config
+├── config/              # Settings for the whole project
+│   ├── settings.py     # Django config
+│   ├── urls.py         # Routes
+│   └── wsgi.py         # Server stuff
 ├── health/             # Health check app
-│   ├── views.py        # API views
-│   ├── urls.py         # App URLs
-│   └── models.py       # Database models
-├── manage.py           # Django management script
-├── requirements.txt    # Python dependencies (pinned versions)
-├── venv/              # Virtual environment (DO NOT COMMIT)
-└── db.sqlite3         # SQLite database (DO NOT COMMIT)
+│   ├── views.py        # Endpoint code
+│   ├── urls.py         # App routes
+│   └── models.py       # Database tables
+├── manage.py           # Command tool
+├── requirements.txt    # List of packages
+├── venv/              # Virtual env (don't commit this)
+└── db.sqlite3         # Database file (don't commit this)
 ```
 
-## Key Configuration
+## Stop the Server
 
-- **DEBUG**: True (development only)
-- **CORS**: Enabled for all origins (development only)
-- **API Base**: All endpoints start with `/api/`
-- **Documentation**: Auto-generated Swagger docs at `/api/docs/`
+Press `Ctrl+C` in terminal
 
 ## Deactivate Virtual Environment
 
-When finished working:
+When you're done:
 
 ```bash
 deactivate
 ```
 
-## Troubleshooting
+## Common Problems
 
-| Issue | Solution |
-|-------|----------|
-| `command not found: django-admin` | Ensure venv is activated |
-| `Port 8000 already in use` | Change port: `python manage.py runserver 8001` |
-| `ModuleNotFoundError` | Reinstall deps: `pip install -r requirements.txt` |
+| Problem | Fix |
+|---------|-----|
+| `command not found: django-admin` | Make sure `(venv)` is showing in your terminal |
+| Port 8000 is busy | Run: `python manage.py runserver 8001` instead |
+| Missing package error | Run: `pip install -r requirements.txt` again |
+| Database error | Run: `python manage.py migrate` again |
 
-## Resources
+## Need More Info?
 
-- [Django 5.2 Docs](https://docs.djangoproject.com/en/5.2/)
+- [Django Docs](https://docs.djangoproject.com/en/5.2/)
 - [Django REST Framework](https://www.django-rest-framework.org/)
-- [drf-spectacular](https://drf-spectacular.readthedocs.io/)
+- Ask Arham or the team!

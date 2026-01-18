@@ -1,182 +1,146 @@
-# PR Instructions & Team Onboarding
+# Sprint Setup & Team Work Plan
 
-## Step 2: Create Pull Request on Bitbucket
+## Create the Pull Request
 
-**Go to:** https://bitbucket.org/curtincomputingprojects/dubai-t1-team-1/pull-requests/new?source=feature/arham-django-base
+Go here: https://bitbucket.org/curtincomputingprojects/dubai-t1-team-1/pull-requests/new?source=feature/arham-django-base
 
-**Fill in:**
-- **Source branch:** `feature/arham-django-base`
-- **Destination branch:** `dev`
-- **Title:** `feat: Django base with API docs, health endpoint, CORS`
-- **Description:**
+Create a PR:
+- From: `feature/arham-django-base`
+- To: `dev`
+- Title: `feat: Django base with API docs, health endpoint, CORS`
+- Description:
 ```
-Milestone 1 foundation:
-- Django 5.2 LTS with requirements.txt
-- API documentation (Swagger) at /api/docs/
-- Health check endpoint at /api/health/
-- CORS enabled for development
-- Backend setup guide in docs/backend_setup.md
+Backend foundation:
+- Django 5.2 LTS 
+- Swagger docs at /api/docs/
+- Health check at /api/health/
+- CORS enabled for dev
+- Setup guide in docs/backend_setup.md
 
-Team can now proceed with parallel feature work.
+Everyone can start building on this now.
 ```
 
-**Before clicking "Create":**
-- ✅ Merge strategy: Select **"Merge commit"** at merge time
-- ✅ Check: "Delete branch after merge"
-
-**Once approved and merged**, everyone needs to update their local dev:
-```bash
-git checkout dev
-git pull origin dev
-```
+When merging:
+- Use **Merge commit** (not squash)
+- Check "Delete branch after merge"
 
 ---
 
-## Step 3: Team Onboarding - Send to Backend Team
+## Getting Everyone on the Same Page
 
-**Message to send to Krish, Hanifa, Mohib, Hamza:**
-
-### ✅ Backend Baseline Setup (Run this now)
-
-The Django foundation is in `dev`. Get aligned:
+Tell Krish, Hanifa, Mohib, Hamza to do this:
 
 ```bash
-# Update dev locally
+# Get the latest code
 git checkout dev
 git pull origin dev
 
-# Go to backend
+# Go to backend folder
 cd backend
 
 # Create virtual environment
 python -m venv venv
 
 # Activate it
-# Windows PowerShell:
+# Windows:
 .\venv\Scripts\Activate.ps1
 
-# Linux/Mac:
+# Mac/Linux:
 source venv/bin/activate
 
-# Install dependencies
+# Install everything
 pip install -r requirements.txt
 
-# Run database migrations
+# Set up database
 python manage.py migrate
 
-# Start development server
+# Start server
 python manage.py runserver
 ```
 
-### Test Your Setup
+Check it works:
+- http://127.0.0.1:8000/api/health/ (should say "ok")
+- http://127.0.0.1:8000/api/docs/ (should show Swagger UI)
 
-Open browser:
-- **Health check:** http://127.0.0.1:8000/api/health/
-- **API docs:** http://127.0.0.1:8000/api/docs/
-
-Both should load without errors ✅
-
-### Documentation
-
-Full setup guide: [docs/backend_setup.md](../../docs/backend_setup.md)
+Full guide is in `docs/backend_setup.md`
 
 ---
 
-## Step 4: App Structure Decision
+## Next: Create the Apps Structure
 
-**Recommendation: Use `apps/` folder for organization**
-
-This creates a cleaner structure as the project grows:
-
-```
-backend/
-├── apps/
-│   ├── accounts/      # User accounts, profiles
-│   ├── catalog/       # Books, inventory, search
-│   ├── circulation/    # Loans, returns
-│   ├── holds/         # Book holds/reservations
-│   └── fines/         # Fines and fees
-├── config/
-├── health/
-├── manage.py
-└── requirements.txt
-```
-
-**Benefits:**
-- Clear separation of features
-- Easier for 7 people to work in parallel without conflicts
-- Scales well if project grows
-
----
-
-## Step 5: Create App Structure (Arham - do this before assigning features)
-
-Once your PR to dev is merged, run these from `backend/`:
+After the PR merges, Arham needs to create the folder structure. From `backend/`:
 
 ```bash
-# Create apps directory
+# Create apps folder
 mkdir apps
 
-# Create each app (while in backend/)
+# Create each app
 python manage.py startapp apps.accounts
 python manage.py startapp apps.catalog
 python manage.py startapp apps.circulation
 python manage.py startapp apps.holds
 python manage.py startapp apps.fines
 
-# Update settings.py INSTALLED_APPS to reference apps.* paths
+# Then update settings.py to add these to INSTALLED_APPS
 ```
 
-Then create a new PR: `feature/arham-app-structure` → `dev` with the new apps.
+This becomes its own PR: `feature/arham-app-structure` → `dev`
 
 ---
 
-## Sprint Work Assignment
+## Who Does What (Sprint Work)
 
-Once app structure is merged, team branches:
+### Mohib - Start Here (Models)
+- Branch: `feature/mohib-core-models`
+- Job: Build the database models for all apps
+- Needs: Nothing (start right away)
+- Unblocks: Everyone else
 
-### Mohib — Core Models (Most Urgent)
-- **Branch:** `feature/mohib-core-models`
-- **Task:** Create Django models for all apps (no business logic yet)
-- **Depends on:** Nothing (can start immediately)
-- **Blocks:** Auth, Catalog, Circulation work
+### Hamza - Login/Auth
+- Branch: `feature/hamza-auth-m1`
+- Job: 
+  - Login endpoint (get token)
+  - Refresh token endpoint
+  - `/api/me` (show current user)
+- Needs: Mohib's models first
 
-### Hamza — Auth & JWT
-- **Branch:** `feature/hamza-auth-m1`
-- **Task:** 
-  - JWT login endpoint
-  - Token refresh endpoint
-  - `/api/me` endpoint (current user)
-- **Depends on:** Mohib's models
+### Krish - Search & Books
+- Branch: `feature/krish-catalog-m1`
+- Job:
+  - `/api/catalog/search?q=...` (search for books)
+  - `/api/catalog/books/{id}` (get one book)
+  - Just reading data (no changes yet)
+- Needs: Mohib's models first
 
-### Krish — Catalog APIs
-- **Branch:** `feature/krish-catalog-m1`
-- **Task:**
-  - `/api/catalog/search?q=...`
-  - `/api/catalog/books/{id}`
-  - Read-only endpoints
-- **Depends on:** Mohib's models
+### Hanifa - Borrow/Return
+- Branch: `feature/hanifa-circulation-m1`
+- Job:
+  - `/api/loans/borrow` (borrow a book)
+  - `/api/loans/me` (see my loans)
+- Needs: Mohib + Hamza done first
 
-### Hanifa — Circulation Minimal
-- **Branch:** `feature/hanifa-circulation-m1`
-- **Task:**
-  - `/api/loans/borrow`
-  - `/api/loans/me`
-  - Basic borrow/return flow
-- **Depends on:** Mohib + Hamza
-
-### Navin/Shrey
-- **Status:** Paused (frontend work)
-- **Unblock:** Once auth + catalog endpoints exist
+### Navin & Shrey
+- Working on frontend stuff
+- Will start once auth + search endpoints work
 
 ---
 
-## Communication
+## Rules (Important!)
 
-- **All feature branches MUST use PR workflow** (no direct commits to dev/main)
-- **Each person owns their branch** - naming: `feature/{name}-{feature}`
-- **Merge commits only** - preserves history for supervision
-- **One feature per branch** - keep focused
-- **Request reviews** before merging
+- Everyone has their own branch - never push to dev or main
+- Use Pull Requests for everything
+- One person, one feature, one branch
+- Merge using merge commit (keeps history clean)
+- Ask for review before merging
 
-**Good luck with Milestone 1! You have 25% locked in, now the team can build safely.** 🚀
+---
+
+## Summary
+
+1. Arham opens PR to dev (Django foundation)
+2. Everyone pulls and tests
+3. Arham creates app structure (another PR)
+4. Mohib starts on models
+5. Everyone else waits then builds on top
+
+Let's go! 🚀
