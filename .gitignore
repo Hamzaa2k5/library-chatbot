@@ -27,6 +27,8 @@ ENV/
 *.sqlite3
 .env
 .env.local
+backend/.env
+backend/db.sqlite3
 
 # IDE
 .vscode/
