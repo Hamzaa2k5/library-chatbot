@@ -14,45 +14,48 @@ class LoginSerializer(TokenObtainPairSerializer):
         token['username'] = user.username
         token['email'] = user.email
         return token
+    
+    def validate(self, attrs):
+        """Override validate to ensure tokens are properly returned"""
+        data = super().validate(attrs)
+        return data
 
 
-class UserProfileSerializer(serializers.Serializer):
-    """Serializer for /api/me endpoint"""
-    id = serializers.IntegerField(source='user.id')
-    username = serializers.CharField(source='user.username')
-    email = serializers.CharField(source='user.email')
-    first_name = serializers.CharField(source='user.first_name')
-    last_name = serializers.CharField(source='user.last_name')
-    role = serializers.CharField()
+class UserProfileSerializer(serializers.ModelSerializer):
+    """Serializer for /api/me endpoint - serializes Profile with user info"""
+    id = serializers.SerializerMethodField()
+    username = serializers.SerializerMethodField()
+    email = serializers.SerializerMethodField()
+    first_name = serializers.SerializerMethodField()
+    last_name = serializers.SerializerMethodField()
 
-    def to_representation(self, instance):
-        """Convert Profile instance to dictionary"""
-        return {
-            'id': instance.user.id,
-            'username': instance.user.username,
-            'email': instance.user.email,
-            'first_name': instance.user.first_name,
-            'last_name': instance.user.last_name,
-            'role': instance.role,
-        }
+    class Meta:
+        model = Profile
+        fields = ['id', 'username', 'email', 'first_name', 'last_name', 'role']
+
+    def get_id(self, obj):
+        return obj.user.id
+
+    def get_username(self, obj):
+        return obj.user.username
+
+    def get_email(self, obj):
+        return obj.user.email
+
+    def get_first_name(self, obj):
+        return obj.user.first_name
+
+    def get_last_name(self, obj):
+        return obj.user.last_name
 
 
-class UserMeSerializer(serializers.Serializer):
+class UserMeSerializer(serializers.ModelSerializer):
     """Serializer for /api/me endpoint when user has no profile"""
-    id = serializers.IntegerField()
-    username = serializers.CharField()
-    email = serializers.CharField()
-    first_name = serializers.CharField()
-    last_name = serializers.CharField()
-    role = serializers.CharField(default="UNKNOWN")
+    role = serializers.SerializerMethodField()
 
-    def to_representation(self, instance):
-        """Convert User instance to dictionary with default role"""
-        return {
-            'id': instance.id,
-            'username': instance.username,
-            'email': instance.email,
-            'first_name': instance.first_name,
-            'last_name': instance.last_name,
-            'role': 'UNKNOWN',
-        }
+    class Meta:
+        model = User
+        fields = ['id', 'username', 'email', 'first_name', 'last_name', 'role']
+
+    def get_role(self, obj):
+        return 'UNKNOWN'
