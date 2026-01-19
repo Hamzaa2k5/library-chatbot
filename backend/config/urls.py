@@ -23,6 +23,7 @@ urlpatterns = [
     
     # API endpoints
     path('api/health/', include('health.urls')),
+    path('api/auth/', include('accounts.urls')),
     
     # API Documentation (Swagger)
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
