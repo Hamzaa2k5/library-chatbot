@@ -8,7 +8,7 @@ This document outlines the branching strategy for the Dubai T1 Capstone project.
 - **Purpose**: Production-ready, stable version of the system
 - **When to merge**: Only fully tested and approved sprint versions
 - **Rules**:
-  - ❌ No direct commits permitted
+  -  No direct commits permitted
   - Always reflects the most stable build available
   - Official reference version of the project
 
@@ -42,11 +42,11 @@ feature/<name>-<feature-description>
 - `feature/arham-borrowing-api`
 
 ### Rules
-- ✅ Branch from `dev`, not `main`
-- ✅ One feature/task per branch (keep focused)
-- ✅ Owner: Single team member
-- ✅ Branch name must include developer's name
-- ❌ No direct work on `main`, `dev`, or `version/sprint-x`
+-  Branch from `dev`, not `main`
+-  One feature/task per branch (keep focused)
+-  Owner: Single team member
+-  Branch name must include developer's name
+-  No direct work on `main`, `dev`, or `version/sprint-x`
 
 ## Workflow
 
@@ -93,6 +93,6 @@ Then create Pull Request: `version/sprint-1` → `main`
 
 ## Team Branches Status
 
-- `main` ✅ Created
-- `dev` ✅ Created
+- `main`  Created
+- `dev`  Created
 - Individual feature branches: To be created as features are assigned
