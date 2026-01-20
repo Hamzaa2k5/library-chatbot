@@ -8,11 +8,11 @@ This guide explains how to comprehensively test the LEXI library management back
 ## Test 1: Component & Model Testing
 
 ### What This Tests
-- ✅ Database integrity and migrations
-- ✅ All model creation and relationships
-- ✅ Serializers and data transformation
-- ✅ API endpoint configuration
-- ✅ Model statistics and counts
+-  Database integrity and migrations
+-  All model creation and relationships
+-  Serializers and data transformation
+-  API endpoint configuration
+-  Model statistics and counts
 
 ### How to Run
 ```powershell
@@ -22,9 +22,9 @@ cd backend
 
 ### Expected Output
 ```
-🎉 ALL TESTS PASSED - BACKEND IS WORKING CORRECTLY! 🎉
+ ALL TESTS PASSED - BACKEND IS WORKING CORRECTLY! 
 
-✅ Your backend is ready for:
+ Your backend is ready for:
    • JWT authentication endpoints
    • User profile management
    • Book catalog operations
@@ -34,10 +34,10 @@ cd backend
 ```
 
 ### What Success Looks Like
-- ✅ All 11 tests pass (100% success rate)
-- ✅ All models create successfully
-- ✅ All serializers work correctly
-- ✅ All endpoints are configured
+-  All 11 tests pass (100% success rate)
+-  All models create successfully
+-  All serializers work correctly
+-  All endpoints are configured
 
 ---
 
@@ -76,13 +76,13 @@ This script validates all 5 JWT endpoints from the testing guide:
 
 ### Expected Output
 ```
-✅ TEST 1 PASSED - Authorization header received
-✅ TEST 2 PASSED - Valid token accepted
-✅ TEST 3 PASSED - Token refresh successful
-✅ TEST 4 PASSED - Invalid token rejected (401)
-✅ TEST 5 PASSED - Missing token rejected (401)
+ TEST 1 PASSED - Authorization header received
+ TEST 2 PASSED - Valid token accepted
+ TEST 3 PASSED - Token refresh successful
+ TEST 4 PASSED - Invalid token rejected (401)
+ TEST 5 PASSED - Missing token rejected (401)
 
-✅ If all tests above show PASSED with green checkmarks,
+ If all tests above show PASSED with green checkmarks,
    then the JWT authentication system is working correctly!
 ```
 
@@ -173,10 +173,10 @@ Both should return 401 Unauthorized.
 3. All endpoints will be documented with interactive testing interface
 
 ### What You'll See
-- ✅ All available endpoints listed
-- ✅ Request/response schemas
-- ✅ Try-it-out functionality
-- ✅ Authentication support
+-  All available endpoints listed
+-  Request/response schemas
+-  Try-it-out functionality
+-  Authentication support
 
 ---
 
@@ -187,7 +187,7 @@ Both should return 401 Unauthorized.
 cd backend
 .\venv\Scripts\python.exe test_all_components.py
 ```
-✅ Verify all tests pass
+ Verify all tests pass
 
 ### Step 2: Start the Server
 ```powershell
@@ -201,13 +201,13 @@ Wait for: `Starting development server at http://127.0.0.1:8000/`
 cd backend
 .\test_endpoints_manual.ps1
 ```
-✅ Verify all 5 JWT tests pass
+ Verify all 5 JWT tests pass
 
 ### Step 4: Verify in Swagger UI
 ```
 Open: http://127.0.0.1:8000/api/docs/
 ```
-✅ Explore all endpoints and test manually
+ Explore all endpoints and test manually
 
 ### Step 5: Check Health Endpoint
 ```
@@ -251,15 +251,15 @@ Should return:
 
 | Component | Test File | Status |
 |-----------|-----------|--------|
-| Models (7 types) | `test_all_components.py` | ✅ AUTOMATED |
-| Serializers (2 types) | `test_all_components.py` | ✅ AUTOMATED |
-| Database Integrity | `test_all_components.py` | ✅ AUTOMATED |
-| JWT Login | `test_endpoints_manual.ps1` | ✅ MANUAL/AUTOMATED |
-| JWT Refresh | `test_endpoints_manual.ps1` | ✅ MANUAL/AUTOMATED |
-| User Profile | `test_endpoints_manual.ps1` | ✅ MANUAL/AUTOMATED |
-| Auth Errors (401) | `test_endpoints_manual.ps1` | ✅ MANUAL/AUTOMATED |
-| API Docs | Browser | ✅ MANUAL |
-| Health Check | Browser/curl | ✅ MANUAL |
+| Models (7 types) | `test_all_components.py` |  AUTOMATED |
+| Serializers (2 types) | `test_all_components.py` |  AUTOMATED |
+| Database Integrity | `test_all_components.py` |  AUTOMATED |
+| JWT Login | `test_endpoints_manual.ps1` |  MANUAL/AUTOMATED |
+| JWT Refresh | `test_endpoints_manual.ps1` |  MANUAL/AUTOMATED |
+| User Profile | `test_endpoints_manual.ps1` |  MANUAL/AUTOMATED |
+| Auth Errors (401) | `test_endpoints_manual.ps1` |  MANUAL/AUTOMATED |
+| API Docs | Browser |  MANUAL |
+| Health Check | Browser/curl |  MANUAL |
 
 ---
 
@@ -267,13 +267,13 @@ Should return:
 
 Your backend is **fully tested and ready** when:
 
-- ✅ `test_all_components.py` → **11/11 tests pass (100%)**
-- ✅ `test_endpoints_manual.ps1` → **5/5 JWT tests pass**
-- ✅ Browser → **Swagger UI loads at /api/docs/**
-- ✅ Browser → **Health endpoint returns 200 OK**
-- ✅ All serializers correctly transform data
-- ✅ All models create and relate properly
-- ✅ JWT tokens generate and validate correctly
+-  `test_all_components.py` → **11/11 tests pass (100%)**
+-  `test_endpoints_manual.ps1` → **5/5 JWT tests pass**
+-  Browser → **Swagger UI loads at /api/docs/**
+-  Browser → **Health endpoint returns 200 OK**
+-  All serializers correctly transform data
+-  All models create and relate properly
+-  JWT tokens generate and validate correctly
 
 ---
 

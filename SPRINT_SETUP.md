@@ -143,4 +143,4 @@ This becomes its own PR: `feature/arham-app-structure` → `dev`
 4. Mohib starts on models
 5. Everyone else waits then builds on top
 
-Let's go! 🚀
+Let's go! 
