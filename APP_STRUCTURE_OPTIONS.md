@@ -8,15 +8,15 @@ Put all our apps inside an `apps/` folder:
 
 ```
 backend/
-├── apps/
-│   ├── accounts/       (users, login stuff)
-│   ├── catalog/        (books, search)
-│   ├── circulation/     (loans, returns)
-│   ├── holds/          (book holds)
-│   └── fines/          (fees, penalties)
-├── config/
-├── health/
-└── manage.py
+ apps/
+    accounts/       (users, login stuff)
+    catalog/        (books, search)
+    circulation/     (loans, returns)
+    holds/          (book holds)
+    fines/          (fees, penalties)
+ config/
+ health/
+ manage.py
 ```
 
 Why this is better:
@@ -45,14 +45,14 @@ Put apps directly in backend:
 
 ```
 backend/
-├── accounts/
-├── catalog/
-├── circulation/
-├── holds/
-├── fines/
-├── config/
-├── health/
-└── manage.py
+ accounts/
+ catalog/
+ circulation/
+ holds/
+ fines/
+ config/
+ health/
+ manage.py
 ```
 
 Pros: Faster to set up, less nested folders
