@@ -24,6 +24,7 @@ urlpatterns = [
     
     # API endpoints
     path('api/health/', include('health.urls')),
+    path('api/loans/', include('circulation.urls')),
     
     # Auth endpoints
     path('api/auth/login/', LoginView.as_view(), name='login'),
