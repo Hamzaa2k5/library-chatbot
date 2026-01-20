@@ -66,3 +66,14 @@ def audit_link_copy(instance, actor=None, before=None, reason=""):
         after=_snapshot(instance),
         reason=reason,
     )
+
+
+def audit_replace(instance, actor=None, before=None, reason=""):
+    log_audit(
+        action=AuditLog.Action.REPLACE,
+        instance=instance,
+        actor=actor,
+        before=before,
+        after=_snapshot(instance),
+        reason=reason,
+    )

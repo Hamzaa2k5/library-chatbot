@@ -69,9 +69,16 @@ class SQLiteSearchBackend(SearchBackend):
         books = list(queryset)
 
         tokens = tokenize(q)
+        filter_terms = {
+            "title": title,
+            "author": author,
+            "subject": subject,
+            "year": year,
+            "format": format_value,
+        }
         scored_hits = []
         for book in books:
-            score, why = self._score_book(book, tokens, q)
+            score, why = self._score_book(book, tokens, q, filter_terms)
             scored_hits.append(
                 {
                     "book": book,
@@ -102,7 +109,7 @@ class SQLiteSearchBackend(SearchBackend):
             hits=scored_hits, facets=facets, suggestions=suggestions, total=len(scored_hits)
         )
 
-    def _score_book(self, book, tokens, q):
+    def _score_book(self, book, tokens, q, filter_terms):
         score = 0
         matched_fields = set()
         matched_terms = set()
@@ -146,6 +153,12 @@ class SQLiteSearchBackend(SearchBackend):
                 score += 1
                 matched_fields.add("subject")
                 matched_terms.add(term)
+
+        if not q:
+            for field, value in filter_terms.items():
+                if value:
+                    matched_fields.add(field)
+                    matched_terms.add(str(value))
 
         why = {
             "matched_fields": sorted(matched_fields),

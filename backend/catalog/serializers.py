@@ -127,6 +127,8 @@ class BookCreateUpdateSerializer(serializers.ModelSerializer):
     subjects = serializers.ListField(
         child=serializers.CharField(), required=False, allow_empty=True
     )
+    duplicate_action = serializers.CharField(write_only=True, required=False)
+    copy = serializers.DictField(write_only=True, required=False)
 
     class Meta:
         model = Book
@@ -143,6 +145,8 @@ class BookCreateUpdateSerializer(serializers.ModelSerializer):
             "call_number",
             "loan_rule",
             "subjects",
+            "duplicate_action",
+            "copy",
         ]
         read_only_fields = ["id"]
 
@@ -160,12 +164,16 @@ class BookCreateUpdateSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         subjects = validated_data.pop("subjects", [])
+        validated_data.pop("duplicate_action", None)
+        validated_data.pop("copy", None)
         book = super().create(validated_data)
         self._set_subjects(book, subjects)
         return book
 
     def update(self, instance, validated_data):
         subjects = validated_data.pop("subjects", None)
+        validated_data.pop("duplicate_action", None)
+        validated_data.pop("copy", None)
         book = super().update(instance, validated_data)
         self._set_subjects(book, subjects)
         return book

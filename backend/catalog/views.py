@@ -12,7 +12,7 @@ from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .audit import audit_create, audit_delete, audit_link_copy, audit_update
+from .audit import audit_create, audit_delete, audit_link_copy, audit_replace, audit_update
 from .isbn_provider import lookup_isbn
 from .models import AuditLog, Book, BookCopy, Branch, Shelf
 from .search import get_search_backend
@@ -90,26 +90,47 @@ class BookViewSet(viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
 
         isbn = serializer.validated_data.get("isbn")
-        if isbn and Book.objects.filter(isbn=isbn).exists():
-            existing = Book.objects.filter(isbn=isbn).first()
-            return Response(
-                {
-                    "error": "duplicate",
-                    "existing_book": {
-                        "id": existing.id,
-                        "title": existing.title,
-                        "author": existing.author,
-                        "isbn": existing.isbn,
-                    },
-                    "options": ["link_copy", "replace"],
-                },
-                status=status.HTTP_409_CONFLICT,
-            )
-
         title = serializer.validated_data.get("title", "")
         author = serializer.validated_data.get("author", "")
-        if Book.objects.filter(title__iexact=title, author__iexact=author).exists():
+        existing = None
+        if isbn:
+            existing = Book.objects.filter(isbn=isbn).first()
+        if not existing and title and author:
             existing = Book.objects.filter(title__iexact=title, author__iexact=author).first()
+        if existing:
+            action = (request.data.get("duplicate_action") or "").strip().lower()
+            if action == "replace":
+                before = _snapshot_book(existing)
+                update_data = serializer.validated_data.copy()
+                update_data.pop("duplicate_action", None)
+                update_data.pop("copy", None)
+                update_serializer = BookCreateUpdateSerializer(existing, data=update_data)
+                update_serializer.is_valid(raise_exception=True)
+                book = update_serializer.save()
+                audit_replace(book, actor=request.user, before=before)
+                detail = BookDetailSerializer(book, context={"similar_titles": []})
+                return Response(
+                    {"action": "replace", "book": detail.data},
+                    status=status.HTTP_200_OK,
+                )
+            if action == "link_copy":
+                copy_data = request.data.get("copy") or {}
+                if not isinstance(copy_data, dict):
+                    return Response(_error("invalid_copy_payload"), status=status.HTTP_400_BAD_REQUEST)
+                copy_data = copy_data.copy()
+                copy_data["book"] = existing.id
+                copy_serializer = BookCopyCreateUpdateSerializer(data=copy_data)
+                copy_serializer.is_valid(raise_exception=True)
+                copy = copy_serializer.save()
+                audit_link_copy(copy, actor=request.user)
+                return Response(
+                    {
+                        "action": "link_copy",
+                        "book": BookDetailSerializer(existing, context={"similar_titles": []}).data,
+                        "copy": BookCopySerializer(copy).data,
+                    },
+                    status=status.HTTP_201_CREATED,
+                )
             return Response(
                 {
                     "error": "duplicate",

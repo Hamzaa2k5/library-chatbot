@@ -56,6 +56,13 @@ class CatalogApiTests(TestCase):
         self.assertIn("facets", data)
         self.assertIn("why_this_result", data["results"][0])
 
+    def test_search_filters_include_why_this_result(self):
+        response = self.client.get("/api/v1/catalog/search/?title=Martian")
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(data["results"])
+        self.assertIn("title", data["results"][0]["why_this_result"]["matched_fields"])
+
     def test_search_zero_results_returns_suggestions(self):
         response = self.client.get("/api/v1/catalog/search/?q=Martan")
         self.assertEqual(response.status_code, 200)
@@ -97,6 +104,41 @@ class CatalogApiTests(TestCase):
         data = response.json()
         self.assertEqual(data["error"], "duplicate")
         self.assertIn("options", data)
+
+    def test_duplicate_resolution_link_copy(self):
+        self.client.force_authenticate(user=self.staff)
+        payload = {
+            "title": "Another",
+            "author": "A",
+            "isbn": "9780143127550",
+            "duplicate_action": "link_copy",
+            "copy": {
+                "barcode": "COPY-002",
+                "status": BookCopy.Status.ON_SHELF,
+                "branch": self.branch.id,
+                "shelf": self.shelf.id,
+            },
+        }
+        response = self.client.post("/api/v1/catalog/books/", payload, format="json")
+        self.assertEqual(response.status_code, 201)
+        data = response.json()
+        self.assertEqual(data["action"], "link_copy")
+        self.assertEqual(data["copy"]["barcode"], "COPY-002")
+
+    def test_duplicate_resolution_replace(self):
+        self.client.force_authenticate(user=self.staff)
+        payload = {
+            "title": "The Martian",
+            "author": "Andy Weir",
+            "isbn": "9780143127550",
+            "summary": "Updated summary",
+            "duplicate_action": "replace",
+        }
+        response = self.client.post("/api/v1/catalog/books/", payload, format="json")
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["action"], "replace")
+        self.assertEqual(data["book"]["summary"], "Updated summary")
 
     def test_feeds_trending_and_new_arrivals(self):
         self.client.force_authenticate(user=self.staff)
