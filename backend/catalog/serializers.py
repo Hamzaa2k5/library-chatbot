@@ -1,0 +1,171 @@
+from rest_framework import serializers
+
+from .models import Book, BookCopy, Branch, LoanRule, Shelf, Subject
+
+
+class SubjectSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Subject
+        fields = ["id", "name"]
+
+
+class BranchSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Branch
+        fields = ["id", "name"]
+
+
+class ShelfSerializer(serializers.ModelSerializer):
+    branch = BranchSerializer(read_only=True)
+
+    class Meta:
+        model = Shelf
+        fields = ["id", "branch", "code", "description", "range_start", "range_end"]
+
+
+class LoanRuleSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = LoanRule
+        fields = ["id", "name", "loan_period_days", "max_renewals", "notes"]
+
+
+class BookCopySerializer(serializers.ModelSerializer):
+    branch = BranchSerializer(read_only=True)
+    shelf = ShelfSerializer(read_only=True)
+
+    class Meta:
+        model = BookCopy
+        fields = [
+            "id",
+            "barcode",
+            "status",
+            "condition",
+            "branch",
+            "shelf",
+            "created_at",
+            "updated_at",
+        ]
+
+
+class BookCopyCreateUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = BookCopy
+        fields = ["id", "book", "barcode", "status", "condition", "branch", "shelf"]
+        read_only_fields = ["id"]
+
+
+class BookListSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    title = serializers.CharField()
+    author = serializers.CharField()
+    year = serializers.IntegerField(allow_null=True)
+    format = serializers.CharField(allow_blank=True)
+    isbn = serializers.CharField(allow_null=True, allow_blank=True)
+    summary = serializers.CharField()
+    subjects = SubjectSerializer(many=True)
+    availability_by_branch = serializers.DictField(child=serializers.DictField())
+    why_this_result = serializers.DictField()
+
+    def to_representation(self, instance):
+        book = instance["book"]
+        data = {
+            "id": book.id,
+            "title": book.title,
+            "author": book.author,
+            "year": book.year,
+            "format": book.format,
+            "isbn": book.isbn,
+            "summary": (book.summary or "")[:200],
+            "subjects": SubjectSerializer(book.subjects.all(), many=True).data,
+            "availability_by_branch": instance.get("availability_by_branch", {}),
+            "why_this_result": instance.get("why_this_result", {}),
+        }
+        return data
+
+
+class BookDetailSerializer(serializers.ModelSerializer):
+    subjects = SubjectSerializer(many=True, read_only=True)
+    loan_rule = LoanRuleSerializer(read_only=True)
+    copies = BookCopySerializer(many=True, read_only=True)
+    similar_titles = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Book
+        fields = [
+            "id",
+            "title",
+            "author",
+            "isbn",
+            "publisher",
+            "year",
+            "format",
+            "genre",
+            "summary",
+            "call_number",
+            "loan_rule",
+            "subjects",
+            "copies",
+            "created_at",
+            "updated_at",
+            "similar_titles",
+        ]
+
+    def get_similar_titles(self, obj):
+        items = self.context.get("similar_titles", [])
+        return [
+            {
+                "id": item.id,
+                "title": item.title,
+                "author": item.author,
+                "year": item.year,
+            }
+            for item in items
+        ]
+
+
+class BookCreateUpdateSerializer(serializers.ModelSerializer):
+    subjects = serializers.ListField(
+        child=serializers.CharField(), required=False, allow_empty=True
+    )
+
+    class Meta:
+        model = Book
+        fields = [
+            "id",
+            "title",
+            "author",
+            "isbn",
+            "publisher",
+            "year",
+            "format",
+            "genre",
+            "summary",
+            "call_number",
+            "loan_rule",
+            "subjects",
+        ]
+        read_only_fields = ["id"]
+
+    def _set_subjects(self, book, subjects):
+        if subjects is None:
+            return
+        subject_objs = []
+        for name in subjects:
+            cleaned = name.strip()
+            if not cleaned:
+                continue
+            subject, _ = Subject.objects.get_or_create(name=cleaned)
+            subject_objs.append(subject)
+        book.subjects.set(subject_objs)
+
+    def create(self, validated_data):
+        subjects = validated_data.pop("subjects", [])
+        book = super().create(validated_data)
+        self._set_subjects(book, subjects)
+        return book
+
+    def update(self, instance, validated_data):
+        subjects = validated_data.pop("subjects", None)
+        book = super().update(instance, validated_data)
+        self._set_subjects(book, subjects)
+        return book
