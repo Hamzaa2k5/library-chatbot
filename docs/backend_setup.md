@@ -76,24 +76,24 @@ Open your browser:
 - **Admin Panel:** http://127.0.0.1:8000/admin/
   - For managing data (we'll use this later)
 
-If these all load, you're good! ✅
+If these all load, you're good! 
 
 ## Folder Layout
 
 ```
 backend/
-├── config/              # Settings for the whole project
-│   ├── settings.py     # Django config
-│   ├── urls.py         # Routes
-│   └── wsgi.py         # Server stuff
-├── health/             # Health check app
-│   ├── views.py        # Endpoint code
-│   ├── urls.py         # App routes
-│   └── models.py       # Database tables
-├── manage.py           # Command tool
-├── requirements.txt    # List of packages
-├── venv/              # Virtual env (don't commit this)
-└── db.sqlite3         # Database file (don't commit this)
+ config/              # Settings for the whole project
+    settings.py     # Django config
+    urls.py         # Routes
+    wsgi.py         # Server stuff
+ health/             # Health check app
+    views.py        # Endpoint code
+    urls.py         # App routes
+    models.py       # Database tables
+ manage.py           # Command tool
+ requirements.txt    # List of packages
+ venv/              # Virtual env (don't commit this)
+ db.sqlite3         # Database file (don't commit this)
 ```
 
 ## Stop the Server
