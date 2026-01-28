@@ -1,0 +1,87 @@
+from django.conf import settings
+from django.db import transaction
+from django.utils import timezone
+
+from .models import Hold
+
+
+ACTIVE_STATUSES = [Hold.Status.QUEUED, Hold.Status.READY]
+
+
+def _pickup_deadline(now=None):
+    days = getattr(settings, "HOLD_PICKUP_DAYS", 3)
+    base = now or timezone.now()
+    return base + timezone.timedelta(days=days)
+
+
+def _ordered_active_holds(book):
+    return Hold.objects.filter(book=book, status__in=ACTIVE_STATUSES).order_by(
+        "created_at", "id"
+    )
+
+
+def get_queue_position(hold):
+    if hold.status not in ACTIVE_STATUSES:
+        return None
+    holds = list(_ordered_active_holds(hold.book).values_list("id", flat=True))
+    try:
+        return holds.index(hold.id) + 1
+    except ValueError:
+        return None
+
+
+def place_hold(user, book):
+    existing = Hold.objects.filter(
+        user=user, book=book, status__in=ACTIVE_STATUSES
+    ).first()
+    if existing:
+        raise ValueError("duplicate_hold")
+    return Hold.objects.create(user=user, book=book, status=Hold.Status.QUEUED)
+
+
+def cancel_hold(user, hold, allow_staff=False):
+    if hold.user_id != user.id and not (allow_staff and getattr(user, "is_staff", False)):
+        raise PermissionError("forbidden")
+    if hold.status in [Hold.Status.CANCELLED, Hold.Status.EXPIRED, Hold.Status.FULFILLED]:
+        return hold
+    with transaction.atomic():
+        was_ready = hold.status == Hold.Status.READY
+        hold.status = Hold.Status.CANCELLED
+        hold.pickup_deadline = None
+        hold.save(update_fields=["status", "pickup_deadline"])
+        if was_ready:
+            _promote_next_hold(hold.book)
+    return hold
+
+
+def process_copy_returned(copy, now=None):
+    return _promote_next_hold(copy.book, now=now)
+
+
+def _promote_next_hold(book, now=None):
+    next_hold = (
+        Hold.objects.filter(book=book, status=Hold.Status.QUEUED)
+        .order_by("created_at", "id")
+        .first()
+    )
+    if not next_hold:
+        return None
+    next_hold.status = Hold.Status.READY
+    next_hold.pickup_deadline = _pickup_deadline(now=now)
+    next_hold.save(update_fields=["status", "pickup_deadline"])
+    return next_hold
+
+
+def expire_overdue_holds(now=None):
+    current = now or timezone.now()
+    expired = []
+    overdue = Hold.objects.filter(
+        status=Hold.Status.READY, pickup_deadline__lt=current
+    ).order_by("pickup_deadline", "created_at", "id")
+    for hold in overdue:
+        with transaction.atomic():
+            hold.status = Hold.Status.EXPIRED
+            hold.save(update_fields=["status"])
+            expired.append(hold)
+            _promote_next_hold(hold.book, now=current)
+    return expired
