@@ -29,9 +29,15 @@ document.addEventListener("DOMContentLoaded", () => {
       themeIcon.className = theme === "dark" ? "bi bi-sun-fill" : "bi bi-moon-fill";
     }
   
-    // ---------------- AUTH (localStorage demo) ----------------
+    // ---------------- AUTH ----------------
+    const config = window.APP_CONFIG || {};
+    const API_BASE = config.apiBase || "http://127.0.0.1:8000";
+    const AUTH_MODE = config.authMode || "local";
     const USERS_KEY = "users";
-    const CURRENT_KEY = "currentUser";
+    const storageKeys = config.storage || {};
+    const CURRENT_KEY = storageKeys.currentUser || "currentUser";
+    const ACCESS_KEY = storageKeys.accessToken || "accessToken";
+    const REFRESH_KEY = storageKeys.refreshToken || "refreshToken";
   
     const signupForm = document.getElementById("signupForm");
     const loginForm = document.getElementById("loginForm");
@@ -55,11 +61,90 @@ document.addEventListener("DOMContentLoaded", () => {
       el.textContent = msg;
       el.classList.remove("d-none");
     }
-  
+
+    function setLoginPlaceholders() {
+      const emailEl = document.getElementById("loginEmail");
+      if (!emailEl) return;
+      if (AUTH_MODE === "api") {
+        emailEl.placeholder = "Username (or email if configured)";
+      }
+    }
+
+    async function refreshAccessToken() {
+      const refresh = localStorage.getItem(REFRESH_KEY);
+      if (!refresh) return null;
+      const res = await fetch(`${API_BASE}/api/auth/refresh/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh }),
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (data.access) {
+        localStorage.setItem(ACCESS_KEY, data.access);
+      }
+      return data.access || null;
+    }
+
+    async function apiFetch(path, options = {}) {
+      const headers = options.headers || {};
+      const token = localStorage.getItem(ACCESS_KEY);
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+      const res = await fetch(`${API_BASE}${path}`, {
+        ...options,
+        headers: {
+          "Content-Type": "application/json",
+          ...headers,
+        },
+      });
+      if (res.status !== 401 || options._retry) return res;
+      const refreshed = await refreshAccessToken();
+      if (!refreshed) return res;
+      return apiFetch(path, { ...options, _retry: true });
+    }
+
     // ---------- SIGNUP ----------
     if (signupForm) {
       signupForm.addEventListener("submit", (e) => {
         e.preventDefault();
+
+        if (AUTH_MODE === "api") {
+          const nameParts = name.split(" ");
+          const firstName = nameParts.shift() || "";
+          const lastName = nameParts.join(" ");
+          apiFetch("/api/auth/register/", {
+            method: "POST",
+            body: JSON.stringify({
+              username: email,
+              email,
+              password: pass,
+              first_name: firstName,
+              last_name: lastName,
+            }),
+          })
+            .then(async (res) => {
+              if (!res.ok) {
+                const data = await res.json().catch(() => ({}));
+                const msg =
+                  data.username?.[0] ||
+                  data.email?.[0] ||
+                  data.detail ||
+                  "Signup failed.";
+                throw new Error(msg);
+              }
+              return res.json();
+            })
+            .then(() => {
+              showAlert("signupAlert", "Account created! Redirecting to login...", "success");
+              setTimeout(() => (window.location.href = "login.html"), 900);
+            })
+            .catch((err) => {
+              showAlert("signupAlert", err.message || "Signup failed.", "danger");
+            });
+          return;
+        }
   
         const nameEl = document.getElementById("signupName");
         const emailEl = document.getElementById("signupEmail");
@@ -98,26 +183,77 @@ document.addEventListener("DOMContentLoaded", () => {
   
     // ---------- LOGIN ----------
     if (loginForm) {
+      setLoginPlaceholders();
       loginForm.addEventListener("submit", (e) => {
         e.preventDefault();
-  
+
         const emailEl = document.getElementById("loginEmail");
         const passEl = document.getElementById("loginPassword");
   
         const email = emailEl.value.trim().toLowerCase();
         const pass = passEl.value;
   
+        if (AUTH_MODE === "api") {
+          apiFetch("/api/auth/login/", {
+            method: "POST",
+            body: JSON.stringify({
+              username: email,
+              password: pass,
+            }),
+          })
+            .then(async (res) => {
+              if (!res.ok) {
+                const data = await res.json().catch(() => ({}));
+                const msg = data.detail || "Invalid username or password.";
+                throw new Error(msg);
+              }
+              return res.json();
+            })
+            .then((data) => {
+              localStorage.setItem(ACCESS_KEY, data.access || "");
+              localStorage.setItem(REFRESH_KEY, data.refresh || "");
+              return apiFetch("/api/me/", { method: "GET" });
+            })
+            .then(async (res) => {
+              if (!res.ok) {
+                throw new Error("Login succeeded but profile fetch failed.");
+              }
+              const profile = await res.json();
+              localStorage.setItem(CURRENT_KEY, JSON.stringify(profile));
+              showAlert("loginAlert", `Welcome ${profile.username || "user"}! Redirecting...`, "success");
+              setTimeout(() => (window.location.href = "index.html"), 900);
+            })
+            .catch((err) => {
+              showAlert("loginAlert", err.message || "Login failed.", "danger");
+            });
+          return;
+        }
+
         const users = getUsers();
         const user = users.find(u => u.email === email && u.pass === pass);
-  
+
         if (!user) {
           showAlert("loginAlert", "Invalid email or password.", "danger");
           return;
         }
-  
+
         localStorage.setItem(CURRENT_KEY, JSON.stringify(user));
         showAlert("loginAlert", `Welcome ${user.name}! Redirecting...`, "success");
         setTimeout(() => (window.location.href = "index.html"), 900);
+      });
+    }
+
+    const logoutBtn = document.getElementById("logoutBtn");
+    if (logoutBtn) {
+      const current = localStorage.getItem(CURRENT_KEY);
+      if (current) {
+        logoutBtn.classList.remove("d-none");
+      }
+      logoutBtn.addEventListener("click", () => {
+        localStorage.removeItem(ACCESS_KEY);
+        localStorage.removeItem(REFRESH_KEY);
+        localStorage.removeItem(CURRENT_KEY);
+        window.location.href = "login.html";
       });
     }
   });
