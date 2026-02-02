@@ -17,7 +17,7 @@ def borrow_view(request):
     """
     POST /api/loans/borrow
     Body: {"copy_id": <int>}
-    Creates a loan, sets due date (now + 14 days), marks copy as BORROWED.
+    Creates a loan, sets due date (now + 14 days), marks copy as LOANED.
     """
     copy_id = request.data.get("copy_id")
     if not copy_id:
@@ -31,7 +31,7 @@ def borrow_view(request):
     due_date = timezone.now() + timedelta(days=14)
     loan = Loan.objects.create(user=request.user, copy=copy, due_date=due_date)
 
-    copy.status = BookCopy.Status.BORROWED
+    copy.status = BookCopy.Status.LOANED
     copy.save(update_fields=["status"])
 
     serializer = LoanSerializer(loan)

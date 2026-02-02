@@ -1,0 +1,185 @@
+import json
+import os
+import time
+import urllib.error
+import urllib.request
+
+
+API_BASE = "http://127.0.0.1:8000"
+
+
+def _post(path, payload, token=None):
+    data = json.dumps(payload).encode("utf-8")
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(
+        f"{API_BASE}{path}",
+        data=data,
+        headers=headers,
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        body = resp.read().decode("utf-8")
+        if not body:
+            return resp.status, {}
+        try:
+            return resp.status, json.loads(body)
+        except json.JSONDecodeError:
+            return resp.status, {}
+
+
+def _get_json(path, token=None):
+    headers = {}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(f"{API_BASE}{path}", headers=headers, method="GET")
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        body = resp.read().decode("utf-8")
+        if not body:
+            return resp.status, {}
+        try:
+            return resp.status, json.loads(body)
+        except json.JSONDecodeError:
+            return resp.status, {}
+
+
+def _get_raw(path, token=None):
+    headers = {}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(f"{API_BASE}{path}", headers=headers, method="GET")
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        return resp.status, resp.read()
+
+
+def _ensure_admin_user(username, password, email):
+    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+    try:
+        import django
+        django.setup()
+        from django.contrib.auth import get_user_model
+        User = get_user_model()
+        user, created = User.objects.get_or_create(
+            username=username,
+            defaults={"email": email},
+        )
+        if created or not user.is_staff or not user.is_superuser:
+            user.is_staff = True
+            user.is_superuser = True
+            user.set_password(password)
+            user.save()
+    except Exception:
+        # If ORM setup fails, skip admin creation and let login fail.
+        pass
+
+
+def main():
+    unique = str(int(time.time()))
+    username = f"smoke_{unique}"
+    email = f"{username}@example.com"
+    password = "SmokePass123"
+    admin_user = "admin_smoke"
+    admin_pass = "AdminPass123"
+    admin_email = "admin_smoke@example.com"
+
+    _ensure_admin_user(admin_user, admin_pass, admin_email)
+
+    print("1) Register (student)...")
+    status, _ = _post("/api/auth/register/", {
+        "username": username,
+        "email": email,
+        "password": password,
+    })
+    print("   status:", status)
+
+    print("2) Login (student)...")
+    status, login = _post("/api/auth/login/", {
+        "username": username,
+        "password": password,
+    })
+    print("   status:", status)
+    access = login.get("access")
+    if not access:
+        raise SystemExit("No access token returned for student.")
+
+    print("3) /api/me ...")
+    status, me = _get_json("/api/me/", token=access)
+    print("   status:", status, "user:", me.get("username"))
+
+    print("4) Login (admin)...")
+    status, admin_login = _post("/api/auth/login/", {
+        "username": admin_user,
+        "password": admin_pass,
+    })
+    print("   status:", status)
+    admin_access = admin_login.get("access")
+    if not admin_access:
+        raise SystemExit("No access token returned for admin.")
+
+    print("5) Create book (admin)...")
+    book_payload = {
+        "title": f"Smoke Book {unique}",
+        "author": "Smoke Tester",
+        "isbn": f"978000{unique[-7:]}",
+        "format": "Paperback",
+        "summary": "Smoke test book",
+    }
+    status, book = _post("/api/v1/catalog/books/", book_payload, token=admin_access)
+    print("   status:", status, "book_id:", book.get("id"))
+    book_id = book.get("id")
+
+    print("6) Create copy (admin)...")
+    copy_payload = {
+        "barcode": f"SMOKE-{unique}",
+        "status": "ON_SHELF",
+        "condition": "New",
+    }
+    status, copy = _post(f"/api/v1/catalog/books/{book_id}/copies/", copy_payload, token=admin_access)
+    print("   status:", status, "copy_id:", copy.get("id"))
+    copy_id = copy.get("id")
+
+    print("7) Get copy (admin)...")
+    status, _ = _get_json(f"/api/v1/catalog/copies/{copy_id}/", token=admin_access)
+    print("   status:", status)
+
+    print("8) Catalog search...")
+    status, search = _get_json("/api/v1/catalog/search/?q=Smoke")
+    print("   status:", status, "total:", search.get("meta", {}).get("total"))
+
+    print("9) New arrivals & trending...")
+    status, _ = _get_json("/api/v1/catalog/feeds/new-arrivals/")
+    print("   new arrivals status:", status)
+    status, _ = _get_json("/api/v1/catalog/feeds/trending/")
+    print("   trending status:", status)
+
+    print("10) Scan + ISBN lookup...")
+    status, _ = _get_json(f"/api/v1/catalog/scan/?code=SMOKE-{unique}")
+    print("   scan status:", status)
+    status, _ = _get_json("/api/v1/catalog/isbn-lookup/?isbn=9780143127550")
+    print("   isbn lookup status:", status)
+
+    print("11) Borrow (student) + my loans...")
+    status, _ = _post("/api/loans/borrow/", {"copy_id": copy_id}, token=access)
+    print("   borrow status:", status)
+    status, loans = _get_json("/api/loans/me/", token=access)
+    print("   my loans status:", status, "count:", len(loans))
+
+    print("12) API schema + docs + health...")
+    status, _ = _get_json("/api/schema/")
+    print("   schema status:", status)
+    status, _ = _get_raw("/api/docs/")
+    print("   docs status:", status)
+    status, health = _get_json("/api/health/")
+    print("   health status:", status, "health:", health.get("status"))
+
+    print("Smoke test OK")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8") if exc.fp else ""
+        print("HTTPError", exc.code, body)
+        raise
