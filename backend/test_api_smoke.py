@@ -159,10 +159,10 @@ def main():
     status, _ = _get_json("/api/v1/catalog/isbn-lookup/?isbn=9780143127550")
     print("   isbn lookup status:", status)
 
-    print("11) Borrow (student) + my loans...")
-    status, _ = _post("/api/loans/borrow/", {"copy_id": copy_id}, token=access)
+    print("11) Borrow (admin) + my loans (admin)...")
+    status, _ = _post("/api/loans/borrow/", {"copy_id": copy_id}, token=admin_access)
     print("   borrow status:", status)
-    status, loans = _get_json("/api/loans/me/", token=access)
+    status, loans = _get_json("/api/loans/me/", token=admin_access)
     print("   my loans status:", status, "count:", len(loans))
 
     print("12) API schema + docs + health...")
