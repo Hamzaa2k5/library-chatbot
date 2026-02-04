@@ -19,14 +19,21 @@ def _post(path, payload, token=None):
         headers=headers,
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=10) as resp:
-        body = resp.read().decode("utf-8")
-        if not body:
-            return resp.status, {}
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            body = resp.read().decode("utf-8")
+            if not body:
+                return resp.status, {}
+            try:
+                return resp.status, json.loads(body)
+            except json.JSONDecodeError:
+                return resp.status, {}
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8") if exc.fp else ""
         try:
-            return resp.status, json.loads(body)
+            return exc.code, json.loads(body) if body else {}
         except json.JSONDecodeError:
-            return resp.status, {}
+            return exc.code, {"detail": body}
 
 
 def _get_json(path, token=None):
@@ -34,14 +41,21 @@ def _get_json(path, token=None):
     if token:
         headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(f"{API_BASE}{path}", headers=headers, method="GET")
-    with urllib.request.urlopen(req, timeout=10) as resp:
-        body = resp.read().decode("utf-8")
-        if not body:
-            return resp.status, {}
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            body = resp.read().decode("utf-8")
+            if not body:
+                return resp.status, {}
+            try:
+                return resp.status, json.loads(body)
+            except json.JSONDecodeError:
+                return resp.status, {}
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8") if exc.fp else ""
         try:
-            return resp.status, json.loads(body)
+            return exc.code, json.loads(body) if body else {}
         except json.JSONDecodeError:
-            return resp.status, {}
+            return exc.code, {"detail": body}
 
 
 def _get_raw(path, token=None):
@@ -93,6 +107,14 @@ def main():
     })
     print("   status:", status)
 
+    print("1b) Register duplicate username (expect 400)...")
+    status, dup = _post("/api/auth/register/", {
+        "username": username,
+        "email": f"dup_{email}",
+        "password": password,
+    })
+    print("   status:", status, "detail:", dup.get("username") or dup.get("detail"))
+
     print("2) Login (student)...")
     status, login = _post("/api/auth/login/", {
         "username": username,
@@ -106,6 +128,17 @@ def main():
     print("3) /api/me ...")
     status, me = _get_json("/api/me/", token=access)
     print("   status:", status, "user:", me.get("username"))
+
+    print("2b) Login wrong password (expect 401)...")
+    status, _ = _post("/api/auth/login/", {
+        "username": username,
+        "password": "WrongPass123",
+    })
+    print("   status:", status)
+
+    print("3b) Refresh token...")
+    status, refresh = _post("/api/auth/refresh/", {"refresh": login.get("refresh")})
+    print("   status:", status, "access:", bool(refresh.get("access")))
 
     print("4) Login (admin)...")
     status, admin_login = _post("/api/auth/login/", {
@@ -129,6 +162,10 @@ def main():
     print("   status:", status, "book_id:", book.get("id"))
     book_id = book.get("id")
 
+    print("5b) Create duplicate book (expect 409)...")
+    status, dup_book = _post("/api/v1/catalog/books/", book_payload, token=admin_access)
+    print("   status:", status, "error:", dup_book.get("error"))
+
     print("6) Create copy (admin)...")
     copy_payload = {
         "barcode": f"SMOKE-{unique}",
@@ -141,6 +178,10 @@ def main():
 
     print("7) Get copy (admin)...")
     status, _ = _get_json(f"/api/v1/catalog/copies/{copy_id}/", token=admin_access)
+    print("   status:", status)
+
+    print("7b) Create copy as student (expect 403)...")
+    status, _ = _post(f"/api/v1/catalog/books/{book_id}/copies/", copy_payload, token=access)
     print("   status:", status)
 
     print("8) Catalog search...")
@@ -164,6 +205,24 @@ def main():
     print("   borrow status:", status)
     status, loans = _get_json("/api/loans/me/", token=admin_access)
     print("   my loans status:", status, "count:", len(loans))
+
+    print("11b) Borrow as student (expect 403)...")
+    status, _ = _post("/api/loans/borrow/", {"copy_id": copy_id}, token=access)
+    print("   status:", status)
+
+    if loans:
+        loan_id = loans[0].get("id")
+        print("11c) Renew loan (admin user)...")
+        status, _ = _post(f"/api/loans/loans/{loan_id}/renew/", {}, token=admin_access)
+        print("   status:", status)
+
+        print("11d) Return loan (admin user)...")
+        status, _ = _post(f"/api/loans/loans/{loan_id}/return/", {}, token=admin_access)
+        print("   status:", status)
+
+        print("11e) Return again (expect 400)...")
+        status, _ = _post(f"/api/loans/loans/{loan_id}/return/", {}, token=admin_access)
+        print("   status:", status)
 
     print("12) API schema + docs + health...")
     status, _ = _get_json("/api/schema/")
