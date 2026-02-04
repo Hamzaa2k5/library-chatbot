@@ -170,6 +170,16 @@
               </a>
             </div>
 
+            <form id="homeSearchForm" class="mt-4">
+              <div class="input-group input-group-lg">
+                <input id="homeSearchInput" class="form-control" type="search" placeholder="Search by title, author, subject..." aria-label="Search catalog">
+                <button class="btn btn-outline-primary" type="submit">
+                  <i class="bi bi-search me-1"></i>Search
+                </button>
+              </div>
+              <div class="form-text">Search results will show below.</div>
+            </form>
+
             <div class="d-flex flex-wrap gap-3 mt-4 text-body-secondary">
               <span><i class="bi bi-shield-check me-1"></i>Secure</span>
               <span><i class="bi bi-search me-1"></i>Quick Search</span>
@@ -232,6 +242,14 @@
           <p class="text-body-secondary mb-0">Everything needed for a smooth library workflow.</p>
         </div>
 
+        <div class="row mb-4">
+          <div class="col-12">
+            <h5 class="fw-semibold mb-3">Search Results</h5>
+            <div id="homeSearchResults" class="row g-3"></div>
+            <div id="homeSearchEmpty" class="text-body-secondary small d-none">No results yet.</div>
+          </div>
+        </div>
+
         <div class="row g-3">
           <div class="col-md-6 col-lg-4">
             <div class="soft-card bg-body p-4 h-100">
@@ -281,6 +299,30 @@
             </div>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- NEW ARRIVALS -->
+    <section id="new-arrivals" class="section">
+      <div class="container">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+          <h3 class="fw-bold mb-0">New Arrivals</h3>
+          <span class="text-body-secondary small">Latest additions</span>
+        </div>
+        <div id="newArrivalsList" class="row g-3"></div>
+        <div id="newArrivalsEmpty" class="text-body-secondary small d-none">No new arrivals yet.</div>
+      </div>
+    </section>
+
+    <!-- TRENDING -->
+    <section id="trending" class="section">
+      <div class="container">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+          <h3 class="fw-bold mb-0">Trending</h3>
+          <span class="text-body-secondary small">Popular in the last 30 days</span>
+        </div>
+        <div id="trendingList" class="row g-3"></div>
+        <div id="trendingEmpty" class="text-body-secondary small d-none">No trending items yet.</div>
       </div>
     </section>
 
