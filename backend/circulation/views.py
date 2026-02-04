@@ -89,6 +89,11 @@ def my_loans_view(request):
 @api_view(["POST"])
 @permission_classes([IsAdminUser])
 def borrow_view(request):
+    """
+    POST /api/loans/borrow
+    Body: {"copy_id": <int>}
+    Creates a loan, sets due date (now + 14 days), marks copy as LOANED.
+    """
     copy_id = request.data.get("copy_id")
     if not copy_id:
         return Response({"detail": "copy_id is required"}, status=status.HTTP_400_BAD_REQUEST)
