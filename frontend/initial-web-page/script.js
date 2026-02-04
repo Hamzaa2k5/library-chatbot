@@ -110,6 +110,16 @@ document.addEventListener("DOMContentLoaded", () => {
       signupForm.addEventListener("submit", (e) => {
         e.preventDefault();
 
+        const nameEl = document.getElementById("signupName");
+        const emailEl = document.getElementById("signupEmail");
+        const passEl = document.getElementById("signupPassword");
+        const confirmEl = document.getElementById("signupConfirm");
+  
+        const name = nameEl.value.trim();
+        const email = emailEl.value.trim().toLowerCase();
+        const pass = passEl.value;
+        const confirm = confirmEl.value;
+
         if (AUTH_MODE === "api") {
           const nameParts = name.split(" ");
           const firstName = nameParts.shift() || "";
@@ -145,16 +155,6 @@ document.addEventListener("DOMContentLoaded", () => {
             });
           return;
         }
-  
-        const nameEl = document.getElementById("signupName");
-        const emailEl = document.getElementById("signupEmail");
-        const passEl = document.getElementById("signupPassword");
-        const confirmEl = document.getElementById("signupConfirm");
-  
-        const name = nameEl.value.trim();
-        const email = emailEl.value.trim().toLowerCase();
-        const pass = passEl.value;
-        const confirm = confirmEl.value;
   
         if (pass.length < 6) {
           showAlert("signupAlert", "Password must be at least 6 characters.", "danger");
@@ -256,5 +256,86 @@ document.addEventListener("DOMContentLoaded", () => {
         window.location.href = "login.html";
       });
     }
+
+    // ---------------- HOME INTEGRATION ----------------
+    const searchForm = document.getElementById("homeSearchForm");
+    const searchInput = document.getElementById("homeSearchInput");
+    const searchResults = document.getElementById("homeSearchResults");
+    const searchEmpty = document.getElementById("homeSearchEmpty");
+    const newArrivalsList = document.getElementById("newArrivalsList");
+    const newArrivalsEmpty = document.getElementById("newArrivalsEmpty");
+    const trendingList = document.getElementById("trendingList");
+    const trendingEmpty = document.getElementById("trendingEmpty");
+
+    function clearList(container) {
+      if (container) container.innerHTML = "";
+    }
+
+    function renderBooks(container, books, emptyEl) {
+      if (!container) return;
+      clearList(container);
+      if (!books || books.length === 0) {
+        if (emptyEl) emptyEl.classList.remove("d-none");
+        return;
+      }
+      if (emptyEl) emptyEl.classList.add("d-none");
+      books.slice(0, 6).forEach((item) => {
+        const book = item.book || item;
+        const title = book.title || "Untitled";
+        const author = book.author || "Unknown";
+        const year = book.year ? ` (${book.year})` : "";
+        const card = document.createElement("div");
+        card.className = "col-md-6 col-lg-4";
+        card.innerHTML = `
+          <div class="soft-card bg-body p-3 h-100">
+            <div class="fw-semibold">${title}${year}</div>
+            <div class="text-body-secondary small">${author}</div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function fetchNewArrivals() {
+      apiFetch("/api/v1/catalog/feeds/new-arrivals/", { method: "GET" })
+        .then((res) => res.ok ? res.json() : Promise.reject())
+        .then((data) => renderBooks(newArrivalsList, data.results || [], newArrivalsEmpty))
+        .catch(() => {
+          if (newArrivalsEmpty) newArrivalsEmpty.classList.remove("d-none");
+        });
+    }
+
+    function fetchTrending() {
+      apiFetch("/api/v1/catalog/feeds/trending/", { method: "GET" })
+        .then((res) => res.ok ? res.json() : Promise.reject())
+        .then((data) => renderBooks(trendingList, data.results || [], trendingEmpty))
+        .catch(() => {
+          if (trendingEmpty) trendingEmpty.classList.remove("d-none");
+        });
+    }
+
+    function searchCatalog(query) {
+      if (!query) {
+        renderBooks(searchResults, [], searchEmpty);
+        return;
+      }
+      const url = `/api/v1/catalog/search/?q=${encodeURIComponent(query)}`;
+      apiFetch(url, { method: "GET" })
+        .then((res) => res.ok ? res.json() : Promise.reject())
+        .then((data) => renderBooks(searchResults, data.results || [], searchEmpty))
+        .catch(() => {
+          if (searchEmpty) searchEmpty.classList.remove("d-none");
+        });
+    }
+
+    if (searchForm && searchInput && searchResults) {
+      searchForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        searchCatalog(searchInput.value.trim());
+      });
+    }
+
+    if (newArrivalsList) fetchNewArrivals();
+    if (trendingList) fetchTrending();
   });
   
