@@ -34,3 +34,25 @@ class Hold(models.Model):
                 name="unique_active_hold_per_user_book",
             )
         ]
+
+
+class HoldNotification(models.Model):
+    class Event(models.TextChoices):
+        READY = "HOLD_READY", "Hold ready"
+        EXPIRED = "HOLD_EXPIRED", "Hold expired"
+
+    hold = models.ForeignKey(Hold, on_delete=models.CASCADE, related_name="notifications")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="hold_notifications"
+    )
+    event_type = models.CharField(max_length=20, choices=Event.choices)
+    payload = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["hold", "event_type"],
+                name="unique_hold_notification_event",
+            )
+        ]

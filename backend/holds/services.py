@@ -1,8 +1,8 @@
 from django.conf import settings
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from .models import Hold
+from .models import Hold, HoldNotification
 
 
 ACTIVE_STATUSES = [Hold.Status.QUEUED, Hold.Status.READY]
@@ -69,6 +69,7 @@ def _promote_next_hold(book, now=None):
     next_hold.status = Hold.Status.READY
     next_hold.pickup_deadline = _pickup_deadline(now=now)
     next_hold.save(update_fields=["status", "pickup_deadline"])
+    _notify_ready(next_hold)
     return next_hold
 
 
@@ -83,5 +84,43 @@ def expire_overdue_holds(now=None):
             hold.status = Hold.Status.EXPIRED
             hold.save(update_fields=["status"])
             expired.append(hold)
+            _notify_expired(hold)
             _promote_next_hold(hold.book, now=current)
     return expired
+
+
+def _notify_ready(hold):
+    payload = {
+        "hold_id": hold.id,
+        "book_id": hold.book_id,
+        "book_title": hold.book.title,
+        "pickup_deadline": hold.pickup_deadline.isoformat()
+        if hold.pickup_deadline
+        else None,
+    }
+    try:
+        HoldNotification.objects.create(
+            hold=hold,
+            user=hold.user,
+            event_type=HoldNotification.Event.READY,
+            payload=payload,
+        )
+    except IntegrityError:
+        return None
+
+
+def _notify_expired(hold):
+    payload = {
+        "hold_id": hold.id,
+        "book_id": hold.book_id,
+        "book_title": hold.book.title,
+    }
+    try:
+        HoldNotification.objects.create(
+            hold=hold,
+            user=hold.user,
+            event_type=HoldNotification.Event.EXPIRED,
+            payload=payload,
+        )
+    except IntegrityError:
+        return None

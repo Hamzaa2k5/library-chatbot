@@ -4,7 +4,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from catalog.models import Book, BookCopy, Branch, Shelf
-from .models import Hold
+from .models import Hold, HoldNotification
 from .services import expire_overdue_holds, process_copy_returned
 
 
@@ -48,6 +48,12 @@ class HoldApiTests(TestCase):
         hold = Hold.objects.get(id=hold_id)
         self.assertEqual(hold.status, Hold.Status.READY)
         self.assertIsNotNone(hold.pickup_deadline)
+        notification = HoldNotification.objects.filter(
+            hold=hold, event_type=HoldNotification.Event.READY
+        ).first()
+        self.assertIsNotNone(notification)
+        self.assertEqual(notification.payload["book_id"], self.book.id)
+        self.assertIsNotNone(notification.payload["pickup_deadline"])
 
     def test_duplicate_hold_prevented(self):
         self.client.force_authenticate(user=self.user1)
@@ -87,6 +93,35 @@ class HoldApiTests(TestCase):
         self.assertEqual(first.status, Hold.Status.EXPIRED)
         self.assertEqual(second.status, Hold.Status.READY)
         self.assertIsNotNone(second.pickup_deadline)
+        expired_note = HoldNotification.objects.filter(
+            hold=first, event_type=HoldNotification.Event.EXPIRED
+        ).first()
+        ready_note = HoldNotification.objects.filter(
+            hold=second, event_type=HoldNotification.Event.READY
+        ).first()
+        self.assertIsNotNone(expired_note)
+        self.assertIsNotNone(ready_note)
+
+    def test_notifications_are_idempotent(self):
+        self.client.force_authenticate(user=self.user1)
+        self.client.post("/api/v1/holds/", {"book_id": self.book.id}, format="json")
+        process_copy_returned(self.copy)
+        process_copy_returned(self.copy)
+
+        hold = Hold.objects.get(user=self.user1)
+        ready_notes = HoldNotification.objects.filter(
+            hold=hold, event_type=HoldNotification.Event.READY
+        )
+        self.assertEqual(ready_notes.count(), 1)
+
+        deadline = hold.pickup_deadline
+        expire_overdue_holds(now=deadline + timezone.timedelta(seconds=1))
+        expire_overdue_holds(now=deadline + timezone.timedelta(seconds=2))
+
+        expired_notes = HoldNotification.objects.filter(
+            hold=hold, event_type=HoldNotification.Event.EXPIRED
+        )
+        self.assertEqual(expired_notes.count(), 1)
 
     def test_permissions(self):
         response = self.client.post("/api/v1/holds/", {"book_id": self.book.id}, format="json")
