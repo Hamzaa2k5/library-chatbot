@@ -36,6 +36,9 @@ urlpatterns = [
 
     # Catalog endpoints
     path('api/v1/catalog/', include('catalog.urls')),
+
+    # Holds endpoints
+    path('api/v1/holds/', include('holds.urls')),
     
     # API Documentation (Swagger)
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),

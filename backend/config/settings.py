@@ -177,3 +177,6 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "0.1.0",
 }
 
+# Holds configuration
+HOLD_PICKUP_DAYS = int(os.getenv("HOLD_PICKUP_DAYS", "3"))
+

@@ -30,7 +30,7 @@ class Hold(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["user", "book"],
-                condition=Q(status__in=[Status.QUEUED, Status.READY]),
+                condition=Q(status__in=["QUEUED", "READY"]),
                 name="unique_active_hold_per_user_book",
             )
         ]
