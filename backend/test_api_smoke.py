@@ -1,8 +1,11 @@
 import json
 import os
+import subprocess
+import sys
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 
 API_BASE = "http://127.0.0.1:8000"
@@ -77,6 +80,23 @@ def _ensure_profile_role(user, role):
         pass
 
 
+def _run_migrate_if_local():
+    backend_dir = Path(__file__).resolve().parent
+    manage_py = backend_dir / "manage.py"
+    if not manage_py.exists():
+        return
+    try:
+        subprocess.run(
+            [sys.executable, str(manage_py), "migrate"],
+            cwd=str(backend_dir),
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+    except Exception:
+        pass
+
+
 def _ensure_admin_user(username, password, email):
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
     try:
@@ -130,6 +150,7 @@ def main():
     librarian_pass = "LibrarianPass123"
     librarian_email = "librarian_smoke@example.com"
 
+    _run_migrate_if_local()
     _ensure_admin_user(admin_user, admin_pass, admin_email)
     _ensure_librarian_user(librarian_user, librarian_pass, librarian_email)
 
