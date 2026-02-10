@@ -9,6 +9,9 @@ class Fine(models.Model):
     reason = models.CharField(max_length=255, blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     paid = models.BooleanField(default=False)
-
+    waived = models.BooleanField(default=False)
+    waived_at = models.DateTimeField(blank=True, null=True)
+    waived_reason = models.CharField(max_length=255, blank=True, null=True)
+    
     def __str__(self):
         return f"Fine {self.id} — {self.user.username} — {self.amount}"
