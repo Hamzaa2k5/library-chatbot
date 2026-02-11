@@ -134,3 +134,89 @@ class HoldApiTests(TestCase):
         self.client.force_authenticate(user=self.staff)
         response = self.client.get(f"/api/v1/holds/books/{self.book.id}/queue/")
         self.assertEqual(response.status_code, 200)
+
+    def test_staff_can_skip_queued_hold(self):
+        self.client.force_authenticate(user=self.user1)
+        first = self.client.post("/api/v1/holds/", {"book_id": self.book.id}, format="json").json()
+        self.client.force_authenticate(user=self.user2)
+        self.client.post("/api/v1/holds/", {"book_id": self.book.id}, format="json")
+
+        self.client.force_authenticate(user=self.staff)
+        response = self.client.post(
+            f"/api/v1/holds/{first['id']}/skip/",
+            {"reason": "Patron unreachable"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        hold = Hold.objects.get(id=first["id"])
+        self.assertEqual(hold.status, Hold.Status.SKIPPED)
+        self.assertEqual(hold.staff_action_reason, "Patron unreachable")
+
+        self.client.force_authenticate(user=self.user2)
+        response = self.client.get("/api/v1/holds/mine/")
+        self.assertEqual(response.json()[0]["queue_position"], 1)
+
+    def test_staff_mark_uncollectable_promotes_next(self):
+        self.client.force_authenticate(user=self.user1)
+        self.client.post("/api/v1/holds/", {"book_id": self.book.id}, format="json")
+        self.client.force_authenticate(user=self.user2)
+        self.client.post("/api/v1/holds/", {"book_id": self.book.id}, format="json")
+
+        process_copy_returned(self.copy)
+        ready = Hold.objects.filter(user=self.user1).first()
+
+        self.client.force_authenticate(user=self.staff)
+        response = self.client.post(
+            f"/api/v1/holds/{ready.id}/uncollectable/",
+            {"reason": "Damaged copy"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        ready.refresh_from_db()
+        self.assertEqual(ready.status, Hold.Status.UNCOLLECTABLE)
+        self.assertEqual(ready.staff_action_reason, "Damaged copy")
+
+        next_hold = Hold.objects.filter(user=self.user2).first()
+        self.assertEqual(next_hold.status, Hold.Status.READY)
+        self.assertIsNotNone(next_hold.pickup_deadline)
+        ready_note = HoldNotification.objects.filter(
+            hold=next_hold, event_type=HoldNotification.Event.READY
+        )
+        self.assertEqual(ready_note.count(), 1)
+
+    def test_staff_actions_require_reason_and_staff(self):
+        self.client.force_authenticate(user=self.user1)
+        hold = self.client.post("/api/v1/holds/", {"book_id": self.book.id}, format="json").json()
+
+        response = self.client.post(
+            f"/api/v1/holds/{hold['id']}/skip/",
+            {"reason": "Nope"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 403)
+
+        self.client.force_authenticate(user=self.staff)
+        response = self.client.post(
+            f"/api/v1/holds/{hold['id']}/skip/",
+            {"reason": ""},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_skip_or_uncollectable_twice(self):
+        self.client.force_authenticate(user=self.user1)
+        hold = self.client.post("/api/v1/holds/", {"book_id": self.book.id}, format="json").json()
+
+        self.client.force_authenticate(user=self.staff)
+        response = self.client.post(
+            f"/api/v1/holds/{hold['id']}/skip/",
+            {"reason": "First"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        response = self.client.post(
+            f"/api/v1/holds/{hold['id']}/skip/",
+            {"reason": "Second"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)

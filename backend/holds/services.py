@@ -6,6 +6,13 @@ from .models import Hold, HoldNotification
 
 
 ACTIVE_STATUSES = [Hold.Status.QUEUED, Hold.Status.READY]
+TERMINAL_STATUSES = [
+    Hold.Status.CANCELLED,
+    Hold.Status.EXPIRED,
+    Hold.Status.FULFILLED,
+    Hold.Status.SKIPPED,
+    Hold.Status.UNCOLLECTABLE,
+]
 
 
 def _pickup_deadline(now=None):
@@ -42,7 +49,7 @@ def place_hold(user, book):
 def cancel_hold(user, hold, allow_staff=False):
     if hold.user_id != user.id and not (allow_staff and getattr(user, "is_staff", False)):
         raise PermissionError("forbidden")
-    if hold.status in [Hold.Status.CANCELLED, Hold.Status.EXPIRED, Hold.Status.FULFILLED]:
+    if hold.status in TERMINAL_STATUSES:
         return hold
     with transaction.atomic():
         was_ready = hold.status == Hold.Status.READY
@@ -51,6 +58,66 @@ def cancel_hold(user, hold, allow_staff=False):
         hold.save(update_fields=["status", "pickup_deadline"])
         if was_ready:
             _promote_next_hold(hold.book)
+    return hold
+
+
+def skip_hold(hold, staff_user, reason, now=None):
+    if not getattr(staff_user, "is_staff", False):
+        raise PermissionError("forbidden")
+    if not reason or not str(reason).strip():
+        raise ValueError("reason_required")
+    if hold.status not in [Hold.Status.QUEUED, Hold.Status.READY]:
+        raise ValueError("invalid_status")
+    current = now or timezone.now()
+    with transaction.atomic():
+        hold = Hold.objects.select_for_update().get(id=hold.id)
+        if hold.status not in [Hold.Status.QUEUED, Hold.Status.READY]:
+            raise ValueError("invalid_status")
+        hold.status = Hold.Status.SKIPPED
+        hold.staff_action_reason = str(reason).strip()
+        hold.staff_action_at = current
+        hold.staff_action_by = staff_user
+        hold.pickup_deadline = None
+        hold.save(
+            update_fields=[
+                "status",
+                "staff_action_reason",
+                "staff_action_at",
+                "staff_action_by",
+                "pickup_deadline",
+            ]
+        )
+        _promote_next_hold(hold.book, now=current)
+    return hold
+
+
+def mark_hold_uncollectable(hold, staff_user, reason, now=None):
+    if not getattr(staff_user, "is_staff", False):
+        raise PermissionError("forbidden")
+    if not reason or not str(reason).strip():
+        raise ValueError("reason_required")
+    if hold.status != Hold.Status.READY:
+        raise ValueError("invalid_status")
+    current = now or timezone.now()
+    with transaction.atomic():
+        hold = Hold.objects.select_for_update().get(id=hold.id)
+        if hold.status != Hold.Status.READY:
+            raise ValueError("invalid_status")
+        hold.status = Hold.Status.UNCOLLECTABLE
+        hold.staff_action_reason = str(reason).strip()
+        hold.staff_action_at = current
+        hold.staff_action_by = staff_user
+        hold.pickup_deadline = None
+        hold.save(
+            update_fields=[
+                "status",
+                "staff_action_reason",
+                "staff_action_at",
+                "staff_action_by",
+                "pickup_deadline",
+            ]
+        )
+        _promote_next_hold(hold.book, now=current)
     return hold
 
 

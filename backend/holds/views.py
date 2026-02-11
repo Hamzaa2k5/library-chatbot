@@ -6,8 +6,13 @@ from rest_framework.response import Response
 
 from catalog.models import Book
 from .models import Hold
-from .serializers import HoldCreateSerializer, HoldQueueSerializer, HoldSerializer
-from .services import cancel_hold, place_hold
+from .serializers import (
+    HoldCreateSerializer,
+    HoldQueueSerializer,
+    HoldSerializer,
+    HoldStaffActionSerializer,
+)
+from .services import cancel_hold, mark_hold_uncollectable, place_hold, skip_hold
 
 
 class HoldViewSet(
@@ -16,13 +21,15 @@ class HoldViewSet(
     queryset = Hold.objects.select_related("book", "user")
 
     def get_permissions(self):
-        if self.action in ["queue", "list"]:
+        if self.action in ["queue", "list", "skip", "uncollectable"]:
             return [IsAuthenticated(), IsAdminUser()]
         return [IsAuthenticated()]
 
     def get_serializer_class(self):
         if self.action == "queue":
             return HoldQueueSerializer
+        if self.action in ["skip", "uncollectable"]:
+            return HoldStaffActionSerializer
         return HoldSerializer
 
     def create(self, request, *args, **kwargs):
@@ -66,3 +73,33 @@ class HoldViewSet(
         )
         serializer = HoldQueueSerializer(holds, many=True)
         return Response(serializer.data)
+
+    @action(detail=True, methods=["post"], url_path="skip")
+    def skip(self, request, pk=None):
+        hold = self.get_object()
+        serializer = HoldStaffActionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            updated = skip_hold(hold, request.user, serializer.validated_data["reason"])
+        except PermissionError:
+            return Response({"error": "forbidden"}, status=status.HTTP_403_FORBIDDEN)
+        except ValueError as exc:
+            return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        output = HoldQueueSerializer(updated)
+        return Response(output.data, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=["post"], url_path="uncollectable")
+    def uncollectable(self, request, pk=None):
+        hold = self.get_object()
+        serializer = HoldStaffActionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            updated = mark_hold_uncollectable(
+                hold, request.user, serializer.validated_data["reason"]
+            )
+        except PermissionError:
+            return Response({"error": "forbidden"}, status=status.HTTP_403_FORBIDDEN)
+        except ValueError as exc:
+            return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        output = HoldQueueSerializer(updated)
+        return Response(output.data, status=status.HTTP_200_OK)

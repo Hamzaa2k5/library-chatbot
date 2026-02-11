@@ -11,6 +11,8 @@ class Hold(models.Model):
         READY = "READY", "Ready"
         CANCELLED = "CANCELLED", "Cancelled"
         EXPIRED = "EXPIRED", "Expired"
+        SKIPPED = "SKIPPED", "Skipped"
+        UNCOLLECTABLE = "UNCOLLECTABLE", "Uncollectable"
         FULFILLED = "FULFILLED", "Fulfilled"
 
     user = models.ForeignKey(
@@ -19,6 +21,15 @@ class Hold(models.Model):
     book = models.ForeignKey(Book, on_delete=models.CASCADE, related_name="holds")
     created_at = models.DateTimeField(auto_now_add=True)
     pickup_deadline = models.DateTimeField(null=True, blank=True)
+    staff_action_reason = models.TextField(blank=True)
+    staff_action_at = models.DateTimeField(null=True, blank=True)
+    staff_action_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="staff_hold_actions",
+    )
     status = models.CharField(
         max_length=20, choices=Status.choices, default=Status.QUEUED
     )

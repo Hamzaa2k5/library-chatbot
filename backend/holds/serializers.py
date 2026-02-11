@@ -54,7 +54,14 @@ class HoldQueueSerializer(serializers.ModelSerializer):
             "queue_position",
             "pickup_deadline",
             "created_at",
+            "staff_action_reason",
+            "staff_action_at",
+            "staff_action_by",
         ]
 
     def get_queue_position(self, obj):
         return get_queue_position(obj)
+
+
+class HoldStaffActionSerializer(serializers.Serializer):
+    reason = serializers.CharField()
