@@ -2,6 +2,7 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from catalog.models import BookCopy
 from .models import Hold, HoldNotification
 
 
@@ -37,7 +38,15 @@ def get_queue_position(hold):
         return None
 
 
+def book_has_available_copy(book):
+    return BookCopy.objects.filter(
+        book=book, status=BookCopy.Status.ON_SHELF
+    ).exists()
+
+
 def place_hold(user, book):
+    if book_has_available_copy(book):
+        raise ValueError("copies_available")
     existing = Hold.objects.filter(
         user=user, book=book, status__in=ACTIVE_STATUSES
     ).first()

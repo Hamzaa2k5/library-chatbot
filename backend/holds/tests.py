@@ -62,6 +62,39 @@ class HoldApiTests(TestCase):
         response = self.client.post("/api/v1/holds/", {"book_id": self.book.id}, format="json")
         self.assertEqual(response.status_code, 409)
 
+    def test_hold_rejected_when_copy_available(self):
+        available_book = Book.objects.create(title="Available", author="Auth")
+        BookCopy.objects.create(
+            book=available_book,
+            barcode="COPY-AVAILABLE",
+            status=BookCopy.Status.ON_SHELF,
+            branch=self.branch,
+            shelf=self.shelf,
+        )
+        self.client.force_authenticate(user=self.user1)
+        response = self.client.post(
+            "/api/v1/holds/", {"book_id": available_book.id}, format="json"
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            Hold.objects.filter(user=self.user1, book=available_book).count(), 0
+        )
+
+    def test_hold_allowed_when_no_available_copies(self):
+        loaned_book = Book.objects.create(title="Loaned", author="Auth")
+        BookCopy.objects.create(
+            book=loaned_book,
+            barcode="COPY-LOANED",
+            status=BookCopy.Status.LOANED,
+            branch=self.branch,
+            shelf=self.shelf,
+        )
+        self.client.force_authenticate(user=self.user1)
+        response = self.client.post(
+            "/api/v1/holds/", {"book_id": loaned_book.id}, format="json"
+        )
+        self.assertEqual(response.status_code, 201)
+
     def test_cancel_hold_updates_queue_positions(self):
         self.client.force_authenticate(user=self.user1)
         first = self.client.post("/api/v1/holds/", {"book_id": self.book.id}, format="json").json()

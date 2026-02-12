@@ -38,10 +38,17 @@ class HoldViewSet(
         book = get_object_or_404(Book, id=serializer.validated_data["book_id"])
         try:
             hold = place_hold(request.user, book)
-        except ValueError:
-            return Response(
-                {"error": "duplicate_hold"}, status=status.HTTP_409_CONFLICT
-            )
+        except ValueError as exc:
+            if str(exc) == "duplicate_hold":
+                return Response(
+                    {"error": "duplicate_hold"}, status=status.HTTP_409_CONFLICT
+                )
+            if str(exc) == "copies_available":
+                return Response(
+                    {"error": "copies_available", "detail": "Hold not allowed: copies are currently available."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            return Response({"error": "invalid_request"}, status=status.HTTP_400_BAD_REQUEST)
         output = HoldSerializer(hold)
         return Response(output.data, status=status.HTTP_201_CREATED)
 
