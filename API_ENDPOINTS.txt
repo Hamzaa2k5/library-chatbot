@@ -1,0 +1,63 @@
+LEXI Backend API Endpoints (Current)
+====================================
+
+Base URL (local):
+http://127.0.0.1:8000
+
+Auth
+----
+POST /api/auth/register/
+POST /api/auth/login/
+POST /api/auth/refresh/
+GET  /api/me/
+
+Health and Docs
+---------------
+GET /api/health/
+GET /api/schema/
+GET /api/docs/
+
+Catalog
+-------
+GET    /api/v1/catalog/search/
+GET    /api/v1/catalog/feeds/new-arrivals/
+GET    /api/v1/catalog/feeds/trending/
+GET    /api/v1/catalog/scan/
+GET    /api/v1/catalog/isbn-lookup/
+GET    /api/v1/catalog/books/
+POST   /api/v1/catalog/books/
+GET    /api/v1/catalog/books/{id}/
+PUT    /api/v1/catalog/books/{id}/
+PATCH  /api/v1/catalog/books/{id}/
+DELETE /api/v1/catalog/books/{id}/
+POST   /api/v1/catalog/books/{id}/copies/
+GET    /api/v1/catalog/copies/{id}/
+PUT    /api/v1/catalog/copies/{id}/
+PATCH  /api/v1/catalog/copies/{id}/
+DELETE /api/v1/catalog/copies/{id}/
+
+Circulation
+-----------
+POST /api/loans/borrow/
+GET  /api/loans/me/
+POST /api/loans/loans/{loan_id}/renew/
+POST /api/loans/loans/{loan_id}/return/
+
+Fines
+-----
+GET  /api/fines/
+POST /api/fines/{fine_id}/pay/
+POST /api/fines/{fine_id}/waive/
+
+Dashboard
+---------
+GET /api/v1/dashboard/student/
+GET /api/v1/dashboard/librarian/
+GET /api/v1/dashboard/admin/
+
+Role Expectations (high-level)
+------------------------------
+- Student: auth, /api/me, catalog read/search, student dashboard.
+- Librarian/Admin (staff): circulation issue/return, catalog create/update/delete.
+- Admin: admin dashboard and fine admin actions.
+
