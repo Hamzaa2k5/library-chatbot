@@ -337,5 +337,76 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (newArrivalsList) fetchNewArrivals();
     if (trendingList) fetchTrending();
+
+    // ---------------- COLLECTIONS (SEARCH PAGE) ----------------
+    const collectionsSearchForm = document.getElementById("collectionsSearchForm");
+    const collectionsResults = document.getElementById("collectionsResults");
+    const collectionsResultsEmpty = document.getElementById("collectionsResultsEmpty");
+    const collectionsNewArrivals = document.getElementById("collectionsNewArrivals");
+    const collectionsNewArrivalsEmpty = document.getElementById("collectionsNewArrivalsEmpty");
+
+    function renderCompactBooks(container, books, emptyEl) {
+      if (!container) return;
+      clearList(container);
+      if (!books || books.length === 0) {
+        if (emptyEl) emptyEl.classList.remove("d-none");
+        return;
+      }
+      if (emptyEl) emptyEl.classList.add("d-none");
+      books.slice(0, 5).forEach((item) => {
+        const book = item.book || item;
+        const title = book.title || "Untitled";
+        const author = book.author || "Unknown";
+        const card = document.createElement("div");
+        card.className = "card mb-2";
+        card.innerHTML = `
+          <div class="card-body">
+            <div class="fw-semibold">${title}</div>
+            <div class="text-body-secondary small">${author}</div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function runCollectionsSearch() {
+      const q = document.getElementById("collectionsQuery")?.value.trim() || "";
+      const author = document.getElementById("collectionsAuthor")?.value.trim() || "";
+      const year = document.getElementById("collectionsYear")?.value.trim() || "";
+      const subject = document.getElementById("collectionsSubject")?.value.trim() || "";
+      const format = document.getElementById("collectionsFormat")?.value.trim() || "";
+      const sort = document.getElementById("collectionsSort")?.value || "relevance";
+
+      const params = new URLSearchParams();
+      if (q) params.set("q", q);
+      if (author) params.set("author", author);
+      if (year) params.set("year", year);
+      if (subject) params.set("subject", subject);
+      if (format) params.set("format", format);
+      if (sort) params.set("sort", sort);
+
+      apiFetch(`/api/v1/catalog/search/?${params.toString()}`, { method: "GET" })
+        .then((res) => res.ok ? res.json() : Promise.reject())
+        .then((data) => renderBooks(collectionsResults, data.results || [], collectionsResultsEmpty))
+        .catch(() => {
+          if (collectionsResultsEmpty) collectionsResultsEmpty.classList.remove("d-none");
+        });
+    }
+
+    if (collectionsSearchForm) {
+      collectionsSearchForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        runCollectionsSearch();
+      });
+    }
+
+    if (collectionsNewArrivals) {
+      apiFetch("/api/v1/catalog/feeds/new-arrivals/", { method: "GET" })
+        .then((res) => res.ok ? res.json() : Promise.reject())
+        .then((data) => renderCompactBooks(collectionsNewArrivals, data.results || [], collectionsNewArrivalsEmpty))
+        .catch(() => {
+          if (collectionsNewArrivalsEmpty) collectionsNewArrivalsEmpty.classList.remove("d-none");
+        });
+    }
   });
   
