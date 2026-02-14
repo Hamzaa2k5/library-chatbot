@@ -178,6 +178,9 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "0.1.0",
 }
 
+# Holds configuration
+HOLD_PICKUP_DAYS = int(os.getenv("HOLD_PICKUP_DAYS", "3"))
+
 from decimal import Decimal
 
 FINE_RATE_PER_DAY = Decimal(os.getenv("FINE_RATE_PER_DAY", "2.00"))          # per day
