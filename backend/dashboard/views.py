@@ -119,7 +119,7 @@ def librarian_dashboard(request):
     overdues = Loan.objects.filter(
         returned_at__isnull=True, due_date__lt=now
     ).count()
-    holds_ready = Hold.objects.filter(status=Hold.Status.ACTIVE).count()
+    holds_ready = Hold.objects.filter(status=Hold.Status.READY).count()
     on_shelf = BookCopy.objects.filter(status=BookCopy.Status.ON_SHELF).count()
 
     return Response(
