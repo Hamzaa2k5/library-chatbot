@@ -17,7 +17,7 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path, include
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
-from accounts.views import LoginView, RefreshTokenView, me_view
+from accounts.views import LoginView, RefreshTokenView, RegisterView, me_view
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -29,11 +29,19 @@ urlpatterns = [
     # Auth endpoints
     path('api/auth/login/', LoginView.as_view(), name='login'),
     path('api/auth/refresh/', RefreshTokenView.as_view(), name='refresh'),
+    path('api/auth/register/', RegisterView.as_view(), name='register'),
     
     # User endpoint
     path('api/me/', me_view, name='me'),
+
+    # Catalog endpoints
+    path('api/v1/catalog/', include('catalog.urls')),
+    path("api/v1/holds/", include("holds.urls")),
+    path('api/v1/dashboard/', include('dashboard.urls')),
     
     # API Documentation (Swagger)
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
     path('api/docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
+    path("api/fines/", include("fines.urls")),
+
 ]

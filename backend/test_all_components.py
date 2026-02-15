@@ -65,6 +65,7 @@ def main():
     passed = 0
     failed = 0
     profile = None
+    loan = None
     unique_suffix = uuid.uuid4().hex[:8]
     expected_username = f"test_user_{unique_suffix}"
     expected_email = f"test_{unique_suffix}@comprehensive.com"
@@ -123,7 +124,7 @@ def main():
             copy = BookCopy.objects.create(
                 book=book,
                 barcode=f"COPY-{unique_suffix}",
-                status=BookCopy.Status.AVAILABLE,
+                status=BookCopy.Status.ON_SHELF,
             )
             print(" [MODEL 4] BookCopy creation successful")
             print(f"    Barcode: {copy.barcode}, Status: {copy.status}")

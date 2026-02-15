@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <title>Admin Dashboard | LibManage</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+
+<body class="bg-body">
+  <!-- Top Bar -->
+  <nav class="navbar navbar-expand-lg border-bottom bg-body sticky-top">
+    <div class="container">
+      <a class="navbar-brand fw-semibold" href="#">LibManage</a>
+
+      <div class="d-flex align-items-center gap-2">
+        <button id="themeToggle" class="btn btn-outline-secondary btn-sm" type="button" title="Toggle theme">
+          <span id="themeIcon">🌙</span>
+        </button>
+
+        <!-- Logout just redirects (you can add real logic in script.js) -->
+        <a href="login.html" class="btn btn-outline-danger btn-sm">Logout</a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container py-4">
+    <!-- Header -->
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+      <div>
+        <h2 class="mb-1">Admin Dashboard</h2>
+        <p class="text-muted mb-0">Manage users, books, and system actions.</p>
+      </div>
+
+      <div class="d-flex gap-2">
+        <a href="index.html" class="btn btn-outline-secondary btn-sm">Home</a>
+        <a href="admin-login.html" class="btn btn-outline-secondary btn-sm">Admin Login</a>
+      </div>
+    </div>
+
+    <!-- Alerts -->
+    <div id="adminAlert" class="alert d-none"></div>
+
+    <!-- Quick Stats -->
+    <div class="row g-3 mb-4">
+      <div class="col-md-3">
+        <div class="card shadow-sm h-100">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <div class="text-muted small">Total Users</div>
+                <div class="fs-3 fw-semibold" id="statUsers">128</div>
+              </div>
+              <div class="fs-3">👤</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-3">
+        <div class="card shadow-sm h-100">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <div class="text-muted small">Books</div>
+                <div class="fs-3 fw-semibold" id="statBooks">560</div>
+              </div>
+              <div class="fs-3">📚</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-3">
+        <div class="card shadow-sm h-100">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <div class="text-muted small">Issued</div>
+                <div class="fs-3 fw-semibold" id="statIssued">74</div>
+              </div>
+              <div class="fs-3">🧾</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-3">
+        <div class="card shadow-sm h-100">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <div class="text-muted small">Overdue</div>
+                <div class="fs-3 fw-semibold text-danger" id="statOverdue">9</div>
+              </div>
+              <div class="fs-3">⏰</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Grid -->
+    <div class="row g-3">
+      <!-- Left: Management -->
+      <div class="col-lg-8">
+        <div class="card shadow-sm">
+          <div class="card-header bg-body">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <div class="fw-semibold">Manage Books</div>
+
+              <div class="d-flex gap-2">
+                <input id="bookSearch" class="form-control form-control-sm" style="max-width: 220px;" placeholder="Search books...">
+                <button class="btn btn-primary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#addBookModal">
+                  + Add Book
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle">
+              <thead class="table-light">
+                <tr>
+                  <th style="width: 80px;">ID</th>
+                  <th>Title</th>
+                  <th>Author</th>
+                  <th style="width: 120px;">Status</th>
+                  <th class="text-end" style="width: 160px;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="booksTable">
+                <tr>
+                  <td>#B101</td>
+                  <td>Operating Systems Concepts</td>
+                  <td>Silberschatz</td>
+                  <td><span class="badge text-bg-success">Available</span></td>
+                  <td class="text-end">
+                    <button class="btn btn-outline-secondary btn-sm" type="button">Edit</button>
+                    <button class="btn btn-outline-danger btn-sm" type="button">Delete</button>
+                  </td>
+                </tr>
+                <tr>
+                  <td>#B102</td>
+                  <td>Database System Concepts</td>
+                  <td>Korth</td>
+                  <td><span class="badge text-bg-warning">Issued</span></td>
+                  <td class="text-end">
+                    <button class="btn btn-outline-secondary btn-sm" type="button">Edit</button>
+                    <button class="btn btn-outline-danger btn-sm" type="button">Delete</button>
+                  </td>
+                </tr>
+                <tr>
+                  <td>#B103</td>
+                  <td>Computer Networks</td>
+                  <td>Tanenbaum</td>
+                  <td><span class="badge text-bg-success">Available</span></td>
+                  <td class="text-end">
+                    <button class="btn btn-outline-secondary btn-sm" type="button">Edit</button>
+                    <button class="btn btn-outline-danger btn-sm" type="button">Delete</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="card-footer bg-body d-flex justify-content-between align-items-center">
+            <div class="text-muted small">Tip: Connect this table to your database/API later.</div>
+            <button class="btn btn-outline-secondary btn-sm" type="button" id="refreshBtn">Refresh</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Admin Tools -->
+      <div class="col-lg-4">
+        <div class="card shadow-sm mb-3">
+          <div class="card-header bg-body fw-semibold">Quick Actions</div>
+          <div class="card-body d-grid gap-2">
+            <button class="btn btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#addUserModal">
+              + Add User
+            </button>
+            <button class="btn btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#systemModal">
+              System Settings
+            </button>
+            <button class="btn btn-outline-warning" type="button" id="exportBtn">
+              Export Report (Demo)
+            </button>
+          </div>
+        </div>
+
+        <div class="card shadow-sm">
+          <div class="card-header bg-body fw-semibold">Recent Activity</div>
+          <div class="list-group list-group-flush" id="activityList">
+            <div class="list-group-item">
+              <div class="d-flex justify-content-between">
+                <div class="fw-semibold">New user registered</div>
+                <div class="text-muted small">2m</div>
+              </div>
+              <div class="text-muted small">user@example.com</div>
+            </div>
+            <div class="list-group-item">
+              <div class="d-flex justify-content-between">
+                <div class="fw-semibold">Book issued</div>
+                <div class="text-muted small">18m</div>
+              </div>
+              <div class="text-muted small">#B102 to Student A</div>
+            </div>
+            <div class="list-group-item">
+              <div class="d-flex justify-content-between">
+                <div class="fw-semibold text-danger">Overdue reminder sent</div>
+                <div class="text-muted small">1h</div>
+              </div>
+              <div class="text-muted small">3 users notified</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Book Modal -->
+  <div class="modal fade" id="addBookModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Add Book</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <form id="addBookForm" novalidate>
+            <input class="form-control mb-2" id="newBookTitle" placeholder="Title" required>
+            <input class="form-control mb-2" id="newBookAuthor" placeholder="Author" required>
+            <select class="form-select mb-2" id="newBookStatus">
+              <option value="Available" selected>Available</option>
+              <option value="Issued">Issued</option>
+            </select>
+            <button class="btn btn-primary w-100" type="submit">Add</button>
+          </form>
+          <div class="text-muted small mt-2">
+            This is demo UI. Hook it to your backend later.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add User Modal -->
+  <div class="modal fade" id="addUserModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Add User</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <form id="addUserForm" novalidate>
+            <input class="form-control mb-2" id="newUserName" placeholder="Full name" required>
+            <input class="form-control mb-2" id="newUserEmail" type="email" placeholder="Email" required>
+            <button class="btn btn-primary w-100" type="submit">Create User</button>
+          </form>
+          <div class="text-muted small mt-2">
+            This is demo UI. Hook it to your backend later.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- System Settings Modal -->
+  <div class="modal fade" id="systemModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">System Settings</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-2">
+            <label class="form-label">Library Name</label>
+            <input class="form-control" value="LibManage">
+          </div>
+          <div class="mb-2">
+            <label class="form-label">Overdue Days Limit</label>
+            <input class="form-control" type="number" value="14">
+          </div>
+          <button class="btn btn-primary w-100" type="button" data-bs-dismiss="modal">Save (Demo)</button>
+          <div class="text-muted small mt-2">
+            Demo only — no backend connected yet.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bootstrap JS (for modals) -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+  <!-- Your existing script (theme toggle, etc.) -->
+  <script src="script.js"></script>
+
+  <!-- Tiny dashboard demo logic (optional) -->
+  <script>
+    // Simple client-side search filter (demo)
+    const bookSearch = document.getElementById("bookSearch");
+    const booksTable = document.getElementById("booksTable");
+
+    if (bookSearch && booksTable) {
+      bookSearch.addEventListener("input", () => {
+        const q = bookSearch.value.toLowerCase().trim();
+        [...booksTable.querySelectorAll("tr")].forEach(row => {
+          row.style.display = row.innerText.toLowerCase().includes(q) ? "" : "none";
+        });
+      });
+    }
+
+    // Demo forms
+    const adminAlert = document.getElementById("adminAlert");
+
+    function showAlert(type, msg) {
+      if (!adminAlert) return;
+      adminAlert.className = "alert alert-" + type;
+      adminAlert.textContent = msg;
+      adminAlert.classList.remove("d-none");
+      setTimeout(() => adminAlert.classList.add("d-none"), 2500);
+    }
+
+    document.getElementById("addBookForm")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      showAlert("success", "Book added (demo). Connect to backend to persist.");
+      e.target.reset();
+      const modalEl = document.getElementById("addBookModal");
+      const modal = bootstrap.Modal.getInstance(modalEl);
+      modal?.hide();
+    });
+
+    document.getElementById("addUserForm")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      showAlert("success", "User created (demo). Connect to backend to persist.");
+      e.target.reset();
+      const modalEl = document.getElementById("addUserModal");
+      const modal = bootstrap.Modal.getInstance(modalEl);
+      modal?.hide();
+    });
+
+    document.getElementById("exportBtn")?.addEventListener("click", () => {
+      showAlert("info", "Export report (demo). Add real export logic later.");
+    });
+
+    document.getElementById("refreshBtn")?.addEventListener("click", () => {
+      showAlert("secondary", "Refreshed (demo).");
+    });
+  </script>
+</body>
+</html>

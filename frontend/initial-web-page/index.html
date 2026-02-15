@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <title>LibManage | Library Management System</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <!-- Bootstrap CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+
+  <!-- Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+
+  <style>
+    html { scroll-behavior: smooth; }
+
+    /* Make the page look premium */
+    .page-wrap {
+      min-height: 100vh;
+      background:
+        radial-gradient(1100px circle at 10% 0%, rgba(13,110,253,0.10), transparent 45%),
+        radial-gradient(900px circle at 90% 10%, rgba(32,201,151,0.10), transparent 45%);
+    }
+    [data-bs-theme="dark"] .page-wrap {
+      background:
+        radial-gradient(1100px circle at 10% 0%, rgba(13,110,253,0.16), transparent 45%),
+        radial-gradient(900px circle at 90% 10%, rgba(32,201,151,0.14), transparent 45%);
+    }
+
+    /* Hero panel */
+    .hero {
+      padding: 4.5rem 0;
+    }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: .5rem;
+      padding: .45rem .75rem;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: .9rem;
+      border: 1px solid rgba(13,110,253,0.25);
+      background: rgba(13,110,253,0.08);
+      color: var(--bs-primary);
+    }
+    [data-bs-theme="dark"] .hero-badge {
+      border-color: rgba(13,110,253,0.35);
+      background: rgba(13,110,253,0.12);
+    }
+
+    /* Premium card */
+    .soft-card {
+      border-radius: 18px;
+      border: 1px solid rgba(0,0,0,0.08);
+      transition: transform .15s ease, box-shadow .15s ease;
+    }
+    .soft-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 16px 40px rgba(0,0,0,0.10);
+    }
+    [data-bs-theme="dark"] .soft-card {
+      border-color: rgba(255,255,255,0.12);
+      box-shadow: none;
+    }
+
+    /* Icon bubble */
+    .icon-pill {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(13,110,253,0.10);
+      color: var(--bs-primary);
+      border: 1px solid rgba(13,110,253,0.18);
+    }
+    [data-bs-theme="dark"] .icon-pill {
+      background: rgba(13,110,253,0.16);
+      border-color: rgba(13,110,253,0.28);
+    }
+
+    /* Section spacing */
+    .section {
+      padding: 4rem 0;
+    }
+
+    /* Navbar: nicer look */
+    .navbar {
+      backdrop-filter: blur(10px);
+    }
+
+    /* Helper: Bootstrap doesn't have w-lg-auto */
+    @media (min-width: 992px) {
+      .w-lg-auto { width: auto !important; }
+    }
+  </style>
+</head>
+
+<body class="bg-body">
+  <div class="page-wrap">
+
+    <!-- NAVBAR -->
+    <nav class="navbar navbar-expand-lg bg-body border-bottom sticky-top">
+      <div class="container py-1">
+
+        <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="#hero">
+          <span class="icon-pill"><i class="bi bi-book-half"></i></span>
+          <span>LibManage</span>
+        </a>
+
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#libraryNavbar"
+          aria-controls="libraryNavbar" aria-expanded="false" aria-label="Toggle navigation">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="libraryNavbar">
+          <ul class="navbar-nav ms-auto mb-2 mb-lg-0 gap-lg-1">
+            <li class="nav-item"><a class="nav-link" href="#hero">Home</a></li>
+            <li class="nav-item"><a class="nav-link" href="#features">Features</a></li>
+            <li class="nav-item"><a class="nav-link" href="#how">How it works</a></li>
+            <li class="nav-item"><a class="nav-link" href="#benefits">Benefits</a></li>
+            <li class="nav-item"><a class="nav-link" href="#contact">Contact</a></li>
+          </ul>
+
+          <div class="d-flex flex-column flex-lg-row gap-2 ms-lg-3 mt-3 mt-lg-0">
+            <button class="btn btn-outline-secondary w-100 w-lg-auto" id="themeToggle" type="button" aria-label="Toggle theme">
+              <i class="bi bi-moon-fill" id="themeIcon"></i>
+            </button>
+            <a class="btn btn-outline-primary w-100 w-lg-auto" href="login.html">
+              <i class="bi bi-box-arrow-in-right me-1"></i>Login
+            </a>
+            <a class="btn btn-primary w-100 w-lg-auto" href="signup.html">
+              <i class="bi bi-person-plus me-1"></i>Sign Up
+            </a>
+            <button class="btn btn-outline-danger w-100 w-lg-auto d-none" id="logoutBtn" type="button">
+              <i class="bi bi-box-arrow-right me-1"></i>Logout
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </nav>
+
+    <!-- HERO -->
+    <header id="hero" class="hero">
+      <div class="container">
+        <div class="row align-items-center g-4">
+          <div class="col-lg-6">
+
+            <div class="hero-badge mb-3">
+              <i class="bi bi-lightning-charge-fill"></i>
+              Fast • Simple • Responsive
+            </div>
+
+            <h1 class="display-5 fw-bold mb-3">
+              Manage your library <span class="text-primary">without chaos</span>
+            </h1>
+
+            <p class="lead text-body-secondary mb-4">
+              Track books, members, and issue/return transactions with a clean UI that works beautifully on mobile.
+            </p>
+
+            <div class="d-flex flex-column flex-sm-row gap-2">
+              <a class="btn btn-primary btn-lg" href="#features">
+                <i class="bi bi-rocket-takeoff me-1"></i> Get Started
+              </a>
+              <a class="btn btn-outline-primary btn-lg" href="#how">
+                <i class="bi bi-play-circle me-1"></i> See How It Works
+              </a>
+            </div>
+
+            <form id="homeSearchForm" class="mt-4">
+              <div class="input-group input-group-lg">
+                <input id="homeSearchInput" class="form-control" type="search" placeholder="Search by title, author, subject..." aria-label="Search catalog">
+                <button class="btn btn-outline-primary" type="submit">
+                  <i class="bi bi-search me-1"></i>Search
+                </button>
+              </div>
+              <div class="form-text">Search results will show below.</div>
+            </form>
+
+            <div class="d-flex flex-wrap gap-3 mt-4 text-body-secondary">
+              <span><i class="bi bi-shield-check me-1"></i>Secure</span>
+              <span><i class="bi bi-search me-1"></i>Quick Search</span>
+              <span><i class="bi bi-phone me-1"></i>Mobile-ready</span>
+            </div>
+          </div>
+
+          <div class="col-lg-6">
+            <div class="soft-card bg-body p-4">
+              <div class="d-flex align-items-center justify-content-between mb-3">
+                <div class="fw-semibold">
+                  <i class="bi bi-speedometer2 text-primary me-2"></i>Dashboard Preview
+                </div>
+                <span class="badge text-bg-success-subtle text-success border border-success-subtle">
+                  Live UI
+                </span>
+              </div>
+
+              <div class="row g-3">
+                <div class="col-6">
+                  <div class="soft-card bg-body-tertiary p-3 h-100">
+                    <div class="text-body-secondary small">Total Books</div>
+                    <div class="fs-3 fw-bold">1,248</div>
+                  </div>
+                </div>
+                <div class="col-6">
+                  <div class="soft-card bg-body-tertiary p-3 h-100">
+                    <div class="text-body-secondary small">Members</div>
+                    <div class="fs-3 fw-bold">612</div>
+                  </div>
+                </div>
+                <div class="col-6">
+                  <div class="soft-card bg-body-tertiary p-3 h-100">
+                    <div class="text-body-secondary small">Issued Today</div>
+                    <div class="fs-3 fw-bold">37</div>
+                  </div>
+                </div>
+                <div class="col-6">
+                  <div class="soft-card bg-body-tertiary p-3 h-100">
+                    <div class="text-body-secondary small">Overdue</div>
+                    <div class="fs-3 fw-bold text-danger">9</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-3 text-body-secondary small">
+                Next: We’ll create real pages (Books, Members, Issue/Return) + localStorage.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- FEATURES -->
+    <section id="features" class="section">
+      <div class="container">
+        <div class="text-center mb-4">
+          <h2 class="fw-bold mb-2">Core Features</h2>
+          <p class="text-body-secondary mb-0">Everything needed for a smooth library workflow.</p>
+        </div>
+
+        <div class="row mb-4">
+          <div class="col-12">
+            <h5 class="fw-semibold mb-3">Search Results</h5>
+            <div id="homeSearchResults" class="row g-3"></div>
+            <div id="homeSearchEmpty" class="text-body-secondary small d-none">No results yet.</div>
+          </div>
+        </div>
+
+        <div class="row g-3">
+          <div class="col-md-6 col-lg-4">
+            <div class="soft-card bg-body p-4 h-100">
+              <div class="icon-pill mb-3"><i class="bi bi-journal-bookmark"></i></div>
+              <h5 class="fw-semibold">Book Management</h5>
+              <p class="text-body-secondary mb-0">Add, update, categorize, and search books instantly.</p>
+            </div>
+          </div>
+
+          <div class="col-md-6 col-lg-4">
+            <div class="soft-card bg-body p-4 h-100">
+              <div class="icon-pill mb-3"><i class="bi bi-people"></i></div>
+              <h5 class="fw-semibold">Member Management</h5>
+              <p class="text-body-secondary mb-0">Maintain clean student/member records in seconds.</p>
+            </div>
+          </div>
+
+          <div class="col-md-6 col-lg-4">
+            <div class="soft-card bg-body p-4 h-100">
+              <div class="icon-pill mb-3"><i class="bi bi-arrow-left-right"></i></div>
+              <h5 class="fw-semibold">Issue & Return</h5>
+              <p class="text-body-secondary mb-0">Track due dates, returns, and availability.</p>
+            </div>
+          </div>
+
+          <div class="col-md-6 col-lg-4">
+            <div class="soft-card bg-body p-4 h-100">
+              <div class="icon-pill mb-3"><i class="bi bi-clock-history"></i></div>
+              <h5 class="fw-semibold">Overdue Tracking</h5>
+              <p class="text-body-secondary mb-0">See overdue items quickly and reduce delays.</p>
+            </div>
+          </div>
+
+          <div class="col-md-6 col-lg-4">
+            <div class="soft-card bg-body p-4 h-100">
+              <div class="icon-pill mb-3"><i class="bi bi-graph-up"></i></div>
+              <h5 class="fw-semibold">Reports</h5>
+              <p class="text-body-secondary mb-0">History and stats ready for analysis and exports.</p>
+            </div>
+          </div>
+
+          <div class="col-md-6 col-lg-4">
+            <div class="soft-card bg-body p-4 h-100">
+              <div class="icon-pill mb-3"><i class="bi bi-phone"></i></div>
+              <h5 class="fw-semibold">Responsive UI</h5>
+              <p class="text-body-secondary mb-0">Looks good on mobile, tablet, and desktop.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- NEW ARRIVALS -->
+    <section id="new-arrivals" class="section">
+      <div class="container">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+          <h3 class="fw-bold mb-0">New Arrivals</h3>
+          <span class="text-body-secondary small">Latest additions</span>
+        </div>
+        <div id="newArrivalsList" class="row g-3"></div>
+        <div id="newArrivalsEmpty" class="text-body-secondary small d-none">No new arrivals yet.</div>
+      </div>
+    </section>
+
+    <!-- TRENDING -->
+    <section id="trending" class="section">
+      <div class="container">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+          <h3 class="fw-bold mb-0">Trending</h3>
+          <span class="text-body-secondary small">Popular in the last 30 days</span>
+        </div>
+        <div id="trendingList" class="row g-3"></div>
+        <div id="trendingEmpty" class="text-body-secondary small d-none">No trending items yet.</div>
+      </div>
+    </section>
+
+    <!-- HOW IT WORKS -->
+    <section id="how" class="section bg-body-tertiary">
+      <div class="container">
+        <div class="text-center mb-4">
+          <h2 class="fw-bold mb-2">How it works</h2>
+          <p class="text-body-secondary mb-0">A simple workflow that anyone can follow.</p>
+        </div>
+
+        <div class="row g-3">
+          <div class="col-md-6 col-lg-3">
+            <div class="soft-card bg-body p-4 h-100">
+              <div class="d-flex align-items-center gap-2 mb-2">
+                <span class="badge text-bg-primary">1</span>
+                <span class="fw-semibold">Create account</span>
+              </div>
+              <p class="text-body-secondary mb-0">Sign up as librarian/admin to access controls.</p>
+            </div>
+          </div>
+
+          <div class="col-md-6 col-lg-3">
+            <div class="soft-card bg-body p-4 h-100">
+              <div class="d-flex align-items-center gap-2 mb-2">
+                <span class="badge text-bg-primary">2</span>
+                <span class="fw-semibold">Add inventory</span>
+              </div>
+              <p class="text-body-secondary mb-0">Enter books with category, author, and copies.</p>
+            </div>
+          </div>
+
+          <div class="col-md-6 col-lg-3">
+            <div class="soft-card bg-body p-4 h-100">
+              <div class="d-flex align-items-center gap-2 mb-2">
+                <span class="badge text-bg-primary">3</span>
+                <span class="fw-semibold">Add members</span>
+              </div>
+              <p class="text-body-secondary mb-0">Save member details for quick issuing.</p>
+            </div>
+          </div>
+
+          <div class="col-md-6 col-lg-3">
+            <div class="soft-card bg-body p-4 h-100">
+              <div class="d-flex align-items-center gap-2 mb-2">
+                <span class="badge text-bg-primary">4</span>
+                <span class="fw-semibold">Issue/Return</span>
+              </div>
+              <p class="text-body-secondary mb-0">Track due dates, returns, and overdue.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BENEFITS -->
+    <section id="benefits" class="section">
+      <div class="container">
+        <div class="row g-4 align-items-center">
+          <div class="col-lg-6">
+            <h2 class="fw-bold mb-2">Why LibManage?</h2>
+            <p class="text-body-secondary mb-4">
+              Built for students and institutions — clean, fast, and easy to expand into a full system.
+            </p>
+
+            <div class="d-grid gap-3">
+              <div class="soft-card bg-body p-3">
+                <div class="fw-semibold"><i class="bi bi-check2-circle text-success me-2"></i>Simple and clean UI</div>
+                <div class="text-body-secondary small">Less confusion, faster actions.</div>
+              </div>
+              <div class="soft-card bg-body p-3">
+                <div class="fw-semibold"><i class="bi bi-check2-circle text-success me-2"></i>Dark mode included</div>
+                <div class="text-body-secondary small">Comfortable use day or night.</div>
+              </div>
+              <div class="soft-card bg-body p-3">
+                <div class="fw-semibold"><i class="bi bi-check2-circle text-success me-2"></i>Ready for real features</div>
+                <div class="text-body-secondary small">We’ll add localStorage + CRUD next.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-lg-6">
+            <div class="soft-card bg-body p-4">
+              <h5 class="fw-semibold mb-3">
+                <i class="bi bi-shield-lock text-primary me-2"></i>Next pages we’ll build
+              </h5>
+
+              <div class="row g-2">
+                <div class="col-6">
+                  <div class="soft-card bg-body-tertiary p-3">
+                    <div class="fw-semibold"><i class="bi bi-book me-2"></i>Books</div>
+                    <div class="text-body-secondary small">Add/Edit/Delete + search</div>
+                  </div>
+                </div>
+                <div class="col-6">
+                  <div class="soft-card bg-body-tertiary p-3">
+                    <div class="fw-semibold"><i class="bi bi-person-badge me-2"></i>Members</div>
+                    <div class="text-body-secondary small">Records + filters</div>
+                  </div>
+                </div>
+                <div class="col-6">
+                  <div class="soft-card bg-body-tertiary p-3">
+                    <div class="fw-semibold"><i class="bi bi-arrow-left-right me-2"></i>Issue/Return</div>
+                    <div class="text-body-secondary small">Due date tracking</div>
+                  </div>
+                </div>
+                <div class="col-6">
+                  <div class="soft-card bg-body-tertiary p-3">
+                    <div class="fw-semibold"><i class="bi bi-clock-history me-2"></i>Overdue</div>
+                    <div class="text-body-secondary small">Overdue list + actions</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-3 text-body-secondary small">
+                We’ll keep everything responsive and consistent with your theme toggle.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="section bg-body-tertiary">
+      <div class="container text-center">
+        <h2 class="fw-bold mb-2">Ready to start?</h2>
+        <p class="text-body-secondary mb-4">Sign up and we’ll build the full system step-by-step.</p>
+
+        <div class="d-flex flex-column flex-sm-row justify-content-center gap-2">
+          <a class="btn btn-primary btn-lg" href="#"><i class="bi bi-person-plus me-1"></i> Sign Up</a>
+          <a class="btn btn-outline-primary btn-lg" href="#"><i class="bi bi-box-arrow-in-right me-1"></i> Login</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer id="contact" class="py-4 border-top bg-body">
+      <div class="container">
+        <div class="row g-3 align-items-center">
+          <div class="col-md-6">
+            <div class="fw-bold d-flex align-items-center gap-2">
+              <span class="icon-pill"><i class="bi bi-book-half"></i></span>
+              <span>LibManage</span>
+            </div>
+            <div class="text-body-secondary small">A modern, responsive Library Management UI.</div>
+          </div>
+          <div class="col-md-6 text-md-end">
+            <a class="text-body-secondary small me-3" href="#features">Features</a>
+            <a class="text-body-secondary small me-3" href="#how">How it works</a>
+            <a class="text-body-secondary small" href="#hero">Back to top</a>
+            <div class="text-body-secondary small mt-2">© 2026 LibManage</div>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- Bootstrap JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+  <!-- External JS -->
+  <script src="config.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
