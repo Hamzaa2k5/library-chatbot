@@ -34,9 +34,13 @@
       </ul>
 
       <ul class="navbar-nav">
+<<<<<<< HEAD
+        <li class="nav-item"><a class="nav-link" href="#">Log out</a></li>
+=======
         <li class="nav-item">
           <button class="nav-link btn btn-link" id="logoutBtn" type="button">Log out</button>
         </li>
+>>>>>>> origin/dev
       </ul>
     </div>
 
@@ -95,14 +99,69 @@
           New Arrivals
         </div>
 
+<<<<<<< HEAD
+        <div class="card-body">
+
+          <!-- Image 1 -->
+          <div class="card mb-3">
+            <div class="card-body text-center">
+              <div class="mb-2">
+                <!-- Image Placeholder -->
+                <div class="border p-5">Image</div>
+              </div>
+              <div class="fw-semibold">The Science of Learning</div>
+            </div>
+          </div>
+
+          <!-- Image 2 -->
+          <div class="card mb-3">
+            <div class="card-body text-center">
+              <div class="mb-2">
+                <!-- Image Placeholder -->
+                <div class="border p-5">Image</div>
+              </div>
+              <div class="fw-semibold">Digital Innovation 2025</div>
+            </div>
+          </div>
+
+          <!-- Image 3 -->
+          <div class="card">
+            <div class="card-body text-center">
+              <div class="mb-2">
+                <!-- Image Placeholder -->
+                <div class="border p-5">Image</div>
+              </div>
+              <div class="fw-semibold">Research Methods Today</div>
+            </div>
+          </div>
+
+=======
         <div class="card-body" id="collectionsNewArrivals"></div>
         <div class="card-body text-body-secondary small d-none" id="collectionsNewArrivalsEmpty">
           No new arrivals yet.
+>>>>>>> origin/dev
         </div>
       </div>
 
     </aside>
 
+<<<<<<< HEAD
+    <!-- ========== Spotloght content feature========== -->
+    <main class="col-md-9 col-lg-9">
+
+      <div class="card">
+        <div class="card-body text-center">
+
+          <!-- Big spotlight area (carousel feature placeholder) -->
+          <div class="border p-5 mb-3">
+            Large Spotlight Image / Carousel Area
+          </div>
+
+          <p class="mb-0">
+            Carousel with upcoming collections/Books
+          </p>
+
+=======
     <!-- ========== Search + Results ========== -->
     <main class="col-md-9 col-lg-9">
 
@@ -147,6 +206,7 @@
           <h5 class="fw-semibold mb-3">Results</h5>
           <div class="row g-3" id="collectionsResults"></div>
           <div class="text-body-secondary small d-none" id="collectionsResultsEmpty">No results yet.</div>
+>>>>>>> origin/dev
         </div>
       </div>
 
@@ -165,7 +225,10 @@
   </div>
 </footer>
 
+<<<<<<< HEAD
+=======
   <script src="initial-web-page/config.js"></script>
   <script src="initial-web-page/script.js"></script>
+>>>>>>> origin/dev
 </body>
 </html>
