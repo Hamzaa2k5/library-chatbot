@@ -1,7 +1,8 @@
 from datetime import timedelta
 from decimal import Decimal
 
-from django.db.models import Sum
+from django.contrib.auth import get_user_model
+from django.db.models import Q, Sum
 from django.utils import timezone
 
 from rest_framework import status
@@ -13,10 +14,12 @@ from catalog.models import BookCopy, AuditLog, LoanRule
 from fines.models import Fine
 from fines.utils import calculate_fine_amount
 from config import settings
+from accounts.models import BorrowBlock
 
 from .models import Loan
 from .serializers import LoanSerializer, ReturnLoanSerializer, RenewLoanSerializer
 
+User = get_user_model()
 
 # Helper to check overdue
 def user_has_overdue_loans(user):
@@ -25,6 +28,14 @@ def user_has_overdue_loans(user):
         returned_at__isnull=True,
         due_date__lt=timezone.now()
     ).exists()
+
+
+def user_has_active_borrow_block(user):
+    now = timezone.now()
+    return BorrowBlock.objects.filter(
+        user=user,
+        cleared_at__isnull=True,
+    ).filter(Q(ends_at__isnull=True) | Q(ends_at__gt=now)).exists()
 
 
 # Return endpoint (staff only)
@@ -157,6 +168,14 @@ def borrow_view(request):
     if not copy_id:
         return Response({"detail": "copy_id is required"}, status=status.HTTP_400_BAD_REQUEST)
 
+    borrower = request.user
+    requested_user_id = request.data.get("user_id")
+    if requested_user_id:
+        try:
+            borrower = User.objects.get(id=requested_user_id)
+        except User.DoesNotExist:
+            return Response({"detail": "user not found"}, status=status.HTTP_404_NOT_FOUND)
+
     try:
         copy = BookCopy.objects.get(id=copy_id)
     except BookCopy.DoesNotExist:
@@ -165,12 +184,18 @@ def borrow_view(request):
     if copy.status != BookCopy.Status.ON_SHELF:
         return Response({"detail": "Copy not available"}, status=status.HTTP_400_BAD_REQUEST)
 
-    if user_has_overdue_loans(request.user):
+    if user_has_overdue_loans(borrower):
         return Response({"detail": "User has overdue loans"}, status=status.HTTP_403_FORBIDDEN)
+
+    if user_has_active_borrow_block(borrower):
+        return Response(
+            {"detail": "Borrowing blocked by admin policy."},
+            status=status.HTTP_403_FORBIDDEN
+        )
 
     # Borrow block if unpaid fines exceed threshold
     unpaid_total = Fine.objects.filter(
-        user=request.user,
+        user=borrower,
         paid=False,
         waived=False
     ).aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
@@ -185,7 +210,7 @@ def borrow_view(request):
     loan_period = rule.loan_period_days if rule else 14
     due_date = timezone.now() + timedelta(days=loan_period)
 
-    loan = Loan.objects.create(user=request.user, copy=copy, due_date=due_date)
+    loan = Loan.objects.create(user=borrower, copy=copy, due_date=due_date)
 
     copy.status = BookCopy.Status.LOANED
     copy.save(update_fields=["status"])
@@ -196,7 +221,7 @@ def borrow_view(request):
         target_model="Loan",
         target_pk=str(loan.id),
         before=None,
-        after={"due_date": loan.due_date.isoformat(), "copy_status": copy.status},
+        after={"user_id": borrower.id, "due_date": loan.due_date.isoformat(), "copy_status": copy.status},
         reason="Loan issued"
     )
 

@@ -7,6 +7,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from catalog.models import Book, BookCopy
+from accounts.models import BorrowBlock
 from circulation.models import Loan
 from fines.models import Fine
 
@@ -51,6 +52,27 @@ class CirculationApiTests(APITestCase):
         self.client.force_authenticate(self.staff)
         response = self.client.post("/api/loans/borrow/", {"copy_id": self.copy.id}, format="json")
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_borrow_blocked_by_admin_policy(self):
+        BorrowBlock.objects.create(
+            user=self.staff,
+            reason="Suspended account",
+            set_by=self.staff,
+        )
+        self.client.force_authenticate(self.staff)
+        response = self.client.post("/api/loans/borrow/", {"copy_id": self.copy.id}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_staff_can_issue_to_specific_user(self):
+        self.client.force_authenticate(self.staff)
+        response = self.client.post(
+            "/api/loans/borrow/",
+            {"copy_id": self.copy.id, "user_id": self.student.id},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        loan = Loan.objects.get(id=response.data["id"])
+        self.assertEqual(loan.user_id, self.student.id)
 
     def test_renew_owner_only(self):
         loan = Loan.objects.create(

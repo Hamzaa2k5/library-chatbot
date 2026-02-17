@@ -55,6 +55,14 @@ GET /api/v1/dashboard/student/
 GET /api/v1/dashboard/librarian/
 GET /api/v1/dashboard/admin/
 
+Admin Ops (Milestone 3 - Day 1)
+-------------------------------
+GET    /api/v1/admin/users/
+PATCH  /api/v1/admin/users/{user_id}/role/
+GET    /api/v1/admin/users/{user_id}/borrow-block/
+POST   /api/v1/admin/users/{user_id}/borrow-block/
+DELETE /api/v1/admin/users/{user_id}/borrow-block/
+
 Role Expectations (high-level)
 ------------------------------
 - Student: auth, /api/me, catalog read/search, student dashboard.
