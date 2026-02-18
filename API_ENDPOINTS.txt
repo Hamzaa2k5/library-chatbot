@@ -63,6 +63,17 @@ GET    /api/v1/admin/users/{user_id}/borrow-block/
 POST   /api/v1/admin/users/{user_id}/borrow-block/
 DELETE /api/v1/admin/users/{user_id}/borrow-block/
 
+Admin Reports and Audit (Milestone 3 - Day 2)
+----------------------------------------------
+GET /api/v1/admin/reports/overdues/
+GET /api/v1/admin/reports/holds/
+GET /api/v1/admin/reports/popular-titles/
+GET /api/v1/admin/reports/inventory/
+GET /api/v1/admin/audit-logs/
+
+CSV export:
+- add query `?export=csv` to any of the report/audit endpoints above
+
 Role Expectations (high-level)
 ------------------------------
 - Student: auth, /api/me, catalog read/search, student dashboard.

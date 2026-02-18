@@ -1,9 +1,13 @@
 from django.contrib.auth.models import User
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
 from accounts.models import BorrowBlock, Profile
+from catalog.models import AuditLog, Book, BookCopy
+from circulation.models import Loan
+from holds.models import Hold
 
 
 class RegisterEndpointTests(APITestCase):
@@ -81,4 +85,76 @@ class AdminUserOpsTests(APITestCase):
         )
         self.assertEqual(clear_response.status_code, status.HTTP_200_OK)
         self.assertFalse(BorrowBlock.objects.filter(user=self.student, cleared_at__isnull=True).exists())
+
+
+class AdminReportsTests(APITestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            username="admin_reports", password="pass12345", is_staff=True
+        )
+        Profile.objects.get_or_create(user=self.admin, defaults={"role": Profile.Role.ADMIN})
+        self.student = User.objects.create_user(username="student_reports", password="pass12345")
+        Profile.objects.get_or_create(user=self.student, defaults={"role": Profile.Role.STUDENT})
+
+        self.book = Book.objects.create(title="Reports Book", author="Reports Author")
+        self.copy = BookCopy.objects.create(
+            book=self.book,
+            barcode="RPT-COPY-1",
+            status=BookCopy.Status.LOANED,
+        )
+        self.loan = Loan.objects.create(
+            user=self.student,
+            copy=self.copy,
+            due_date=timezone.now() - timezone.timedelta(days=2),
+        )
+        self.hold = Hold.objects.create(user=self.student, book=self.book, status=Hold.Status.QUEUED)
+        AuditLog.objects.create(
+            actor=self.admin,
+            action=AuditLog.Action.UPDATE,
+            target_model="Loan",
+            target_pk=str(self.loan.id),
+            before={"dummy": True},
+            after={"dummy": False},
+            reason="reports test log",
+        )
+
+    def test_reports_require_admin(self):
+        self.client.force_authenticate(self.student)
+        response = self.client.get("/api/v1/admin/reports/overdues/")
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_overdues_report_json_and_csv(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.get("/api/v1/admin/reports/overdues/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertGreaterEqual(response.data["count"], 1)
+
+        csv_response = self.client.get("/api/v1/admin/reports/overdues/?export=csv")
+        self.assertEqual(csv_response.status_code, status.HTTP_200_OK)
+        self.assertIn("text/csv", csv_response["Content-Type"])
+
+    def test_holds_report(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.get("/api/v1/admin/reports/holds/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertGreaterEqual(response.data["count"], 1)
+
+    def test_inventory_and_popular_reports(self):
+        self.client.force_authenticate(self.admin)
+        inv = self.client.get("/api/v1/admin/reports/inventory/")
+        pop = self.client.get("/api/v1/admin/reports/popular-titles/")
+        self.assertEqual(inv.status_code, status.HTTP_200_OK)
+        self.assertEqual(pop.status_code, status.HTTP_200_OK)
+        self.assertGreaterEqual(inv.data["count"], 1)
+        self.assertGreaterEqual(pop.data["count"], 1)
+
+    def test_audit_logs_filter_and_csv(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.get("/api/v1/admin/audit-logs/?target_model=Loan&q=reports")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertGreaterEqual(response.data["count"], 1)
+
+        csv_response = self.client.get("/api/v1/admin/audit-logs/?export=csv")
+        self.assertEqual(csv_response.status_code, status.HTTP_200_OK)
+        self.assertIn("text/csv", csv_response["Content-Type"])
 
