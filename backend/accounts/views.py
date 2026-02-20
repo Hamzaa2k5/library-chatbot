@@ -9,6 +9,7 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from catalog.models import AuditLog
+from .throttles import AuthLoginRateThrottle, AuthRefreshRateThrottle, AuthRegisterRateThrottle
 from .serializers import (
     AdminUserSerializer,
     BorrowBlockSerializer,
@@ -29,6 +30,7 @@ class LoginView(TokenObtainPairView):
     """
     serializer_class = LoginSerializer
     permission_classes = [AllowAny]
+    throttle_classes = [AuthLoginRateThrottle]
 
 
 class RefreshTokenView(TokenRefreshView):
@@ -37,6 +39,7 @@ class RefreshTokenView(TokenRefreshView):
     Refresh endpoint that returns a new access token
     """
     permission_classes = [AllowAny]
+    throttle_classes = [AuthRefreshRateThrottle]
 
 
 class RegisterView(APIView):
@@ -45,6 +48,7 @@ class RegisterView(APIView):
     Creates a user with a default Student profile.
     """
     permission_classes = [AllowAny]
+    throttle_classes = [AuthRegisterRateThrottle]
 
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)

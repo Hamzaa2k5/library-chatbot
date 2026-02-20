@@ -88,3 +88,11 @@ Role Expectations (high-level)
 - Librarian/Admin (staff): circulation issue/return, catalog create/update/delete.
 - Admin: admin dashboard and fine admin actions.
 
+Security (Rate limiting)
+------------------------
+- Global throttles enabled (anon + user) and endpoint-specific throttles applied.
+- Typical 429-sensitive scopes:
+  - auth login/register/refresh
+  - health checks
+  - admin reports and audit endpoints
+

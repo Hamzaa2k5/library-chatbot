@@ -7,7 +7,7 @@ from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
 from rest_framework import status
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
@@ -15,6 +15,7 @@ from catalog.models import AuditLog, Book, BookCopy
 from circulation.models import Loan
 from holds.models import Hold
 from holds.services import get_queue_position
+from .throttles import AdminAuditRateThrottle, AdminReportsRateThrottle
 
 
 def _require_admin(request):
@@ -102,6 +103,7 @@ def _json_or_csv_response(request, filename, fieldnames, rows):
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
+@throttle_classes([AdminReportsRateThrottle])
 def admin_report_overdues_view(request):
     deny = _require_admin(request)
     if deny:
@@ -156,6 +158,7 @@ def admin_report_overdues_view(request):
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
+@throttle_classes([AdminReportsRateThrottle])
 def admin_report_holds_view(request):
     deny = _require_admin(request)
     if deny:
@@ -203,6 +206,7 @@ def admin_report_holds_view(request):
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
+@throttle_classes([AdminReportsRateThrottle])
 def admin_report_popular_titles_view(request):
     deny = _require_admin(request)
     if deny:
@@ -255,6 +259,7 @@ def admin_report_popular_titles_view(request):
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
+@throttle_classes([AdminReportsRateThrottle])
 def admin_report_inventory_view(request):
     deny = _require_admin(request)
     if deny:
@@ -304,6 +309,7 @@ def admin_report_inventory_view(request):
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
+@throttle_classes([AdminAuditRateThrottle])
 def admin_audit_logs_view(request):
     deny = _require_admin(request)
     if deny:

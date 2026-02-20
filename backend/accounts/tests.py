@@ -1,4 +1,5 @@
 from django.contrib.auth.models import User
+from django.core.cache import cache
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
@@ -184,4 +185,31 @@ class AdminReportsTests(APITestCase):
         csv_response = self.client.get("/api/v1/admin/audit-logs/?export=csv")
         self.assertEqual(csv_response.status_code, status.HTTP_200_OK)
         self.assertIn("text/csv", csv_response["Content-Type"])
+
+
+class ThrottleSecurityTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.user = User.objects.create_user(username="throttle_user", password="pass12345")
+        self.admin = User.objects.create_user(username="throttle_admin", password="pass12345", is_staff=True)
+        Profile.objects.get_or_create(user=self.admin, defaults={"role": Profile.Role.ADMIN})
+
+    def tearDown(self):
+        cache.clear()
+
+    def test_login_endpoint_throttles_after_limit(self):
+        payload = {"username": self.user.username, "password": "pass12345"}
+        for _ in range(20):
+            response = self.client.post("/api/auth/login/", payload, format="json")
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+        blocked = self.client.post("/api/auth/login/", payload, format="json")
+        self.assertEqual(blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+    def test_admin_report_endpoint_throttles_after_limit(self):
+        self.client.force_authenticate(self.admin)
+        for _ in range(60):
+            response = self.client.get("/api/v1/admin/reports/overdues/")
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+        blocked = self.client.get("/api/v1/admin/reports/overdues/")
+        self.assertEqual(blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
 
