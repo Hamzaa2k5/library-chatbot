@@ -74,6 +74,14 @@ GET /api/v1/admin/audit-logs/
 CSV export:
 - add query `?export=csv` to any of the report/audit endpoints above
 
+Day 3 query support:
+- pagination: `?page=1&page_size=25` on all admin report/audit JSON endpoints
+- overdues filters: `due_from`, `due_to`, `user_id`, `book_id`, `q`, `min_days_overdue`
+- holds filters: `status`, `user_id`, `book_id`, `created_from`, `created_to`, `q`
+- popular titles filters: `date_from`, `date_to`, `top`, `q`
+- inventory filters: `q`, `status`, `branch_id`
+- audit filters: `action`, `target_model`, `target_pk`, `actor_id`, `actor_username`, `date_from`, `date_to`, `q`, `include_changes=1`
+
 Role Expectations (high-level)
 ------------------------------
 - Student: auth, /api/me, catalog read/search, student dashboard.

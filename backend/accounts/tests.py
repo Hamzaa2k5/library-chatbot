@@ -138,6 +138,27 @@ class AdminReportsTests(APITestCase):
         response = self.client.get("/api/v1/admin/reports/holds/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertGreaterEqual(response.data["count"], 1)
+        self.assertIn("meta", response.data)
+
+    def test_reports_pagination_and_filters(self):
+        self.client.force_authenticate(self.admin)
+        overdue = self.client.get(
+            f"/api/v1/admin/reports/overdues/?user_id={self.student.id}&page=1&page_size=1"
+        )
+        self.assertEqual(overdue.status_code, status.HTTP_200_OK)
+        self.assertEqual(overdue.data["meta"]["page"], 1)
+        self.assertEqual(overdue.data["meta"]["page_size"], 1)
+        self.assertLessEqual(overdue.data["meta"]["returned"], 1)
+
+        holds = self.client.get(
+            f"/api/v1/admin/reports/holds/?status=QUEUED&book_id={self.book.id}&q=Reports"
+        )
+        self.assertEqual(holds.status_code, status.HTTP_200_OK)
+        self.assertGreaterEqual(holds.data["count"], 1)
+
+        inventory = self.client.get("/api/v1/admin/reports/inventory/?status=LOANED")
+        self.assertEqual(inventory.status_code, status.HTTP_200_OK)
+        self.assertGreaterEqual(inventory.data["count"], 1)
 
     def test_inventory_and_popular_reports(self):
         self.client.force_authenticate(self.admin)
@@ -150,9 +171,15 @@ class AdminReportsTests(APITestCase):
 
     def test_audit_logs_filter_and_csv(self):
         self.client.force_authenticate(self.admin)
-        response = self.client.get("/api/v1/admin/audit-logs/?target_model=Loan&q=reports")
+        response = self.client.get(
+            f"/api/v1/admin/audit-logs/?target_model=Loan&target_pk={self.loan.id}&actor_username=admin_reports&include_changes=1&page=1&page_size=1"
+        )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertGreaterEqual(response.data["count"], 1)
+        self.assertIn("before", response.data["results"][0])
+        self.assertIn("after", response.data["results"][0])
+        self.assertIn("before_json", response.data["results"][0])
+        self.assertIn("after_json", response.data["results"][0])
 
         csv_response = self.client.get("/api/v1/admin/audit-logs/?export=csv")
         self.assertEqual(csv_response.status_code, status.HTTP_200_OK)
