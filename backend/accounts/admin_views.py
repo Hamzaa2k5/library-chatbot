@@ -1,5 +1,6 @@
 import csv
 import json
+import re
 from datetime import datetime, time
 
 from django.db.models import Count, Q
@@ -16,6 +17,25 @@ from circulation.models import Loan
 from holds.models import Hold
 from holds.services import get_queue_position
 from .throttles import AdminAuditRateThrottle, AdminReportsRateThrottle
+
+AUDIT_ALLOWED_QUERY_PARAMS = {
+    "action",
+    "target_model",
+    "target_pk",
+    "actor_id",
+    "actor_username",
+    "date_from",
+    "date_to",
+    "q",
+    "include_changes",
+    "page",
+    "page_size",
+    "export",
+    "format",
+    "limit",
+}
+AUDIT_DEFAULT_LOOKBACK_DAYS = 90
+AUDIT_CSV_MAX_ROWS = 1000
 
 
 def _require_admin(request):
@@ -75,6 +95,29 @@ def _parse_positive_int(raw_value, default, max_value):
     if value > max_value:
         return max_value
     return value
+
+
+def _parse_positive_int_strict(raw_value, default, max_value, field_name):
+    if raw_value is None or raw_value == "":
+        return default, None
+    try:
+        value = int(raw_value)
+    except (TypeError, ValueError):
+        return None, f"Invalid {field_name}: must be a positive integer."
+    if value < 1:
+        return None, f"Invalid {field_name}: must be >= 1."
+    if value > max_value:
+        return max_value, None
+    return value, None
+
+
+def _parse_dt_strict(raw_value, label, parser):
+    if raw_value is None or raw_value == "":
+        return None, None
+    dt = parser(raw_value)
+    if dt is None:
+        return None, f"Invalid {label}: use ISO datetime or YYYY-MM-DD."
+    return dt, None
 
 
 def _paginate_rows(rows, request):
@@ -315,15 +358,77 @@ def admin_audit_logs_view(request):
     if deny:
         return deny
 
+    unknown_params = set(request.query_params.keys()) - AUDIT_ALLOWED_QUERY_PARAMS
+    if unknown_params:
+        return Response(
+            {"detail": "Unknown query parameters.", "unknown": sorted(unknown_params)},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
     action = (request.query_params.get("action") or "").strip().upper()
     target_model = (request.query_params.get("target_model") or "").strip()
     actor_id = request.query_params.get("actor_id")
     actor_username = (request.query_params.get("actor_username") or "").strip()
     target_pk = (request.query_params.get("target_pk") or "").strip()
-    date_from = _to_dt_start(request.query_params.get("date_from"))
-    date_to = _to_dt_end(request.query_params.get("date_to"))
+    date_from, date_from_err = _parse_dt_strict(
+        request.query_params.get("date_from"), "date_from", _to_dt_start
+    )
+    date_to, date_to_err = _parse_dt_strict(
+        request.query_params.get("date_to"), "date_to", _to_dt_end
+    )
+    if date_from_err or date_to_err:
+        return Response(
+            {"detail": date_from_err or date_to_err},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
     q = (request.query_params.get("q") or "").strip()
     include_changes = (request.query_params.get("include_changes") or "").strip().lower() in {"1", "true", "yes"}
+    export_limit, export_limit_err = _parse_positive_int_strict(
+        request.query_params.get("limit"), 500, AUDIT_CSV_MAX_ROWS, "limit"
+    )
+    if export_limit_err:
+        return Response({"detail": export_limit_err}, status=status.HTTP_400_BAD_REQUEST)
+    page, page_err = _parse_positive_int_strict(
+        request.query_params.get("page"), 1, 100000, "page"
+    )
+    if page_err:
+        return Response({"detail": page_err}, status=status.HTTP_400_BAD_REQUEST)
+    page_size, page_size_err = _parse_positive_int_strict(
+        request.query_params.get("page_size"), 25, 200, "page_size"
+    )
+    if page_size_err:
+        return Response({"detail": page_size_err}, status=status.HTTP_400_BAD_REQUEST)
+
+    allowed_actions = {choice[0] for choice in AuditLog.Action.choices}
+    if action and action not in allowed_actions:
+        return Response(
+            {"detail": f"Invalid action. Allowed: {sorted(allowed_actions)}"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if actor_id and not actor_id.isdigit():
+        return Response(
+            {"detail": "Invalid actor_id: must be numeric."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if target_model and not re.match(r"^[A-Za-z_][A-Za-z0-9_]{0,99}$", target_model):
+        return Response(
+            {"detail": "Invalid target_model format."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if len(target_pk) > 100:
+        return Response(
+            {"detail": "Invalid target_pk length."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if date_from and date_to and date_from > date_to:
+        return Response(
+            {"detail": "Invalid date range: date_from cannot be after date_to."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    default_window_applied = False
+    if date_from is None and date_to is None:
+        date_from = timezone.now() - timezone.timedelta(days=AUDIT_DEFAULT_LOOKBACK_DAYS)
+        default_window_applied = True
 
     logs = AuditLog.objects.select_related("actor").all().order_by("-timestamp", "-id")
     if action:
@@ -345,10 +450,8 @@ def admin_audit_logs_view(request):
 
     rows = []
     if _want_csv(request):
-        iter_logs = logs[:2000]
+        iter_logs = logs[:export_limit]
     else:
-        page = _parse_positive_int(request.query_params.get("page"), 1, 100000)
-        page_size = _parse_positive_int(request.query_params.get("page_size"), 25, 200)
         start = (page - 1) * page_size
         end = start + page_size
         iter_logs = logs[start:end]
@@ -387,12 +490,16 @@ def admin_audit_logs_view(request):
         return _csv_response("audit_logs.csv", fields, rows)
 
     total = logs.count()
-    page = _parse_positive_int(request.query_params.get("page"), 1, 100000)
-    page_size = _parse_positive_int(request.query_params.get("page_size"), 25, 200)
     return Response(
         {
             "count": total,
-            "meta": {"page": page, "page_size": page_size, "returned": len(rows)},
+            "meta": {
+                "page": page,
+                "page_size": page_size,
+                "returned": len(rows),
+                "default_window_applied": default_window_applied,
+                "csv_limit_max": AUDIT_CSV_MAX_ROWS,
+            },
             "results": rows,
         },
         status=status.HTTP_200_OK,

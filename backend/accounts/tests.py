@@ -186,6 +186,27 @@ class AdminReportsTests(APITestCase):
         self.assertEqual(csv_response.status_code, status.HTTP_200_OK)
         self.assertIn("text/csv", csv_response["Content-Type"])
 
+    def test_audit_logs_rejects_invalid_filters(self):
+        self.client.force_authenticate(self.admin)
+        bad_action = self.client.get("/api/v1/admin/audit-logs/?action=INVALID_ACTION")
+        self.assertEqual(bad_action.status_code, status.HTTP_400_BAD_REQUEST)
+
+        bad_actor = self.client.get("/api/v1/admin/audit-logs/?actor_id=not-an-int")
+        self.assertEqual(bad_actor.status_code, status.HTTP_400_BAD_REQUEST)
+
+        bad_date = self.client.get("/api/v1/admin/audit-logs/?date_from=bogus-date")
+        self.assertEqual(bad_date.status_code, status.HTTP_400_BAD_REQUEST)
+
+        unknown = self.client.get("/api/v1/admin/audit-logs/?unsupported_param=1")
+        self.assertEqual(unknown.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_audit_logs_applies_default_window_metadata(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.get("/api/v1/admin/audit-logs/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(response.data["meta"]["default_window_applied"])
+        self.assertEqual(response.data["meta"]["csv_limit_max"], 1000)
+
 
 class ThrottleSecurityTests(APITestCase):
     def setUp(self):
