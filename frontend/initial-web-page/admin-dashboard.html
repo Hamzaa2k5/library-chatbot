@@ -14,11 +14,12 @@
       <a class="navbar-brand fw-semibold" href="#">LibManage</a>
 
       <div class="d-flex align-items-center gap-2">
-        <button id="themeToggle" class="btn btn-outline-secondary btn-sm" type="button" title="Toggle theme">
+        <button id="themeToggle" class="btn btn-outline-secondary btn-sm" type="button"
+          title="Toggle theme" aria-label="Toggle light/dark theme" aria-pressed="false">
           <span id="themeIcon">🌙</span>
         </button>
 
-        <!-- Logout just redirects (you can add real logic in script.js) -->
+        <!-- Logout just redirects -->
         <a href="login.html" class="btn btn-outline-danger btn-sm">Logout</a>
       </div>
     </div>
@@ -102,19 +103,23 @@
 
     <!-- Main Grid -->
     <div class="row g-3">
-      <!-- Left: Management -->
+      <!-- Left: Books CRUD -->
       <div class="col-lg-8">
         <div class="card shadow-sm">
           <div class="card-header bg-body">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-              <div class="fw-semibold">Manage Books</div>
+              <div class="fw-semibold">Manage Books (CRUD UI)</div>
 
               <div class="d-flex gap-2">
-                <input id="bookSearch" class="form-control form-control-sm" style="max-width: 220px;" placeholder="Search books...">
+                <input id="bookSearch" class="form-control form-control-sm" style="max-width: 220px;"
+                  placeholder="Search books...">
                 <button class="btn btn-primary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#addBookModal">
                   + Add Book
                 </button>
               </div>
+            </div>
+            <div class="text-muted small mt-2">
+              Front-end only: buttons & modals are ready. Backend team will connect API for real CRUD.
             </div>
           </div>
 
@@ -122,11 +127,11 @@
             <table class="table table-hover mb-0 align-middle">
               <thead class="table-light">
                 <tr>
-                  <th style="width: 80px;">ID</th>
+                  <th style="width: 90px;">ID</th>
                   <th>Title</th>
                   <th>Author</th>
-                  <th style="width: 120px;">Status</th>
-                  <th class="text-end" style="width: 160px;">Actions</th>
+                  <th style="width: 130px;">Status</th>
+                  <th class="text-end" style="width: 220px;">Actions</th>
                 </tr>
               </thead>
               <tbody id="booksTable">
@@ -136,8 +141,9 @@
                   <td>Silberschatz</td>
                   <td><span class="badge text-bg-success">Available</span></td>
                   <td class="text-end">
-                    <button class="btn btn-outline-secondary btn-sm" type="button">Edit</button>
-                    <button class="btn btn-outline-danger btn-sm" type="button">Delete</button>
+                    <button class="btn btn-outline-primary btn-sm js-view-book" type="button">View</button>
+                    <button class="btn btn-outline-secondary btn-sm js-edit-book" type="button">Edit</button>
+                    <button class="btn btn-outline-danger btn-sm js-delete-book" type="button">Delete</button>
                   </td>
                 </tr>
                 <tr>
@@ -146,8 +152,9 @@
                   <td>Korth</td>
                   <td><span class="badge text-bg-warning">Issued</span></td>
                   <td class="text-end">
-                    <button class="btn btn-outline-secondary btn-sm" type="button">Edit</button>
-                    <button class="btn btn-outline-danger btn-sm" type="button">Delete</button>
+                    <button class="btn btn-outline-primary btn-sm js-view-book" type="button">View</button>
+                    <button class="btn btn-outline-secondary btn-sm js-edit-book" type="button">Edit</button>
+                    <button class="btn btn-outline-danger btn-sm js-delete-book" type="button">Delete</button>
                   </td>
                 </tr>
                 <tr>
@@ -156,8 +163,9 @@
                   <td>Tanenbaum</td>
                   <td><span class="badge text-bg-success">Available</span></td>
                   <td class="text-end">
-                    <button class="btn btn-outline-secondary btn-sm" type="button">Edit</button>
-                    <button class="btn btn-outline-danger btn-sm" type="button">Delete</button>
+                    <button class="btn btn-outline-primary btn-sm js-view-book" type="button">View</button>
+                    <button class="btn btn-outline-secondary btn-sm js-edit-book" type="button">Edit</button>
+                    <button class="btn btn-outline-danger btn-sm js-delete-book" type="button">Delete</button>
                   </td>
                 </tr>
               </tbody>
@@ -165,14 +173,139 @@
           </div>
 
           <div class="card-footer bg-body d-flex justify-content-between align-items-center">
-            <div class="text-muted small">Tip: Connect this table to your database/API later.</div>
+            <div class="text-muted small">
+              Tip: Backend can populate this table from API and handle CRUD endpoints.
+            </div>
             <button class="btn btn-outline-secondary btn-sm" type="button" id="refreshBtn">Refresh</button>
           </div>
         </div>
       </div>
 
-      <!-- Right: Admin Tools -->
+      <!-- Right: Student Search + Tools -->
       <div class="col-lg-4">
+        <!-- Student Search -->
+        <div class="card shadow-sm mb-3">
+          <div class="card-header bg-body fw-semibold">Student Lookup</div>
+          <div class="card-body">
+            <label class="form-label small text-muted mb-1">Search by Student Number</label>
+            <div class="input-group">
+              <input id="studentNumberInput" class="form-control" placeholder="e.g., 21887064 / S12345" />
+              <button class="btn btn-primary" id="studentSearchBtn" type="button">Search</button>
+            </div>
+
+            <div class="text-muted small mt-2">
+              Front-end only: backend will implement search API and return full student details.
+            </div>
+
+            <hr class="my-3" />
+
+            <!-- Result panel (backend will fill real data) -->
+            <div id="studentResult" class="small">
+              <div class="text-muted">No student selected.</div>
+            </div>
+
+            <!-- Student Actions (only visible when student is loaded) -->
+            <div id="studentActions" class="mt-3 d-none">
+              <div class="fw-semibold mb-2">Student Actions</div>
+
+              <div class="border rounded p-3">
+                <!-- Fine -->
+                <div class="mb-3">
+                  <div class="fw-semibold">Add Fine</div>
+                  <div class="text-muted small mb-2">
+                    Use this for overdue returns, damages, or lost books.
+                  </div>
+
+                  <div class="row g-2">
+                    <div class="col-5">
+                      <label class="form-label small mb-1">Amount (AED)</label>
+                      <input id="fineAmount" type="number" min="0" step="0.5" class="form-control form-control-sm" placeholder="e.g., 10">
+                    </div>
+                    <div class="col-7">
+                      <label class="form-label small mb-1">Reason</label>
+                      <select id="fineReason" class="form-select form-select-sm">
+                        <option value="OVERDUE" selected>Overdue</option>
+                        <option value="DAMAGE">Damage</option>
+                        <option value="LOST">Lost Book</option>
+                        <option value="OTHER">Other</option>
+                      </select>
+                    </div>
+                    <div class="col-12">
+                      <label class="form-label small mb-1">Comment</label>
+                      <input id="fineComment" class="form-control form-control-sm" placeholder="e.g., 3 days late, Book #B102">
+                    </div>
+                  </div>
+
+                  <button id="applyFineBtn" class="btn btn-warning btn-sm mt-2" type="button">
+                    Apply Fine
+                  </button>
+
+                  <!-- BACKEND NOTE:
+                    TODO (Backend):
+                    - Create an endpoint to add fines.
+                    - Suggested:
+                      POST /api/students/:studentNumber/fines
+                      Body: { amount, reason, comment, currency }
+                    - Response: updated fine list OR new fine record
+                  -->
+                </div>
+
+                <hr />
+
+                <!-- Admin Note -->
+                <div class="mb-3">
+                  <div class="fw-semibold">Add Admin Note</div>
+                  <div class="text-muted small mb-2">
+                    Notes help track special cases (e.g., warnings, payment arrangements).
+                  </div>
+                  <textarea id="adminNote" class="form-control form-control-sm" rows="2" placeholder="Write a note..."></textarea>
+                  <button id="saveNoteBtn" class="btn btn-outline-primary btn-sm mt-2" type="button">
+                    Save Note
+                  </button>
+
+                  <!-- BACKEND NOTE:
+                    TODO (Backend):
+                    - Create an endpoint to store admin notes.
+                    - Suggested:
+                      POST /api/students/:studentNumber/notes
+                      Body: { note }
+                    - Response: saved note record
+                  -->
+                </div>
+
+                <hr />
+
+                <!-- Status Change -->
+                <div>
+                  <div class="fw-semibold">Change Student Status</div>
+                  <div class="text-muted small mb-2">
+                    Suitable if the student repeatedly returns books late or has unpaid fines.
+                  </div>
+
+                  <div class="d-flex gap-2">
+                    <select id="studentStatusSelect" class="form-select form-select-sm">
+                      <option value="ACTIVE" selected>Active</option>
+                      <option value="SUSPENDED">Suspended</option>
+                    </select>
+                    <button id="updateStatusBtn" class="btn btn-outline-danger btn-sm" type="button">
+                      Update
+                    </button>
+                  </div>
+
+                  <!-- BACKEND NOTE:
+                    TODO (Backend):
+                    - Endpoint to update student status:
+                      PATCH /api/students/:studentNumber
+                      Body: { status: "ACTIVE" | "SUSPENDED" }
+                    - Response: updated student record
+                  -->
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Actions -->
         <div class="card shadow-sm mb-3">
           <div class="card-header bg-body fw-semibold">Quick Actions</div>
           <div class="card-body d-grid gap-2">
@@ -188,6 +321,7 @@
           </div>
         </div>
 
+        <!-- Recent Activity -->
         <div class="card shadow-sm">
           <div class="card-header bg-body fw-semibold">Recent Activity</div>
           <div class="list-group list-group-flush" id="activityList">
@@ -215,34 +349,150 @@
           </div>
         </div>
       </div>
-    </div>
-  </div>
+    </div><!-- /row -->
+  </div><!-- /container -->
 
-  <!-- Add Book Modal -->
+  <!-- =========================
+       BOOK CRUD MODALS
+       ========================= -->
+
+  <!-- Create (Add Book) -->
   <div class="modal fade" id="addBookModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
         <div class="modal-header">
-          <h5 class="modal-title">Add Book</h5>
+          <h5 class="modal-title">Add Book (Create)</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
+
         <div class="modal-body">
           <form id="addBookForm" novalidate>
+            <input class="form-control mb-2" id="newBookId" placeholder="Book ID (e.g., #B200)" required>
             <input class="form-control mb-2" id="newBookTitle" placeholder="Title" required>
             <input class="form-control mb-2" id="newBookAuthor" placeholder="Author" required>
             <select class="form-select mb-2" id="newBookStatus">
               <option value="Available" selected>Available</option>
               <option value="Issued">Issued</option>
             </select>
-            <button class="btn btn-primary w-100" type="submit">Add</button>
+
+            <button class="btn btn-primary w-100" type="submit">Create (Backend will handle)</button>
           </form>
+
           <div class="text-muted small mt-2">
-            This is demo UI. Hook it to your backend later.
+            TODO (Backend): POST /api/books with {id,title,author,status}
           </div>
         </div>
       </div>
     </div>
   </div>
+
+  <!-- Read (View Book) -->
+  <div class="modal fade" id="viewBookModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Book Details (Read)</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <div class="modal-body">
+          <div class="row g-2">
+            <div class="col-12">
+              <div class="text-muted small">Book ID</div>
+              <div class="fw-semibold" id="viewBookId">-</div>
+            </div>
+            <div class="col-12">
+              <div class="text-muted small">Title</div>
+              <div class="fw-semibold" id="viewBookTitle">-</div>
+            </div>
+            <div class="col-12">
+              <div class="text-muted small">Author</div>
+              <div class="fw-semibold" id="viewBookAuthor">-</div>
+            </div>
+            <div class="col-12">
+              <div class="text-muted small">Status</div>
+              <div class="fw-semibold" id="viewBookStatus">-</div>
+            </div>
+          </div>
+
+          <hr class="my-3" />
+          <div class="text-muted small">
+            TODO (Backend): GET /api/books/:id to show full details (category, ISBN, year, etc.)
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button class="btn btn-outline-secondary" data-bs-dismiss="modal" type="button">Close</button>
+          <button class="btn btn-primary js-open-edit-from-view" type="button">Edit</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Update (Edit Book) -->
+  <div class="modal fade" id="editBookModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Edit Book (Update)</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <div class="modal-body">
+          <form id="editBookForm" novalidate>
+            <input class="form-control mb-2" id="editBookId" placeholder="Book ID" readonly>
+            <input class="form-control mb-2" id="editBookTitle" placeholder="Title" required>
+            <input class="form-control mb-2" id="editBookAuthor" placeholder="Author" required>
+            <select class="form-select mb-2" id="editBookStatus">
+              <option value="Available">Available</option>
+              <option value="Issued">Issued</option>
+            </select>
+
+            <button class="btn btn-primary w-100" type="submit">Save Changes (Backend will handle)</button>
+          </form>
+
+          <div class="text-muted small mt-2">
+            TODO (Backend): PUT/PATCH /api/books/:id with updated fields
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete (Confirm Delete) -->
+  <div class="modal fade" id="deleteBookModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title text-danger">Delete Book (Delete)</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <div class="modal-body">
+          <div class="mb-2">
+            Are you sure you want to delete:
+          </div>
+          <div class="p-2 border rounded bg-body-tertiary">
+            <div class="fw-semibold" id="deleteBookName">-</div>
+            <div class="text-muted small" id="deleteBookId">-</div>
+          </div>
+
+          <div class="text-muted small mt-3">
+            TODO (Backend): DELETE /api/books/:id
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button class="btn btn-outline-secondary" data-bs-dismiss="modal" type="button">Cancel</button>
+          <button class="btn btn-danger" id="confirmDeleteBookBtn" type="button">Delete</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================
+       OTHER MODALS
+       ========================= -->
 
   <!-- Add User Modal -->
   <div class="modal fade" id="addUserModal" tabindex="-1" aria-hidden="true">
@@ -252,6 +502,7 @@
           <h5 class="modal-title">Add User</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
+
         <div class="modal-body">
           <form id="addUserForm" novalidate>
             <input class="form-control mb-2" id="newUserName" placeholder="Full name" required>
@@ -259,7 +510,7 @@
             <button class="btn btn-primary w-100" type="submit">Create User</button>
           </form>
           <div class="text-muted small mt-2">
-            This is demo UI. Hook it to your backend later.
+            TODO (Backend): POST /api/users
           </div>
         </div>
       </div>
@@ -274,6 +525,7 @@
           <h5 class="modal-title">System Settings</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
+
         <div class="modal-body">
           <div class="mb-2">
             <label class="form-label">Library Name</label>
@@ -285,7 +537,7 @@
           </div>
           <button class="btn btn-primary w-100" type="button" data-bs-dismiss="modal">Save (Demo)</button>
           <div class="text-muted small mt-2">
-            Demo only — no backend connected yet.
+            Demo only — backend can store these settings later.
           </div>
         </div>
       </div>
@@ -295,12 +547,69 @@
   <!-- Bootstrap JS (for modals) -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
-  <!-- Your existing script (theme toggle, etc.) -->
-  <script src="script.js"></script>
+  <!-- PDF Export (jsPDF + AutoTable) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
-  <!-- Tiny dashboard demo logic (optional) -->
   <script>
-    // Simple client-side search filter (demo)
+    // ============================
+    // Theme system (NO localStorage)
+    // - Uses OS preference by default
+    // - Toggle changes theme for this page session only
+    // ============================
+    const root = document.documentElement;
+    const themeToggle = document.getElementById("themeToggle");
+    const themeIcon = document.getElementById("themeIcon");
+
+    function setTheme(theme) {
+      const safe = (theme === "dark" || theme === "light") ? theme : "light";
+      root.setAttribute("data-bs-theme", safe);
+      if (themeIcon) themeIcon.textContent = safe === "dark" ? "☀️" : "🌙";
+      if (themeToggle) themeToggle.setAttribute("aria-pressed", String(safe === "dark"));
+    }
+
+    const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    setTheme(prefersDark ? "dark" : "light");
+
+    themeToggle?.addEventListener("click", () => {
+      const current = root.getAttribute("data-bs-theme") === "dark" ? "dark" : "light";
+      setTheme(current === "dark" ? "light" : "dark");
+    });
+
+    // ============================
+    // Helpers
+    // ============================
+    const adminAlert = document.getElementById("adminAlert");
+
+    function showAlert(type, msg) {
+      if (!adminAlert) return;
+      adminAlert.className = "alert alert-" + type;
+      adminAlert.textContent = msg;
+      adminAlert.classList.remove("d-none");
+      setTimeout(() => adminAlert.classList.add("d-none"), 2500);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function getRowBookData(row) {
+      const tds = row.querySelectorAll("td");
+      const id = (tds[0]?.textContent || "").trim();
+      const title = (tds[1]?.textContent || "").trim();
+      const author = (tds[2]?.textContent || "").trim();
+      const status = (tds[3]?.textContent || "").replace(/\s+/g, " ").trim();
+      return { id, title, author, status };
+    }
+
+    // ============================
+    // Book Search (UI only)
+    // ============================
     const bookSearch = document.getElementById("bookSearch");
     const booksTable = document.getElementById("booksTable");
 
@@ -313,41 +622,420 @@
       });
     }
 
-    // Demo forms
-    const adminAlert = document.getElementById("adminAlert");
+    // ============================
+    // Book CRUD UI actions
+    // ============================
+    const viewBookModalEl = document.getElementById("viewBookModal");
+    const editBookModalEl = document.getElementById("editBookModal");
+    const deleteBookModalEl = document.getElementById("deleteBookModal");
 
-    function showAlert(type, msg) {
-      if (!adminAlert) return;
-      adminAlert.className = "alert alert-" + type;
-      adminAlert.textContent = msg;
-      adminAlert.classList.remove("d-none");
-      setTimeout(() => adminAlert.classList.add("d-none"), 2500);
-    }
+    const viewBookModal = viewBookModalEl ? new bootstrap.Modal(viewBookModalEl) : null;
+    const editBookModal = editBookModalEl ? new bootstrap.Modal(editBookModalEl) : null;
+    const deleteBookModal = deleteBookModalEl ? new bootstrap.Modal(deleteBookModalEl) : null;
+
+    let selectedDeleteBookId = null;
+
+    booksTable?.addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+
+      const row = e.target.closest("tr");
+      if (!row) return;
+
+      const book = getRowBookData(row);
+
+      if (btn.classList.contains("js-view-book")) {
+        document.getElementById("viewBookId").textContent = book.id || "-";
+        document.getElementById("viewBookTitle").textContent = book.title || "-";
+        document.getElementById("viewBookAuthor").textContent = book.author || "-";
+        document.getElementById("viewBookStatus").textContent = book.status || "-";
+        viewBookModal?.show();
+        return;
+      }
+
+      if (btn.classList.contains("js-edit-book")) {
+        document.getElementById("editBookId").value = book.id || "";
+        document.getElementById("editBookTitle").value = book.title || "";
+        document.getElementById("editBookAuthor").value = book.author || "";
+        document.getElementById("editBookStatus").value = (book.status === "Issued" ? "Issued" : "Available");
+        editBookModal?.show();
+        return;
+      }
+
+      if (btn.classList.contains("js-delete-book")) {
+        selectedDeleteBookId = book.id || null;
+        document.getElementById("deleteBookName").textContent = book.title || "-";
+        document.getElementById("deleteBookId").textContent = book.id || "-";
+        deleteBookModal?.show();
+        return;
+      }
+    });
+
+    document.querySelector(".js-open-edit-from-view")?.addEventListener("click", () => {
+      const id = document.getElementById("viewBookId")?.textContent?.trim() || "";
+      const title = document.getElementById("viewBookTitle")?.textContent?.trim() || "";
+      const author = document.getElementById("viewBookAuthor")?.textContent?.trim() || "";
+      const status = document.getElementById("viewBookStatus")?.textContent?.trim() || "Available";
+
+      document.getElementById("editBookId").value = id;
+      document.getElementById("editBookTitle").value = title;
+      document.getElementById("editBookAuthor").value = author;
+      document.getElementById("editBookStatus").value = (status === "Issued" ? "Issued" : "Available");
+
+      viewBookModal?.hide();
+      editBookModal?.show();
+    });
 
     document.getElementById("addBookForm")?.addEventListener("submit", (e) => {
       e.preventDefault();
-      showAlert("success", "Book added (demo). Connect to backend to persist.");
+      showAlert("success", "Create Book request (UI ready). Backend will connect API.");
       e.target.reset();
+
       const modalEl = document.getElementById("addBookModal");
       const modal = bootstrap.Modal.getInstance(modalEl);
       modal?.hide();
     });
 
+    document.getElementById("editBookForm")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+
+      const payload = {
+        id: document.getElementById("editBookId")?.value?.trim(),
+        title: document.getElementById("editBookTitle")?.value?.trim(),
+        author: document.getElementById("editBookAuthor")?.value?.trim(),
+        status: document.getElementById("editBookStatus")?.value?.trim(),
+      };
+
+      console.log("UPDATE_BOOK_PAYLOAD (send to backend):", payload);
+      showAlert("success", "Update Book request (UI ready). Backend will connect API.");
+
+      const modalEl = document.getElementById("editBookModal");
+      const modal = bootstrap.Modal.getInstance(modalEl);
+      modal?.hide();
+    });
+
+    document.getElementById("confirmDeleteBookBtn")?.addEventListener("click", () => {
+      if (!selectedDeleteBookId) {
+        showAlert("warning", "No book selected to delete.");
+        return;
+      }
+
+      console.log("DELETE_BOOK_ID (send to backend):", selectedDeleteBookId);
+      showAlert("danger", "Delete Book request (UI ready). Backend will connect API.");
+
+      selectedDeleteBookId = null;
+      const modalEl = document.getElementById("deleteBookModal");
+      const modal = bootstrap.Modal.getInstance(modalEl);
+      modal?.hide();
+    });
+
+    // ============================
+    // Student Lookup + Actions (UI placeholder)
+    // ============================
+    const studentNumberInput = document.getElementById("studentNumberInput");
+    const studentSearchBtn = document.getElementById("studentSearchBtn");
+    const studentResult = document.getElementById("studentResult");
+    const studentActions = document.getElementById("studentActions");
+
+    // Track which student is currently selected (important for fines/notes/status updates)
+    let selectedStudentNumber = null;
+
+    function renderStudentResult(state, data = null) {
+      if (!studentResult) return;
+
+      if (state === "idle") {
+        studentResult.innerHTML = `<div class="text-muted">No student selected.</div>`;
+        selectedStudentNumber = null;
+        studentActions?.classList.add("d-none");
+        return;
+      }
+
+      if (state === "loading") {
+        studentResult.innerHTML = `
+          <div class="d-flex align-items-center gap-2">
+            <div class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></div>
+            <div class="text-muted">Searching... (backend will fetch real details)</div>
+          </div>
+        `;
+        studentActions?.classList.add("d-none");
+        return;
+      }
+
+      if (state === "notfound") {
+        studentResult.innerHTML = `
+          <div class="alert alert-warning py-2 mb-0">
+            No student found (demo UI).
+          </div>
+          <div class="text-muted small mt-2">
+            TODO (Backend): GET /api/students/:studentNumber and return a student object for this UI.
+          </div>
+        `;
+        selectedStudentNumber = null;
+        studentActions?.classList.add("d-none");
+        return;
+      }
+
+      if (state === "found" && data) {
+        selectedStudentNumber = data.studentNumber || null;
+
+        // Show student details
+        studentResult.innerHTML = `
+          <div class="alert alert-success py-2 mb-3">
+            Student loaded (UI ready).
+          </div>
+
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <tbody>
+                <tr><th style="width: 40%;">Student Number</th><td>${escapeHtml(data.studentNumber)}</td></tr>
+                <tr><th>Full Name</th><td>${escapeHtml(data.fullName)}</td></tr>
+                <tr><th>Email</th><td>${escapeHtml(data.email)}</td></tr>
+                <tr><th>Phone</th><td>${escapeHtml(data.phone)}</td></tr>
+                <tr><th>Course</th><td>${escapeHtml(data.course)}</td></tr>
+                <tr><th>Status</th><td>${escapeHtml(data.status)}</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="text-muted small mt-2">
+            TODO (Backend): Replace demo fields with real API response (same keys or map accordingly).
+          </div>
+        `;
+
+        // Reveal actions panel now that student is selected
+        studentActions?.classList.remove("d-none");
+
+        // Default status selector based on loaded student status
+        const statusSelect = document.getElementById("studentStatusSelect");
+        if (statusSelect) {
+          statusSelect.value = (String(data.status).toUpperCase().includes("SUSP") ? "SUSPENDED" : "ACTIVE");
+        }
+      }
+    }
+
+    async function handleStudentSearch() {
+      const q = (studentNumberInput?.value || "").trim();
+      if (!q) {
+        showAlert("warning", "Please enter a student number.");
+        renderStudentResult("idle");
+        return;
+      }
+
+      renderStudentResult("loading");
+
+      // ============================
+      // TODO (Backend):
+      // Replace demo block with:
+      //   const res = await fetch(`/api/students/${encodeURIComponent(q)}`);
+      //   const data = await res.json();
+      //   if (!res.ok) renderStudentResult("notfound");
+      //   else renderStudentResult("found", data);
+      // ============================
+
+      // Demo-only
+      setTimeout(() => {
+        if (q === "S12345" || q === "21887064") {
+          renderStudentResult("found", {
+            studentNumber: q,
+            fullName: "Student Name Here",
+            email: "student@example.com",
+            phone: "+971 50 000 0000",
+            course: "BSc IT",
+            status: "ACTIVE",
+          });
+          showAlert("success", "Student details displayed. Actions enabled.");
+        } else {
+          renderStudentResult("notfound");
+          showAlert("warning", "No student found (demo UI).");
+        }
+      }, 500);
+    }
+
+    studentSearchBtn?.addEventListener("click", handleStudentSearch);
+    studentNumberInput?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        handleStudentSearch();
+      }
+    });
+
+    // ============================
+    // Student Actions: Add Fine
+    // ============================
+    document.getElementById("applyFineBtn")?.addEventListener("click", async () => {
+      if (!selectedStudentNumber) {
+        showAlert("warning", "Search and load a student first.");
+        return;
+      }
+
+      const amount = Number(document.getElementById("fineAmount")?.value || 0);
+      const reason = document.getElementById("fineReason")?.value || "OVERDUE";
+      const comment = document.getElementById("fineComment")?.value?.trim() || "";
+
+      if (!amount || amount < 0) {
+        showAlert("warning", "Enter a valid fine amount.");
+        return;
+      }
+
+      const payload = {
+        studentNumber: selectedStudentNumber,
+        amount,
+        currency: "AED",
+        reason,
+        comment,
+      };
+
+      // ============================
+      // TODO (Backend):
+      // POST /api/students/:studentNumber/fines
+      // Body: { amount, currency, reason, comment }
+      // Example:
+      //   await fetch(`/api/students/${encodeURIComponent(selectedStudentNumber)}/fines`, {
+      //     method: "POST",
+      //     headers: { "Content-Type": "application/json" },
+      //     body: JSON.stringify({ amount, currency:"AED", reason, comment })
+      //   });
+      // Then return updated fines / student summary.
+      // ============================
+
+      console.log("APPLY_FINE_PAYLOAD (send to backend):", payload);
+      showAlert("success", `Fine prepared for ${selectedStudentNumber} (backend will save).`);
+
+      // UI reset (optional)
+      document.getElementById("fineAmount").value = "";
+      document.getElementById("fineComment").value = "";
+      document.getElementById("fineReason").value = "OVERDUE";
+    });
+
+    // ============================
+    // Student Actions: Save Note
+    // ============================
+    document.getElementById("saveNoteBtn")?.addEventListener("click", async () => {
+      if (!selectedStudentNumber) {
+        showAlert("warning", "Search and load a student first.");
+        return;
+      }
+
+      const note = document.getElementById("adminNote")?.value?.trim() || "";
+      if (!note) {
+        showAlert("warning", "Write a note first.");
+        return;
+      }
+
+      const payload = {
+        studentNumber: selectedStudentNumber,
+        note,
+      };
+
+      // ============================
+      // TODO (Backend):
+      // POST /api/students/:studentNumber/notes
+      // Body: { note }
+      // Return saved note record (id, createdAt, adminId)
+      // ============================
+
+      console.log("SAVE_NOTE_PAYLOAD (send to backend):", payload);
+      showAlert("success", `Note prepared for ${selectedStudentNumber} (backend will save).`);
+      document.getElementById("adminNote").value = "";
+    });
+
+    // ============================
+    // Student Actions: Update Status
+    // ============================
+    document.getElementById("updateStatusBtn")?.addEventListener("click", async () => {
+      if (!selectedStudentNumber) {
+        showAlert("warning", "Search and load a student first.");
+        return;
+      }
+
+      const status = document.getElementById("studentStatusSelect")?.value || "ACTIVE";
+
+      const payload = {
+        studentNumber: selectedStudentNumber,
+        status,
+      };
+
+      // ============================
+      // TODO (Backend):
+      // PATCH /api/students/:studentNumber
+      // Body: { status: "ACTIVE" | "SUSPENDED" }
+      // Return updated student record.
+      // ============================
+
+      console.log("UPDATE_STUDENT_STATUS_PAYLOAD (send to backend):", payload);
+      showAlert("success", `Status update prepared for ${selectedStudentNumber} (backend will save).`);
+    });
+
+    // ============================
+    // Demo forms: Add user
+    // ============================
     document.getElementById("addUserForm")?.addEventListener("submit", (e) => {
       e.preventDefault();
-      showAlert("success", "User created (demo). Connect to backend to persist.");
+      showAlert("success", "Create User request (UI ready). Backend will connect API.");
       e.target.reset();
       const modalEl = document.getElementById("addUserModal");
       const modal = bootstrap.Modal.getInstance(modalEl);
       modal?.hide();
     });
 
-    document.getElementById("exportBtn")?.addEventListener("click", () => {
-      showAlert("info", "Export report (demo). Add real export logic later.");
-    });
+    // ============================
+    // Export Report to PDF (Demo)
+    // ============================
+    function exportReportToPDF() {
+      try {
+        const hasJsPdf = window.jspdf && window.jspdf.jsPDF;
+        if (!hasJsPdf) throw new Error("jsPDF not loaded");
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ unit: "pt", format: "a4" });
+
+        const now = new Date();
+        const title = "LibManage - Admin Report";
+        const subtitle = `Generated: ${now.toLocaleString()}`;
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(16);
+        doc.text(title, 40, 50);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(10);
+        doc.text(subtitle, 40, 70);
+
+        const stats = [
+          ["Total Users", document.getElementById("statUsers")?.textContent?.trim() || "-"],
+          ["Books", document.getElementById("statBooks")?.textContent?.trim() || "-"],
+          ["Issued", document.getElementById("statIssued")?.textContent?.trim() || "-"],
+          ["Overdue", document.getElementById("statOverdue")?.textContent?.trim() || "-"],
+        ];
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(12);
+        doc.text("Quick Stats", 40, 105);
+
+        if (doc.autoTable) {
+          doc.autoTable({
+            startY: 115,
+            head: [["Metric", "Value"]],
+            body: stats,
+            styles: { font: "helvetica", fontSize: 10 },
+            headStyles: { fillColor: [245, 245, 245], textColor: 20 },
+            theme: "grid",
+            margin: { left: 40, right: 40 },
+          });
+        }
+
+        doc.save(`LibManage_Admin_Report_${now.toISOString().slice(0,10)}.pdf`);
+        showAlert("success", "PDF downloaded successfully.");
+      } catch (err) {
+        console.error(err);
+        showAlert("warning", "PDF export unavailable. Opening print dialog instead...");
+        window.print();
+      }
+    }
+
+    document.getElementById("exportBtn")?.addEventListener("click", exportReportToPDF);
 
     document.getElementById("refreshBtn")?.addEventListener("click", () => {
-      showAlert("secondary", "Refreshed (demo).");
+      showAlert("secondary", "Refreshed (demo). Backend can refetch data here.");
     });
   </script>
 </body>
