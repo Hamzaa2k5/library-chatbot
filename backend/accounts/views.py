@@ -7,6 +7,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from django.contrib.auth.models import User
 from .serializers import LoginSerializer, UserProfileSerializer, UserMeSerializer, RegisterSerializer
 from .models import Profile
+from .throttles import LoginThrottle
 
 
 class LoginView(TokenObtainPairView):
@@ -16,6 +17,7 @@ class LoginView(TokenObtainPairView):
     """
     serializer_class = LoginSerializer
     permission_classes = [AllowAny]
+    throttle_classes = [LoginThrottle]
 
 
 class RefreshTokenView(TokenRefreshView):
