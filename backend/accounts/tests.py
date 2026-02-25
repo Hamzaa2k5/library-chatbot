@@ -108,7 +108,7 @@ class AdminReportsTests(APITestCase):
             copy=self.copy,
             due_date=timezone.now() - timezone.timedelta(days=2),
         )
-        self.hold = Hold.objects.create(user=self.student, book=self.book, status=Hold.Status.QUEUED)
+        Hold.objects.create(user=self.student, book=self.book, status=Hold.Status.QUEUED)
         AuditLog.objects.create(
             actor=self.admin,
             action=AuditLog.Action.UPDATE,
@@ -233,4 +233,3 @@ class ThrottleSecurityTests(APITestCase):
             self.assertEqual(response.status_code, status.HTTP_200_OK)
         blocked = self.client.get("/api/v1/admin/reports/overdues/")
         self.assertEqual(blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
-

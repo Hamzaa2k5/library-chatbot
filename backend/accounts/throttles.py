@@ -33,3 +33,7 @@ class AdminReportsRateThrottle(ScopedIdentRateThrottle):
 
 class AdminAuditRateThrottle(ScopedIdentRateThrottle):
     scope = "admin_audit"
+
+# Compatibility alias for code/tests that reference LoginThrottle.
+class LoginThrottle(AuthLoginRateThrottle):
+    pass

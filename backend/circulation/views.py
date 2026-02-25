@@ -1,152 +1,127 @@
-from datetime import timedelta
-from decimal import Decimal
-
 from django.contrib.auth import get_user_model
-from django.db.models import Q, Sum
-from django.utils import timezone
-
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated, IsAdminUser
+from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 
-from catalog.models import BookCopy, AuditLog, LoanRule
-from fines.models import Fine
-from fines.utils import calculate_fine_amount
-from config import settings
-from accounts.models import BorrowBlock
-
-from .models import Loan
-from .serializers import LoanSerializer, ReturnLoanSerializer, RenewLoanSerializer
+from .models import BorrowingBlock, Loan
+from .serializers import (
+    BorrowingBlockSerializer,
+    LoanSerializer,
+    RenewLoanSerializer,
+    ReturnLoanSerializer,
+)
+from .services import (
+    apply_borrowing_block,
+    clear_borrowing_block,
+    issue_loan,
+    renew_loan,
+    return_loan,
+)
 
 User = get_user_model()
 
-# Helper to check overdue
-def user_has_overdue_loans(user):
-    return Loan.objects.filter(
-        user=user,
-        returned_at__isnull=True,
-        due_date__lt=timezone.now()
-    ).exists()
+
+def _policy_error(exc):
+    code = str(exc)
+    details = {
+        "copy_not_found": (status.HTTP_404_NOT_FOUND, "copy not found"),
+        "copy_not_available": (status.HTTP_400_BAD_REQUEST, "Copy not available"),
+        "loan_not_found": (status.HTTP_404_NOT_FOUND, "Loan not found"),
+        "loan_already_returned": (status.HTTP_400_BAD_REQUEST, "Loan already returned"),
+        "loan_overdue": (status.HTTP_400_BAD_REQUEST, "Cannot renew overdue loan"),
+        "max_renewals_reached": (status.HTTP_400_BAD_REQUEST, "Max renewals reached"),
+        "overdue_block": (status.HTTP_403_FORBIDDEN, "User has overdue loans"),
+        "borrowing_block": (status.HTTP_403_FORBIDDEN, "Borrowing blocked by admin"),
+        "fines_block": (status.HTTP_403_FORBIDDEN, "Borrowing blocked due to outstanding fines."),
+        "hold_queue_block": (status.HTTP_400_BAD_REQUEST, "Renewal denied: active hold queue exists for this title."),
+        "reason_required": (status.HTTP_400_BAD_REQUEST, "Reason is required"),
+        "block_exists": (status.HTTP_400_BAD_REQUEST, "Active borrowing block already exists"),
+        "block_not_found": (status.HTTP_404_NOT_FOUND, "No active borrowing block found"),
+    }
+    status_code, detail = details.get(code, (status.HTTP_400_BAD_REQUEST, "Invalid request"))
+    return Response({"detail": detail, "error": code}, status=status_code)
 
 
-def user_has_active_borrow_block(user):
-    now = timezone.now()
-    return BorrowBlock.objects.filter(
-        user=user,
-        cleared_at__isnull=True,
-    ).filter(Q(ends_at__isnull=True) | Q(ends_at__gt=now)).exists()
+def _target_user_or_request_user(request):
+    user_id = request.data.get("user_id")
+    if not user_id:
+        return request.user
+    try:
+        return User.objects.get(id=user_id)
+    except User.DoesNotExist:
+        return None
 
 
-# Return endpoint (staff only)
+def _target_user_for_renew(request):
+    user_id = request.data.get("user_id")
+    if not user_id:
+        return request.user
+    if not request.user.is_staff:
+        return "forbidden"
+    try:
+        return User.objects.get(id=user_id)
+    except User.DoesNotExist:
+        return None
+
+
+@api_view(["POST"])
+@permission_classes([IsAdminUser])
+def borrow_view(request):
+    copy_id = request.data.get("copy_id")
+    if not copy_id:
+        return Response({"detail": "copy_id is required"}, status=status.HTTP_400_BAD_REQUEST)
+
+    patron = _target_user_or_request_user(request)
+    if not patron:
+        return Response({"detail": "user not found", "error": "user_not_found"}, status=status.HTTP_404_NOT_FOUND)
+
+    try:
+        loan = issue_loan(copy_id=copy_id, patron=patron, actor=request.user)
+    except ValueError as exc:
+        return _policy_error(exc)
+
+    serializer = LoanSerializer(loan)
+    return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
 @api_view(["POST"])
 @permission_classes([IsAdminUser])
 def return_loan_view(request, loan_id):
     try:
-        loan = Loan.objects.get(id=loan_id)
-    except Loan.DoesNotExist:
-        return Response({"detail": "Loan not found"}, status=status.HTTP_404_NOT_FOUND)
-
-    if loan.returned_at:
-        return Response({"detail": "Loan already returned"}, status=status.HTTP_400_BAD_REQUEST)
-
-    copy = loan.copy
-    before_status = copy.status
-
-    # Put copy back on shelf
-    copy.status = BookCopy.Status.ON_SHELF
-    copy.save(update_fields=["status"])
-
-    # Mark returned
-    loan.returned_at = timezone.now()
-    loan.save(update_fields=["returned_at"])
-
-    # Create fine if overdue and no fine exists yet for this loan
-    if loan.due_date and loan.returned_at and loan.returned_at > loan.due_date:
-        if not Fine.objects.filter(loan=loan).exists():
-            amount = calculate_fine_amount(
-                due_date=loan.due_date,
-                end_dt=loan.returned_at,
-                rate_per_day=settings.FINE_RATE_PER_DAY,
-                grace_days=settings.FINE_GRACE_DAYS
-            )
-            if amount > 0:
-                fine = Fine.objects.create(
-                    user=loan.user,
-                    loan=loan,
-                    amount=amount,
-                    reason="Overdue return"
-                )
-                AuditLog.objects.create(
-                    actor=request.user,
-                    action=AuditLog.Action.CREATE,
-                    target_model="Fine",
-                    target_pk=str(fine.id),
-                    before=None,
-                    after={"amount": str(fine.amount), "loan_id": loan.id, "user": loan.user.username},
-                    reason="Fine created for overdue return"
-                )
-
-    # Audit log for return
-    AuditLog.objects.create(
-        actor=request.user,
-        action=AuditLog.Action.UPDATE,
-        target_model="Loan",
-        target_pk=str(loan.id),
-        before={"returned_at": None, "copy_status": before_status},
-        after={"returned_at": loan.returned_at.isoformat(), "copy_status": copy.status},
-        reason="Loan returned"
-    )
+        loan, changed = return_loan(loan_id=loan_id, actor=request.user)
+    except ValueError as exc:
+        return _policy_error(exc)
 
     serializer = ReturnLoanSerializer(loan)
-    return Response(serializer.data, status=status.HTTP_200_OK)
+    payload = serializer.data
+    payload["idempotent"] = not changed
+    return Response(payload, status=status.HTTP_200_OK)
 
 
-# Renew endpoint
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def renew_loan_view(request, loan_id):
+    patron = _target_user_for_renew(request)
+    if patron == "forbidden":
+        return Response(
+            {"detail": "Only staff can renew on behalf of another user", "error": "forbidden"},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+    if patron is None:
+        return Response(
+            {"detail": "user not found", "error": "user_not_found"},
+            status=status.HTTP_404_NOT_FOUND,
+        )
     try:
-        loan = Loan.objects.get(id=loan_id, user=request.user)
-    except Loan.DoesNotExist:
-        return Response({"detail": "Loan not found"}, status=status.HTTP_404_NOT_FOUND)
-
-    if loan.returned_at:
-        return Response({"detail": "Loan already returned"}, status=status.HTTP_400_BAD_REQUEST)
-
-    if loan.due_date < timezone.now():
-        return Response({"detail": "Cannot renew overdue loan"}, status=status.HTTP_400_BAD_REQUEST)
-
-    rule = loan.copy.book.loan_rule or LoanRule.objects.first()
-    max_renewals = rule.max_renewals if rule else 2
-    loan_period = rule.loan_period_days if rule else 14
-
-    if loan.renewal_count >= max_renewals:
-        return Response({"detail": "Max renewals reached"}, status=status.HTTP_400_BAD_REQUEST)
-
-    if user_has_overdue_loans(request.user):
-        return Response({"detail": "User has overdue loans"}, status=status.HTTP_403_FORBIDDEN)
-
-    before_due = loan.due_date
-    loan.due_date += timedelta(days=loan_period)
-    loan.renewal_count += 1
-    loan.save(update_fields=["due_date", "renewal_count"])
-
-    AuditLog.objects.create(
-        actor=request.user,
-        action=AuditLog.Action.UPDATE,
-        target_model="Loan",
-        target_pk=str(loan.id),
-        before={"due_date": before_due.isoformat(), "renewal_count": loan.renewal_count - 1},
-        after={"due_date": loan.due_date.isoformat(), "renewal_count": loan.renewal_count},
-        reason="Loan renewed"
-    )
+        loan = renew_loan(loan_id=loan_id, patron=patron, actor=request.user)
+    except ValueError as exc:
+        return _policy_error(exc)
 
     serializer = RenewLoanSerializer(loan)
     return Response(serializer.data, status=status.HTTP_200_OK)
 
 
-# My loans endpoint
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def my_loans_view(request):
@@ -155,75 +130,59 @@ def my_loans_view(request):
     return Response(serializer.data, status=status.HTTP_200_OK)
 
 
-# Borrow endpoint (staff only)
+@api_view(["GET"])
+@permission_classes([IsAdminUser])
+def active_blocks_view(request):
+    blocks = BorrowingBlock.objects.filter(cleared_at__isnull=True).order_by("-created_at")
+    serializer = BorrowingBlockSerializer(blocks, many=True)
+    return Response(serializer.data, status=status.HTTP_200_OK)
+
+
 @api_view(["POST"])
 @permission_classes([IsAdminUser])
-def borrow_view(request):
-    """
-    POST /api/loans/borrow
-    Body: {"copy_id": <int>}
-    Creates a loan, sets due date (now + loan_period), marks copy as LOANED.
-    """
-    copy_id = request.data.get("copy_id")
-    if not copy_id:
-        return Response({"detail": "copy_id is required"}, status=status.HTTP_400_BAD_REQUEST)
+def apply_block_view(request):
+    if not request.user.is_superuser:
+        return Response({"detail": "Admin only", "error": "admin_only"}, status=status.HTTP_403_FORBIDDEN)
 
-    borrower = request.user
-    requested_user_id = request.data.get("user_id")
-    if requested_user_id:
-        try:
-            borrower = User.objects.get(id=requested_user_id)
-        except User.DoesNotExist:
-            return Response({"detail": "user not found"}, status=status.HTTP_404_NOT_FOUND)
+    user_id = request.data.get("user_id")
+    reason = request.data.get("reason")
+    if not user_id:
+        return Response({"detail": "user_id is required", "error": "user_id_required"}, status=status.HTTP_400_BAD_REQUEST)
 
     try:
-        copy = BookCopy.objects.get(id=copy_id)
-    except BookCopy.DoesNotExist:
-        return Response({"detail": "copy not found"}, status=status.HTTP_404_NOT_FOUND)
+        patron = User.objects.get(id=user_id)
+    except User.DoesNotExist:
+        return Response({"detail": "user not found", "error": "user_not_found"}, status=status.HTTP_404_NOT_FOUND)
 
-    if copy.status != BookCopy.Status.ON_SHELF:
-        return Response({"detail": "Copy not available"}, status=status.HTTP_400_BAD_REQUEST)
+    try:
+        block = apply_borrowing_block(patron=patron, actor=request.user, reason=reason)
+    except ValueError as exc:
+        return _policy_error(exc)
 
-    if user_has_overdue_loans(borrower):
-        return Response({"detail": "User has overdue loans"}, status=status.HTTP_403_FORBIDDEN)
-
-    if user_has_active_borrow_block(borrower):
-        return Response(
-            {"detail": "Borrowing blocked by admin policy."},
-            status=status.HTTP_403_FORBIDDEN
-        )
-
-    # Borrow block if unpaid fines exceed threshold
-    unpaid_total = Fine.objects.filter(
-        user=borrower,
-        paid=False,
-        waived=False
-    ).aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
-
-    if unpaid_total > settings.FINE_BLOCK_THRESHOLD:
-        return Response(
-            {"detail": "Borrowing blocked due to outstanding fines."},
-            status=status.HTTP_403_FORBIDDEN
-        )
-
-    rule = copy.book.loan_rule or LoanRule.objects.first()
-    loan_period = rule.loan_period_days if rule else 14
-    due_date = timezone.now() + timedelta(days=loan_period)
-
-    loan = Loan.objects.create(user=borrower, copy=copy, due_date=due_date)
-
-    copy.status = BookCopy.Status.LOANED
-    copy.save(update_fields=["status"])
-
-    AuditLog.objects.create(
-        actor=request.user,
-        action=AuditLog.Action.CREATE,
-        target_model="Loan",
-        target_pk=str(loan.id),
-        before=None,
-        after={"user_id": borrower.id, "due_date": loan.due_date.isoformat(), "copy_status": copy.status},
-        reason="Loan issued"
-    )
-
-    serializer = LoanSerializer(loan)
+    serializer = BorrowingBlockSerializer(block)
     return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+@api_view(["POST"])
+@permission_classes([IsAdminUser])
+def clear_block_view(request):
+    if not request.user.is_superuser:
+        return Response({"detail": "Admin only", "error": "admin_only"}, status=status.HTTP_403_FORBIDDEN)
+
+    user_id = request.data.get("user_id")
+    reason = request.data.get("reason")
+    if not user_id:
+        return Response({"detail": "user_id is required", "error": "user_id_required"}, status=status.HTTP_400_BAD_REQUEST)
+
+    try:
+        patron = User.objects.get(id=user_id)
+    except User.DoesNotExist:
+        return Response({"detail": "user not found", "error": "user_not_found"}, status=status.HTTP_404_NOT_FOUND)
+
+    try:
+        block = clear_borrowing_block(patron=patron, actor=request.user, reason=reason)
+    except ValueError as exc:
+        return _policy_error(exc)
+
+    serializer = BorrowingBlockSerializer(block)
+    return Response(serializer.data, status=status.HTTP_200_OK)
