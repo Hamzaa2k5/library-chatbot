@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Loan
+from .models import BorrowingBlock, Loan
 
 
 
@@ -19,3 +19,18 @@ class RenewLoanSerializer(serializers.ModelSerializer):
     class Meta:
         model = Loan
         fields = ["id", "due_date", "renewal_count", "copy"]
+
+
+class BorrowingBlockSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = BorrowingBlock
+        fields = [
+            "id",
+            "user",
+            "reason",
+            "created_at",
+            "created_by",
+            "cleared_at",
+            "cleared_by",
+            "clear_reason",
+        ]

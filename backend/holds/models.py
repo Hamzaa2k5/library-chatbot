@@ -2,7 +2,7 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Q
 
-from catalog.models import Book
+from catalog.models import Book, BookCopy
 
 
 class Hold(models.Model):
@@ -21,6 +21,15 @@ class Hold(models.Model):
     book = models.ForeignKey(Book, on_delete=models.CASCADE, related_name="holds")
     created_at = models.DateTimeField(auto_now_add=True)
     pickup_deadline = models.DateTimeField(null=True, blank=True)
+    expired_at = models.DateTimeField(null=True, blank=True)
+    terminal_reason = models.TextField(blank=True)
+    reserved_copy = models.ForeignKey(
+        BookCopy,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reserved_holds",
+    )
     staff_action_reason = models.TextField(blank=True)
     staff_action_at = models.DateTimeField(null=True, blank=True)
     staff_action_by = models.ForeignKey(
