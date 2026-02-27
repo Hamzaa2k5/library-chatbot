@@ -55,7 +55,10 @@ class CirculationApiTests(APITestCase):
         loan = Loan.objects.get(id=response.json()["id"])
         self.copy.refresh_from_db()
         self.assertEqual(self.copy.status, BookCopy.Status.LOANED)
-        self.assertEqual((loan.due_date - timezone.now()).days, 13)
+        due_delta = loan.due_date - timezone.now()
+        self.assertTrue(
+            timedelta(days=13, hours=23) <= due_delta <= timedelta(days=14, minutes=1)
+        )
         self.assertTrue(
             AuditLog.objects.filter(target_model="Loan", target_pk=str(loan.id), reason="Loan issued").exists()
         )
