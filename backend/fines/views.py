@@ -5,8 +5,10 @@ from django.utils import timezone
 
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated, IsAdminUser
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+
+from accounts.permissions import IsAdminOrLibrarian
 
 from django.contrib.auth.models import User
 from catalog.models import AuditLog
@@ -90,7 +92,7 @@ def fine_pay_view(request, fine_id: int):
 
 
 @api_view(["POST"])
-@permission_classes([IsAdminUser])
+@permission_classes([IsAdminOrLibrarian])
 def fine_waive_view(request, fine_id: int):
     """
     POST /api/fines/<id>/waive/
