@@ -36,6 +36,7 @@ urlpatterns = [
 
     # Catalog endpoints
     path('api/v1/catalog/', include('catalog.urls')),
+    path("api/v1/admin/", include("accounts.admin_urls")),
     path("api/v1/holds/", include("holds.urls")),
     path('api/v1/dashboard/', include('dashboard.urls')),
     

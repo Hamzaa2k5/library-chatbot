@@ -153,11 +153,19 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_CLASSES": (
         "rest_framework.throttling.AnonRateThrottle",
         "rest_framework.throttling.UserRateThrottle",
+        "rest_framework.throttling.ScopedRateThrottle",
     ),
     "DEFAULT_THROTTLE_RATES": {
-        "anon": "30/min",
-        "user": "120/min",
-        "login": "10/min",
+        "anon": os.getenv("DRF_THROTTLE_ANON", "120/minute"),
+        "user": os.getenv("DRF_THROTTLE_USER", "240/minute"),
+        "health": os.getenv("DRF_THROTTLE_HEALTH", "120/minute"),
+        # Compatibility alias for earlier login-only scope naming.
+        "login": os.getenv("DRF_THROTTLE_LOGIN", os.getenv("DRF_THROTTLE_AUTH_LOGIN", "20/minute")),
+        "auth_login": os.getenv("DRF_THROTTLE_AUTH_LOGIN", "20/minute"),
+        "auth_register": os.getenv("DRF_THROTTLE_AUTH_REGISTER", "10/minute"),
+        "auth_refresh": os.getenv("DRF_THROTTLE_AUTH_REFRESH", "30/minute"),
+        "admin_reports": os.getenv("DRF_THROTTLE_ADMIN_REPORTS", "60/minute"),
+        "admin_audit": os.getenv("DRF_THROTTLE_ADMIN_AUDIT", "30/minute"),
     },
 }
 

@@ -5,9 +5,22 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from django.contrib.auth.models import User
-from .serializers import LoginSerializer, UserProfileSerializer, UserMeSerializer, RegisterSerializer
-from .models import Profile
-from .throttles import LoginThrottle
+from django.db.models import Q
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from catalog.models import AuditLog
+from .throttles import AuthLoginRateThrottle, AuthRefreshRateThrottle, AuthRegisterRateThrottle
+from .serializers import (
+    AdminUserSerializer,
+    BorrowBlockSerializer,
+    BorrowBlockWriteSerializer,
+    LoginSerializer,
+    RegisterSerializer,
+    RoleUpdateSerializer,
+    UserMeSerializer,
+    UserProfileSerializer,
+)
+from .models import BorrowBlock, Profile
 
 
 class LoginView(TokenObtainPairView):
@@ -17,7 +30,7 @@ class LoginView(TokenObtainPairView):
     """
     serializer_class = LoginSerializer
     permission_classes = [AllowAny]
-    throttle_classes = [LoginThrottle]
+    throttle_classes = [AuthLoginRateThrottle]
 
 
 class RefreshTokenView(TokenRefreshView):
@@ -26,6 +39,7 @@ class RefreshTokenView(TokenRefreshView):
     Refresh endpoint that returns a new access token
     """
     permission_classes = [AllowAny]
+    throttle_classes = [AuthRefreshRateThrottle]
 
 
 class RegisterView(APIView):
@@ -34,6 +48,7 @@ class RegisterView(APIView):
     Creates a user with a default Student profile.
     """
     permission_classes = [AllowAny]
+    throttle_classes = [AuthRegisterRateThrottle]
 
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
@@ -82,3 +97,122 @@ def me_view(request):
         # If no profile exists, return user data with role as "UNKNOWN"
         serializer = UserMeSerializer(user)
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def admin_users_list_view(request):
+    if not (request.user.is_staff or request.user.is_superuser):
+        return Response({"detail": "Forbidden"}, status=status.HTTP_403_FORBIDDEN)
+
+    qs = User.objects.all().select_related("profile").order_by("id")
+    q = (request.query_params.get("q") or "").strip()
+    role = (request.query_params.get("role") or "").strip().upper()
+
+    if q:
+        qs = qs.filter(
+            Q(username__icontains=q)
+            | Q(email__icontains=q)
+            | Q(first_name__icontains=q)
+            | Q(last_name__icontains=q)
+        )
+    if role in [Profile.Role.STUDENT, Profile.Role.LIBRARIAN, Profile.Role.ADMIN]:
+        qs = qs.filter(profile__role=role)
+
+    serializer = AdminUserSerializer(qs, many=True)
+    return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+@api_view(["PATCH"])
+@permission_classes([IsAuthenticated])
+def admin_user_role_update_view(request, user_id):
+    if not (request.user.is_staff or request.user.is_superuser):
+        return Response({"detail": "Forbidden"}, status=status.HTTP_403_FORBIDDEN)
+
+    target = get_object_or_404(User, id=user_id)
+    profile, _ = Profile.objects.get_or_create(user=target)
+    before_role = profile.role
+
+    serializer = RoleUpdateSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+
+    profile.role = serializer.validated_data["role"]
+    profile.save(update_fields=["role"])
+
+    AuditLog.objects.create(
+        actor=request.user,
+        action=AuditLog.Action.UPDATE,
+        target_model="Profile",
+        target_pk=str(profile.id),
+        before={"role": before_role},
+        after={"role": profile.role},
+        reason="Admin role update",
+    )
+    return Response({"user_id": target.id, "role": profile.role}, status=status.HTTP_200_OK)
+
+
+@api_view(["GET", "POST", "DELETE"])
+@permission_classes([IsAuthenticated])
+def admin_user_borrow_block_view(request, user_id):
+    if not (request.user.is_staff or request.user.is_superuser):
+        return Response({"detail": "Forbidden"}, status=status.HTTP_403_FORBIDDEN)
+
+    target = get_object_or_404(User, id=user_id)
+    active = BorrowBlock.objects.filter(user=target, cleared_at__isnull=True).order_by("-created_at").first()
+    now = timezone.now()
+    if active and active.ends_at and active.ends_at <= now:
+        active.cleared_at = now
+        active.cleared_by = request.user
+        active.cleared_reason = "Auto-cleared (expired)"
+        active.save(update_fields=["cleared_at", "cleared_by", "cleared_reason"])
+        active = None
+
+    if request.method == "GET":
+        if not active:
+            return Response({"is_blocked": False, "block": None}, status=status.HTTP_200_OK)
+        return Response(
+            {"is_blocked": True, "block": BorrowBlockSerializer(active).data},
+            status=status.HTTP_200_OK,
+        )
+
+    if request.method == "POST":
+        serializer = BorrowBlockWriteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        if active:
+            return Response({"detail": "Active borrow block already exists"}, status=status.HTTP_409_CONFLICT)
+
+        block = BorrowBlock.objects.create(
+            user=target,
+            reason=serializer.validated_data["reason"],
+            ends_at=serializer.validated_data.get("ends_at"),
+            set_by=request.user,
+        )
+        AuditLog.objects.create(
+            actor=request.user,
+            action=AuditLog.Action.CREATE,
+            target_model="BorrowBlock",
+            target_pk=str(block.id),
+            before=None,
+            after={"user_id": target.id, "reason": block.reason, "ends_at": block.ends_at.isoformat() if block.ends_at else None},
+            reason="Admin set borrow block",
+        )
+        return Response(BorrowBlockSerializer(block).data, status=status.HTTP_201_CREATED)
+
+    if not active:
+        return Response({"detail": "No active borrow block"}, status=status.HTTP_404_NOT_FOUND)
+
+    clear_reason = (request.data.get("reason") or "Cleared by admin").strip()
+    active.cleared_at = timezone.now()
+    active.cleared_by = request.user
+    active.cleared_reason = clear_reason
+    active.save(update_fields=["cleared_at", "cleared_by", "cleared_reason"])
+    AuditLog.objects.create(
+        actor=request.user,
+        action=AuditLog.Action.UPDATE,
+        target_model="BorrowBlock",
+        target_pk=str(active.id),
+        before={"cleared_at": None, "cleared_reason": ""},
+        after={"cleared_at": active.cleared_at.isoformat(), "cleared_reason": active.cleared_reason},
+        reason="Admin cleared borrow block",
+    )
+    return Response({"detail": "Borrow block cleared"}, status=status.HTTP_200_OK)

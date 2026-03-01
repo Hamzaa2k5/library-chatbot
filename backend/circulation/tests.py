@@ -6,6 +6,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from accounts.models import BorrowBlock
 from catalog.models import AuditLog, Book, BookCopy, LoanRule
 from fines.models import Fine
 from holds.models import Hold
@@ -54,10 +55,19 @@ class CirculationApiTests(APITestCase):
         loan = Loan.objects.get(id=response.json()["id"])
         self.copy.refresh_from_db()
         self.assertEqual(self.copy.status, BookCopy.Status.LOANED)
-        self.assertEqual((loan.due_date - timezone.now()).days, 13)
+        due_delta = loan.due_date - timezone.now()
+        self.assertTrue(
+            timedelta(days=13, hours=23) <= due_delta <= timedelta(days=14, minutes=1)
+        )
         self.assertTrue(
             AuditLog.objects.filter(target_model="Loan", target_pk=str(loan.id), reason="Loan issued").exists()
         )
+
+    def test_staff_can_issue_to_specific_user(self):
+        response = self._borrow_as_staff(user_id=self.student.id)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        loan = Loan.objects.get(id=response.json()["id"])
+        self.assertEqual(loan.user_id, self.student.id)
 
     def test_borrow_denied_for_lost_removed_and_in_transit(self):
         for disallowed in [BookCopy.Status.LOST, BookCopy.Status.REMOVED, BookCopy.Status.IN_TRANSIT]:
@@ -90,6 +100,16 @@ class CirculationApiTests(APITestCase):
 
     def test_borrow_denied_on_admin_block(self):
         BorrowingBlock.objects.create(user=self.patron, reason="manual block", created_by=self.admin)
+        response = self._borrow_as_staff(user_id=self.patron.id)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(response.json()["error"], "borrowing_block")
+
+    def test_borrow_denied_on_legacy_accounts_block(self):
+        BorrowBlock.objects.create(
+            user=self.patron,
+            reason="legacy admin block",
+            set_by=self.admin,
+        )
         response = self._borrow_as_staff(user_id=self.patron.id)
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
         self.assertEqual(response.json()["error"], "borrowing_block")

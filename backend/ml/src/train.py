@@ -23,7 +23,7 @@ def main():
     model.fit(train_df["text"], train_df["intent"])
 
     preds = model.predict(val_df["text"])
-    print("✅ Validation results:")
+    print("[OK] Validation results:")
     print(classification_report(val_df["intent"], preds))
 
     # Save model
@@ -34,8 +34,8 @@ def main():
     with open(MODEL_DIR / "label_map_v1.json", "w", encoding="utf-8") as f:
         json.dump({"intents": intents}, f, indent=2)
 
-    print("\n✅ Saved backend/ml/models/intent_model_v1.joblib")
-    print("✅ Saved backend/ml/models/label_map_v1.json")
+    print("\n[OK] Saved backend/ml/models/intent_model_v1.joblib")
+    print("[OK] Saved backend/ml/models/label_map_v1.json")
 
 if __name__ == "__main__":
     main()

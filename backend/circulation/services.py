@@ -2,7 +2,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.db import IntegrityError, transaction
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.utils import timezone
 
 from catalog.models import AuditLog, BookCopy, LoanRule
@@ -30,7 +30,20 @@ def user_has_overdue_loans(user):
 
 
 def user_has_active_borrowing_block(user):
-    return BorrowingBlock.objects.filter(user=user, cleared_at__isnull=True).exists()
+    if BorrowingBlock.objects.filter(user=user, cleared_at__isnull=True).exists():
+        return True
+
+    # Backward-compatible check for admin blocks stored in accounts app.
+    try:
+        from accounts.models import BorrowBlock
+    except Exception:
+        return False
+
+    now = timezone.now()
+    return BorrowBlock.objects.filter(
+        user=user,
+        cleared_at__isnull=True,
+    ).filter(Q(ends_at__isnull=True) | Q(ends_at__gt=now)).exists()
 
 
 def active_hold_by_other_user(book, user):

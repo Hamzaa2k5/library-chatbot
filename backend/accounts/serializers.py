@@ -1,7 +1,7 @@
 from rest_framework import serializers
 from django.contrib.auth.models import User
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
-from .models import Profile
+from .models import BorrowBlock, Profile
 
 
 class LoginSerializer(TokenObtainPairSerializer):
@@ -77,3 +77,52 @@ class RegisterSerializer(serializers.Serializer):
         if value and User.objects.filter(email=value).exists():
             raise serializers.ValidationError("Email already exists.")
         return value
+
+
+class AdminUserSerializer(serializers.ModelSerializer):
+    role = serializers.SerializerMethodField()
+    is_staff = serializers.BooleanField(read_only=True)
+    is_superuser = serializers.BooleanField(read_only=True)
+
+    class Meta:
+        model = User
+        fields = ["id", "username", "email", "first_name", "last_name", "is_staff", "is_superuser", "role"]
+
+    def get_role(self, obj):
+        if hasattr(obj, "profile"):
+            return obj.profile.role
+        return "UNKNOWN"
+
+
+class RoleUpdateSerializer(serializers.Serializer):
+    role = serializers.ChoiceField(choices=Profile.Role.choices)
+
+
+class BorrowBlockWriteSerializer(serializers.Serializer):
+    reason = serializers.CharField()
+    ends_at = serializers.DateTimeField(required=False, allow_null=True)
+
+
+class BorrowBlockSerializer(serializers.ModelSerializer):
+    user_id = serializers.IntegerField(source="user.id", read_only=True)
+    set_by_id = serializers.IntegerField(source="set_by.id", read_only=True)
+    cleared_by_id = serializers.IntegerField(source="cleared_by.id", read_only=True)
+    is_active = serializers.SerializerMethodField()
+
+    class Meta:
+        model = BorrowBlock
+        fields = [
+            "id",
+            "user_id",
+            "reason",
+            "set_by_id",
+            "starts_at",
+            "ends_at",
+            "cleared_at",
+            "cleared_by_id",
+            "cleared_reason",
+            "is_active",
+        ]
+
+    def get_is_active(self, obj):
+        return obj.is_active()

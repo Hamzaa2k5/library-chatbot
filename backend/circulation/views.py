@@ -1,8 +1,7 @@
 from django.contrib.auth import get_user_model
-
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated, IsAdminUser
+from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 
 from .models import BorrowingBlock, Loan
@@ -19,6 +18,8 @@ from .services import (
     renew_loan,
     return_loan,
 )
+
+User = get_user_model()
 
 
 def _policy_error(exc):
@@ -47,8 +48,8 @@ def _target_user_or_request_user(request):
     if not user_id:
         return request.user
     try:
-        return get_user_model().objects.get(id=user_id)
-    except get_user_model().DoesNotExist:
+        return User.objects.get(id=user_id)
+    except User.DoesNotExist:
         return None
 
 
@@ -59,8 +60,8 @@ def _target_user_for_renew(request):
     if not request.user.is_staff:
         return "forbidden"
     try:
-        return get_user_model().objects.get(id=user_id)
-    except get_user_model().DoesNotExist:
+        return User.objects.get(id=user_id)
+    except User.DoesNotExist:
         return None
 
 
@@ -149,8 +150,8 @@ def apply_block_view(request):
         return Response({"detail": "user_id is required", "error": "user_id_required"}, status=status.HTTP_400_BAD_REQUEST)
 
     try:
-        patron = get_user_model().objects.get(id=user_id)
-    except get_user_model().DoesNotExist:
+        patron = User.objects.get(id=user_id)
+    except User.DoesNotExist:
         return Response({"detail": "user not found", "error": "user_not_found"}, status=status.HTTP_404_NOT_FOUND)
 
     try:
@@ -174,8 +175,8 @@ def clear_block_view(request):
         return Response({"detail": "user_id is required", "error": "user_id_required"}, status=status.HTTP_400_BAD_REQUEST)
 
     try:
-        patron = get_user_model().objects.get(id=user_id)
-    except get_user_model().DoesNotExist:
+        patron = User.objects.get(id=user_id)
+    except User.DoesNotExist:
         return Response({"detail": "user not found", "error": "user_not_found"}, status=status.HTTP_404_NOT_FOUND)
 
     try:

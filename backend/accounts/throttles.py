@@ -1,33 +1,39 @@
-"""
-Custom throttling classes for accounts app.
-"""
-
 from rest_framework.throttling import SimpleRateThrottle
 
 
-class LoginThrottle(SimpleRateThrottle):
+class ScopedIdentRateThrottle(SimpleRateThrottle):
     """
-    IP-based throttle for login attempts.
-    Limits login attempts per IP address to prevent brute-force attacks.
+    Uses authenticated user id when available, otherwise client IP.
+    Rate is resolved from REST_FRAMEWORK.DEFAULT_THROTTLE_RATES via scope.
     """
-    scope = "login"
 
-    def get_ident(self, request):
-        """
-        Identify the machine making the request by using the IP address.
-        Handles X-Forwarded-For header for proxied requests.
-        """
-        xff = request.META.get('HTTP_X_FORWARDED_FOR')
-        remote_addr = request.META.get('REMOTE_ADDR')
-        num_proxies = 1
-
-        client_addr = ''
-        if xff:
-            # X-Forwarded-For can be a comma separated list of IPs
-            # Get the client's original IP (the first one in the list)
-            addrs = [ip.strip() for ip in xff.split(',')]
-            client_addr = addrs[0] if addrs else remote_addr
+    def get_cache_key(self, request, view):
+        if request.user and request.user.is_authenticated:
+            ident = f"user:{request.user.pk}"
         else:
-            client_addr = remote_addr
+            ident = self.get_ident(request)
+        return self.cache_format % {"scope": self.scope, "ident": ident}
 
-        return client_addr
+
+class AuthLoginRateThrottle(ScopedIdentRateThrottle):
+    scope = "auth_login"
+
+
+class AuthRegisterRateThrottle(ScopedIdentRateThrottle):
+    scope = "auth_register"
+
+
+class AuthRefreshRateThrottle(ScopedIdentRateThrottle):
+    scope = "auth_refresh"
+
+
+class AdminReportsRateThrottle(ScopedIdentRateThrottle):
+    scope = "admin_reports"
+
+
+class AdminAuditRateThrottle(ScopedIdentRateThrottle):
+    scope = "admin_audit"
+
+# Compatibility alias for code/tests that reference LoginThrottle.
+class LoginThrottle(AuthLoginRateThrottle):
+    pass

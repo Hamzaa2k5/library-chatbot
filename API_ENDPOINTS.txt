@@ -55,9 +55,47 @@ GET /api/v1/dashboard/student/
 GET /api/v1/dashboard/librarian/
 GET /api/v1/dashboard/admin/
 
+Admin Ops (Milestone 3 - Day 1)
+-------------------------------
+GET    /api/v1/admin/users/
+PATCH  /api/v1/admin/users/{user_id}/role/
+GET    /api/v1/admin/users/{user_id}/borrow-block/
+POST   /api/v1/admin/users/{user_id}/borrow-block/
+DELETE /api/v1/admin/users/{user_id}/borrow-block/
+
+Admin Reports and Audit (Milestone 3 - Day 2)
+----------------------------------------------
+GET /api/v1/admin/reports/overdues/
+GET /api/v1/admin/reports/holds/
+GET /api/v1/admin/reports/popular-titles/
+GET /api/v1/admin/reports/inventory/
+GET /api/v1/admin/audit-logs/
+
+CSV export:
+- add query `?export=csv` to any of the report/audit endpoints above
+
+Day 3 query support:
+- pagination: `?page=1&page_size=25` on all admin report/audit JSON endpoints
+- overdues filters: `due_from`, `due_to`, `user_id`, `book_id`, `q`, `min_days_overdue`
+- holds filters: `status`, `user_id`, `book_id`, `created_from`, `created_to`, `q`
+- popular titles filters: `date_from`, `date_to`, `top`, `q`
+- inventory filters: `q`, `status`, `branch_id`
+- audit filters: `action`, `target_model`, `target_pk`, `actor_id`, `actor_username`, `date_from`, `date_to`, `q`, `include_changes=1`
+  - guardrails: unknown query params rejected (400), invalid action/date/id rejected (400)
+  - safety: default audit lookback window = last 90 days when no date filters are provided
+  - csv export cap: `?export=csv` uses `limit` (default 500, max 1000)
+
 Role Expectations (high-level)
 ------------------------------
 - Student: auth, /api/me, catalog read/search, student dashboard.
 - Librarian/Admin (staff): circulation issue/return, catalog create/update/delete.
 - Admin: admin dashboard and fine admin actions.
+
+Security (Rate limiting)
+------------------------
+- Global throttles enabled (anon + user) and endpoint-specific throttles applied.
+- Typical 429-sensitive scopes:
+  - auth login/register/refresh
+  - health checks
+  - admin reports and audit endpoints
 
