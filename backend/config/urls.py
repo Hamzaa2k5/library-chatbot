@@ -30,6 +30,7 @@ urlpatterns = [
     path('api/auth/login/', LoginView.as_view(), name='login'),
     path('api/auth/refresh/', RefreshTokenView.as_view(), name='refresh'),
     path('api/auth/register/', RegisterView.as_view(), name='register'),
+    path("api/", include("accounts.integration_urls")),
     
     # User endpoint
     path('api/me/', me_view, name='me'),
