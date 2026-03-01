@@ -1,4 +1,6 @@
 from decimal import Decimal, InvalidOperation
+import re
+import secrets
 
 from django.contrib.auth.models import User
 from django.db.models import Count, Q, Sum
@@ -12,7 +14,7 @@ from catalog.audit import audit_create, audit_delete, audit_link_copy, audit_upd
 from catalog.models import AuditLog, Book, BookCopy
 from fines.models import Fine
 
-from .models import BorrowBlock, Profile, StudentAdminNote
+from .models import BorrowBlock, Profile, StudentAdminNote, SystemSetting
 
 
 def _active_borrow_block(user):
@@ -155,6 +157,47 @@ def _parse_amount(raw_amount):
     if amount <= 0:
         return None
     return amount.quantize(Decimal("0.01"))
+
+
+def _split_full_name(full_name):
+    parts = [part for part in (full_name or "").split() if part]
+    if not parts:
+        return "", ""
+    if len(parts) == 1:
+        return parts[0], ""
+    return parts[0], " ".join(parts[1:])
+
+
+def _unique_username(seed):
+    base = re.sub(r"[^a-z0-9._-]", "", (seed or "").strip().lower())
+    base = base[:24] or "user"
+    candidate = base
+    suffix = 1
+    while User.objects.filter(username=candidate).exists():
+        suffix += 1
+        candidate = f"{base[:20]}{suffix}"
+    return candidate
+
+
+def _generate_temp_password():
+    return secrets.token_urlsafe(10)
+
+
+def _settings_row():
+    row = SystemSetting.objects.order_by("id").first()
+    if row:
+        return row
+    return SystemSetting.objects.create()
+
+
+def _settings_payload(row):
+    return {
+        "id": row.id,
+        "libraryName": row.library_name,
+        "overdueDaysLimit": row.overdue_days_limit,
+        "updatedAt": row.updated_at.isoformat() if row.updated_at else None,
+        "updatedBy": row.updated_by_id,
+    }
 
 
 @api_view(["GET", "POST"])
@@ -409,3 +452,145 @@ def student_notes_view(request, student_number):
         },
         status=status.HTTP_201_CREATED,
     )
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated, IsAdminUser])
+def users_create_view(request):
+    full_name = (request.data.get("fullName") or request.data.get("full_name") or "").strip()
+    email = (request.data.get("email") or "").strip().lower()
+    requested_role = (request.data.get("role") or Profile.Role.STUDENT).strip().upper()
+    username = (request.data.get("username") or "").strip()
+    password = request.data.get("password")
+
+    if not email:
+        return Response({"detail": "email is required"}, status=status.HTTP_400_BAD_REQUEST)
+    if not full_name:
+        return Response({"detail": "fullName is required"}, status=status.HTTP_400_BAD_REQUEST)
+    if requested_role not in {Profile.Role.STUDENT, Profile.Role.LIBRARIAN, Profile.Role.ADMIN}:
+        return Response(
+            {"detail": "role must be STUDENT, LIBRARIAN, or ADMIN"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if User.objects.filter(email__iexact=email).exists():
+        return Response({"detail": "email already exists"}, status=status.HTTP_400_BAD_REQUEST)
+
+    if username:
+        if User.objects.filter(username__iexact=username).exists():
+            return Response({"detail": "username already exists"}, status=status.HTTP_400_BAD_REQUEST)
+    else:
+        seed = email.split("@")[0] if "@" in email else full_name.replace(" ", "").lower()
+        username = _unique_username(seed)
+
+    generated_password = False
+    if password is None or str(password).strip() == "":
+        password = _generate_temp_password()
+        generated_password = True
+    elif len(str(password)) < 6:
+        return Response(
+            {"detail": "password must be at least 6 characters"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    first_name, last_name = _split_full_name(full_name)
+    user = User.objects.create_user(
+        username=username,
+        email=email,
+        password=password,
+        first_name=first_name,
+        last_name=last_name,
+    )
+    profile, _ = Profile.objects.get_or_create(user=user)
+    profile.role = requested_role
+    profile.save(update_fields=["role"])
+
+    user.is_staff = requested_role in {Profile.Role.LIBRARIAN, Profile.Role.ADMIN}
+    user.save(update_fields=["is_staff"])
+
+    AuditLog.objects.create(
+        actor=request.user,
+        action=AuditLog.Action.CREATE,
+        target_model="User",
+        target_pk=str(user.id),
+        before=None,
+        after={
+            "username": user.username,
+            "email": user.email,
+            "role": profile.role,
+            "is_staff": user.is_staff,
+        },
+        reason="User created via /api/users endpoint",
+    )
+
+    payload = {
+        "id": user.id,
+        "username": user.username,
+        "email": user.email,
+        "fullName": f"{user.first_name} {user.last_name}".strip(),
+        "role": profile.role,
+        "isStaff": user.is_staff,
+    }
+    if generated_password:
+        payload["temporaryPassword"] = password
+    return Response(payload, status=status.HTTP_201_CREATED)
+
+
+@api_view(["GET", "PATCH"])
+@permission_classes([IsAuthenticated, IsAdminUser])
+def system_settings_view(request):
+    row = _settings_row()
+    if request.method == "GET":
+        return Response(_settings_payload(row), status=status.HTTP_200_OK)
+
+    library_name = request.data.get("libraryName", request.data.get("library_name"))
+    overdue_limit = request.data.get("overdueDaysLimit", request.data.get("overdue_days_limit"))
+    if library_name is None and overdue_limit is None:
+        return Response(
+            {"detail": "At least one field is required: libraryName or overdueDaysLimit"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    before = {
+        "library_name": row.library_name,
+        "overdue_days_limit": row.overdue_days_limit,
+    }
+    changed_fields = []
+    if library_name is not None:
+        value = str(library_name).strip()
+        if not value:
+            return Response({"detail": "libraryName cannot be blank"}, status=status.HTTP_400_BAD_REQUEST)
+        if len(value) > 120:
+            return Response({"detail": "libraryName is too long"}, status=status.HTTP_400_BAD_REQUEST)
+        row.library_name = value
+        changed_fields.append("library_name")
+
+    if overdue_limit is not None:
+        try:
+            parsed_limit = int(overdue_limit)
+        except (TypeError, ValueError):
+            return Response({"detail": "overdueDaysLimit must be an integer"}, status=status.HTTP_400_BAD_REQUEST)
+        if parsed_limit < 1 or parsed_limit > 365:
+            return Response(
+                {"detail": "overdueDaysLimit must be between 1 and 365"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        row.overdue_days_limit = parsed_limit
+        changed_fields.append("overdue_days_limit")
+
+    row.updated_by = request.user
+    changed_fields.append("updated_by")
+    row.save(update_fields=changed_fields + ["updated_at"])
+
+    AuditLog.objects.create(
+        actor=request.user,
+        action=AuditLog.Action.UPDATE,
+        target_model="SystemSetting",
+        target_pk=str(row.id),
+        before=before,
+        after={
+            "library_name": row.library_name,
+            "overdue_days_limit": row.overdue_days_limit,
+        },
+        reason="Updated via /api/settings endpoint",
+    )
+    return Response(_settings_payload(row), status=status.HTTP_200_OK)

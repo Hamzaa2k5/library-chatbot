@@ -5,7 +5,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from accounts.models import BorrowBlock, Profile, StudentAdminNote
+from accounts.models import BorrowBlock, Profile, StudentAdminNote, SystemSetting
 from catalog.models import AuditLog, Book, BookCopy
 from circulation.models import Loan
 from fines.models import Fine
@@ -347,6 +347,62 @@ class AdminFrontendIntegrationTests(APITestCase):
             format="json",
         )
         self.assertEqual(allowed_borrow.status_code, status.HTTP_201_CREATED)
+
+    def test_quick_action_create_user_accepts_minimal_frontend_payload(self):
+        self.client.force_authenticate(self.admin)
+
+        response = self.client.post(
+            "/api/users/",
+            {"fullName": "New Frontend User", "email": "frontend.new.user@example.com"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertIn("temporaryPassword", response.data)
+        self.assertEqual(response.data["role"], "STUDENT")
+        self.assertTrue(User.objects.filter(email="frontend.new.user@example.com").exists())
+
+        created = User.objects.get(email="frontend.new.user@example.com")
+        self.assertTrue(hasattr(created, "profile"))
+        self.assertEqual(created.profile.role, Profile.Role.STUDENT)
+
+    def test_quick_action_settings_get_and_patch(self):
+        self.client.force_authenticate(self.admin)
+
+        initial = self.client.get("/api/settings/")
+        self.assertEqual(initial.status_code, status.HTTP_200_OK)
+        self.assertEqual(initial.data["libraryName"], "LibManage")
+        self.assertEqual(initial.data["overdueDaysLimit"], 14)
+
+        patched = self.client.patch(
+            "/api/settings/",
+            {"libraryName": "LEXI Library", "overdueDaysLimit": 21},
+            format="json",
+        )
+        self.assertEqual(patched.status_code, status.HTTP_200_OK)
+        self.assertEqual(patched.data["libraryName"], "LEXI Library")
+        self.assertEqual(patched.data["overdueDaysLimit"], 21)
+
+        settings_row = SystemSetting.objects.first()
+        self.assertIsNotNone(settings_row)
+        self.assertEqual(settings_row.library_name, "LEXI Library")
+        self.assertEqual(settings_row.overdue_days_limit, 21)
+
+    def test_quick_action_endpoints_forbid_non_admin(self):
+        self.client.force_authenticate(self.other_user)
+
+        create_user = self.client.post(
+            "/api/users/",
+            {"fullName": "Unauthorized User", "email": "unauth@example.com"},
+            format="json",
+        )
+        self.assertEqual(create_user.status_code, status.HTTP_403_FORBIDDEN)
+
+        patch_settings = self.client.patch(
+            "/api/settings/",
+            {"libraryName": "Should Fail"},
+            format="json",
+        )
+        self.assertEqual(patch_settings.status_code, status.HTTP_403_FORBIDDEN)
 
 
 class ThrottleSecurityTests(APITestCase):

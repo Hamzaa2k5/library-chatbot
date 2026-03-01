@@ -55,3 +55,15 @@ class StudentAdminNote(models.Model):
 
     def __str__(self):
         return f"Note {self.id} for {self.user.username}"
+
+
+class SystemSetting(models.Model):
+    library_name = models.CharField(max_length=120, default="LibManage")
+    overdue_days_limit = models.PositiveIntegerField(default=14)
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="updated_system_settings"
+    )
+
+    def __str__(self):
+        return f"{self.library_name} ({self.overdue_days_limit} days)"

@@ -98,6 +98,9 @@ GET    /api/students/{studentNumber}/
 PATCH  /api/students/{studentNumber}/
 POST   /api/students/{studentNumber}/fines/
 POST   /api/students/{studentNumber}/notes/
+POST   /api/users/
+GET    /api/settings/
+PATCH  /api/settings/
 
 Notes:
 - `book_id_or_prefixed_ref` accepts `123`, `B123`, or `#B123`.
