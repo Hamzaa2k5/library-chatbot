@@ -285,7 +285,7 @@ def main():
         status, _ = _post(f"/api/loans/loans/{loan_id}/return/", {}, token=admin_access)
         print("   status:", status)
 
-        print("11e) Return again (expect 400)...")
+        print("11e) Return again (idempotent: expect 200 or 400 depending on backend policy)...")
         status, _ = _post(f"/api/loans/loans/{loan_id}/return/", {}, token=admin_access)
         print("   status:", status)
 
