@@ -19,8 +19,7 @@
           <span id="themeIcon">🌙</span>
         </button>
 
-        <!-- Logout just redirects -->
-        <a href="login.html" class="btn btn-outline-danger btn-sm">Logout</a>
+        <button id="adminLogoutBtn" class="btn btn-outline-danger btn-sm" type="button">Logout</button>
       </div>
     </div>
   </nav>
@@ -529,15 +528,15 @@
         <div class="modal-body">
           <div class="mb-2">
             <label class="form-label">Library Name</label>
-            <input class="form-control" value="LibManage">
+            <input id="libraryNameInput" class="form-control" value="LibManage">
           </div>
           <div class="mb-2">
             <label class="form-label">Overdue Days Limit</label>
-            <input class="form-control" type="number" value="14">
+            <input id="overdueDaysInput" class="form-control" type="number" value="14">
           </div>
-          <button class="btn btn-primary w-100" type="button" data-bs-dismiss="modal">Save (Demo)</button>
+          <button id="saveSystemSettingsBtn" class="btn btn-primary w-100" type="button">Save</button>
           <div class="text-muted small mt-2">
-            Demo only — backend can store these settings later.
+            Changes are saved via backend settings API.
           </div>
         </div>
       </div>
@@ -550,43 +549,56 @@
   <!-- PDF Export (jsPDF + AutoTable) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="config.js"></script>
 
-  <script>
-    // ============================
-    // Theme system (NO localStorage)
-    // - Uses OS preference by default
-    // - Toggle changes theme for this page session only
-    // ============================
+    <script>
     const root = document.documentElement;
     const themeToggle = document.getElementById("themeToggle");
     const themeIcon = document.getElementById("themeIcon");
+    const adminAlert = document.getElementById("adminAlert");
+    const booksTable = document.getElementById("booksTable");
+    const bookSearch = document.getElementById("bookSearch");
+    const studentNumberInput = document.getElementById("studentNumberInput");
+    const studentSearchBtn = document.getElementById("studentSearchBtn");
+    const studentResult = document.getElementById("studentResult");
+    const studentActions = document.getElementById("studentActions");
+    const systemModalEl = document.getElementById("systemModal");
+    const systemModal = systemModalEl ? new bootstrap.Modal(systemModalEl) : null;
+    const addUserModalEl = document.getElementById("addUserModal");
+    const addUserModal = addUserModalEl ? new bootstrap.Modal(addUserModalEl) : null;
+    const addBookModalEl = document.getElementById("addBookModal");
+    const addBookModal = addBookModalEl ? new bootstrap.Modal(addBookModalEl) : null;
+    const viewBookModalEl = document.getElementById("viewBookModal");
+    const viewBookModal = viewBookModalEl ? new bootstrap.Modal(viewBookModalEl) : null;
+    const editBookModalEl = document.getElementById("editBookModal");
+    const editBookModal = editBookModalEl ? new bootstrap.Modal(editBookModalEl) : null;
+    const deleteBookModalEl = document.getElementById("deleteBookModal");
+    const deleteBookModal = deleteBookModalEl ? new bootstrap.Modal(deleteBookModalEl) : null;
+
+    const config = window.APP_CONFIG || {};
+    const API_BASE = config.apiBase || "http://127.0.0.1:8000";
+    const storageKeys = config.storage || {};
+    const ACCESS_KEY = storageKeys.accessToken || "accessToken";
+    const REFRESH_KEY = storageKeys.refreshToken || "refreshToken";
+    const CURRENT_KEY = storageKeys.currentUser || "currentUser";
+
+    let selectedDeleteBookRef = null;
+    let selectedStudentNumber = null;
+    let bookSearchTimer = null;
 
     function setTheme(theme) {
       const safe = (theme === "dark" || theme === "light") ? theme : "light";
       root.setAttribute("data-bs-theme", safe);
-      if (themeIcon) themeIcon.textContent = safe === "dark" ? "☀️" : "🌙";
+      if (themeIcon) themeIcon.textContent = safe === "dark" ? "\u2600\uFE0F" : "\uD83C\uDF19";
       if (themeToggle) themeToggle.setAttribute("aria-pressed", String(safe === "dark"));
     }
 
-    const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-    setTheme(prefersDark ? "dark" : "light");
-
-    themeToggle?.addEventListener("click", () => {
-      const current = root.getAttribute("data-bs-theme") === "dark" ? "dark" : "light";
-      setTheme(current === "dark" ? "light" : "dark");
-    });
-
-    // ============================
-    // Helpers
-    // ============================
-    const adminAlert = document.getElementById("adminAlert");
-
-    function showAlert(type, msg) {
+    function showAlert(type, msg, durationMs = 2600) {
       if (!adminAlert) return;
       adminAlert.className = "alert alert-" + type;
       adminAlert.textContent = msg;
       adminAlert.classList.remove("d-none");
-      setTimeout(() => adminAlert.classList.add("d-none"), 2500);
+      setTimeout(() => adminAlert.classList.add("d-none"), durationMs);
     }
 
     function escapeHtml(str) {
@@ -598,147 +610,97 @@
         .replaceAll("'", "&#039;");
     }
 
-    function getRowBookData(row) {
-      const tds = row.querySelectorAll("td");
-      const id = (tds[0]?.textContent || "").trim();
-      const title = (tds[1]?.textContent || "").trim();
-      const author = (tds[2]?.textContent || "").trim();
-      const status = (tds[3]?.textContent || "").replace(/\s+/g, " ").trim();
-      return { id, title, author, status };
+    function clearSession() {
+      localStorage.removeItem(ACCESS_KEY);
+      localStorage.removeItem(REFRESH_KEY);
+      localStorage.removeItem(CURRENT_KEY);
     }
 
-    // ============================
-    // Book Search (UI only)
-    // ============================
-    const bookSearch = document.getElementById("bookSearch");
-    const booksTable = document.getElementById("booksTable");
-
-    if (bookSearch && booksTable) {
-      bookSearch.addEventListener("input", () => {
-        const q = bookSearch.value.toLowerCase().trim();
-        [...booksTable.querySelectorAll("tr")].forEach(row => {
-          row.style.display = row.innerText.toLowerCase().includes(q) ? "" : "none";
-        });
+    async function refreshAccessToken() {
+      const refresh = localStorage.getItem(REFRESH_KEY);
+      if (!refresh) return null;
+      const res = await fetch(`${API_BASE}/api/auth/refresh/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh }),
       });
+      if (!res.ok) return null;
+      const data = await res.json().catch(() => ({}));
+      if (data.access) localStorage.setItem(ACCESS_KEY, data.access);
+      return data.access || null;
     }
 
-    // ============================
-    // Book CRUD UI actions
-    // ============================
-    const viewBookModalEl = document.getElementById("viewBookModal");
-    const editBookModalEl = document.getElementById("editBookModal");
-    const deleteBookModalEl = document.getElementById("deleteBookModal");
-
-    const viewBookModal = viewBookModalEl ? new bootstrap.Modal(viewBookModalEl) : null;
-    const editBookModal = editBookModalEl ? new bootstrap.Modal(editBookModalEl) : null;
-    const deleteBookModal = deleteBookModalEl ? new bootstrap.Modal(deleteBookModalEl) : null;
-
-    let selectedDeleteBookId = null;
-
-    booksTable?.addEventListener("click", (e) => {
-      const btn = e.target.closest("button");
-      if (!btn) return;
-
-      const row = e.target.closest("tr");
-      if (!row) return;
-
-      const book = getRowBookData(row);
-
-      if (btn.classList.contains("js-view-book")) {
-        document.getElementById("viewBookId").textContent = book.id || "-";
-        document.getElementById("viewBookTitle").textContent = book.title || "-";
-        document.getElementById("viewBookAuthor").textContent = book.author || "-";
-        document.getElementById("viewBookStatus").textContent = book.status || "-";
-        viewBookModal?.show();
-        return;
+    async function apiFetch(path, options = {}) {
+      const headers = { ...(options.headers || {}) };
+      const token = localStorage.getItem(ACCESS_KEY);
+      if (token) headers.Authorization = `Bearer ${token}`;
+      if (!headers["Content-Type"] && options.body !== undefined) {
+        headers["Content-Type"] = "application/json";
       }
 
-      if (btn.classList.contains("js-edit-book")) {
-        document.getElementById("editBookId").value = book.id || "";
-        document.getElementById("editBookTitle").value = book.title || "";
-        document.getElementById("editBookAuthor").value = book.author || "";
-        document.getElementById("editBookStatus").value = (book.status === "Issued" ? "Issued" : "Available");
-        editBookModal?.show();
-        return;
-      }
+      const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+      if (res.status !== 401 || options._retry) return res;
+      const refreshed = await refreshAccessToken();
+      if (!refreshed) return res;
+      return apiFetch(path, { ...options, _retry: true });
+    }
 
-      if (btn.classList.contains("js-delete-book")) {
-        selectedDeleteBookId = book.id || null;
-        document.getElementById("deleteBookName").textContent = book.title || "-";
-        document.getElementById("deleteBookId").textContent = book.id || "-";
-        deleteBookModal?.show();
-        return;
-      }
-    });
+    async function getErrorMessage(res, fallback = "Request failed") {
+      const data = await res.json().catch(() => ({}));
+      return data.detail || data.error || fallback;
+    }
 
-    document.querySelector(".js-open-edit-from-view")?.addEventListener("click", () => {
-      const id = document.getElementById("viewBookId")?.textContent?.trim() || "";
-      const title = document.getElementById("viewBookTitle")?.textContent?.trim() || "";
-      const author = document.getElementById("viewBookAuthor")?.textContent?.trim() || "";
-      const status = document.getElementById("viewBookStatus")?.textContent?.trim() || "Available";
+    function normalizeBookRef(rawValue) {
+      let token = String(rawValue || "").trim();
+      if (!token) return "";
+      if (token.startsWith("#")) token = token.slice(1);
+      return token;
+    }
 
-      document.getElementById("editBookId").value = id;
-      document.getElementById("editBookTitle").value = title;
-      document.getElementById("editBookAuthor").value = author;
-      document.getElementById("editBookStatus").value = (status === "Issued" ? "Issued" : "Available");
-
-      viewBookModal?.hide();
-      editBookModal?.show();
-    });
-
-    document.getElementById("addBookForm")?.addEventListener("submit", (e) => {
-      e.preventDefault();
-      showAlert("success", "Create Book request (UI ready). Backend will connect API.");
-      e.target.reset();
-
-      const modalEl = document.getElementById("addBookModal");
-      const modal = bootstrap.Modal.getInstance(modalEl);
-      modal?.hide();
-    });
-
-    document.getElementById("editBookForm")?.addEventListener("submit", (e) => {
-      e.preventDefault();
-
-      const payload = {
-        id: document.getElementById("editBookId")?.value?.trim(),
-        title: document.getElementById("editBookTitle")?.value?.trim(),
-        author: document.getElementById("editBookAuthor")?.value?.trim(),
-        status: document.getElementById("editBookStatus")?.value?.trim(),
+    function parseRowBook(row) {
+      const tds = row.querySelectorAll("td");
+      return {
+        id: (tds[0]?.textContent || "").trim(),
+        title: (tds[1]?.textContent || "").trim(),
+        author: (tds[2]?.textContent || "").trim(),
+        status: (tds[3]?.textContent || "").replace(/\s+/g, " ").trim(),
       };
+    }
 
-      console.log("UPDATE_BOOK_PAYLOAD (send to backend):", payload);
-      showAlert("success", "Update Book request (UI ready). Backend will connect API.");
+    function statusBadge(status) {
+      const isIssued = String(status || "").toLowerCase() === "issued";
+      return `<span class="badge ${isIssued ? "text-bg-warning" : "text-bg-success"}">${isIssued ? "Issued" : "Available"}</span>`;
+    }
 
-      const modalEl = document.getElementById("editBookModal");
-      const modal = bootstrap.Modal.getInstance(modalEl);
-      modal?.hide();
-    });
-
-    document.getElementById("confirmDeleteBookBtn")?.addEventListener("click", () => {
-      if (!selectedDeleteBookId) {
-        showAlert("warning", "No book selected to delete.");
+    function renderBooksTable(books) {
+      if (!booksTable) return;
+      if (!Array.isArray(books) || books.length === 0) {
+        booksTable.innerHTML = `
+          <tr>
+            <td colspan="5" class="text-center text-muted py-4">No books found.</td>
+          </tr>
+        `;
         return;
       }
 
-      console.log("DELETE_BOOK_ID (send to backend):", selectedDeleteBookId);
-      showAlert("danger", "Delete Book request (UI ready). Backend will connect API.");
-
-      selectedDeleteBookId = null;
-      const modalEl = document.getElementById("deleteBookModal");
-      const modal = bootstrap.Modal.getInstance(modalEl);
-      modal?.hide();
-    });
-
-    // ============================
-    // Student Lookup + Actions (UI placeholder)
-    // ============================
-    const studentNumberInput = document.getElementById("studentNumberInput");
-    const studentSearchBtn = document.getElementById("studentSearchBtn");
-    const studentResult = document.getElementById("studentResult");
-    const studentActions = document.getElementById("studentActions");
-
-    // Track which student is currently selected (important for fines/notes/status updates)
-    let selectedStudentNumber = null;
+      booksTable.innerHTML = books.map((book) => {
+        const idLabel = `#B${book.id}`;
+        const ref = `B${book.id}`;
+        return `
+          <tr data-book-ref="${escapeHtml(ref)}">
+            <td>${escapeHtml(idLabel)}</td>
+            <td>${escapeHtml(book.title)}</td>
+            <td>${escapeHtml(book.author)}</td>
+            <td>${statusBadge(book.status)}</td>
+            <td class="text-end">
+              <button class="btn btn-outline-primary btn-sm js-view-book" type="button">View</button>
+              <button class="btn btn-outline-secondary btn-sm js-edit-book" type="button">Edit</button>
+              <button class="btn btn-outline-danger btn-sm js-delete-book" type="button">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
 
     function renderStudentResult(state, data = null) {
       if (!studentResult) return;
@@ -754,7 +716,7 @@
         studentResult.innerHTML = `
           <div class="d-flex align-items-center gap-2">
             <div class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></div>
-            <div class="text-muted">Searching... (backend will fetch real details)</div>
+            <div class="text-muted">Searching...</div>
           </div>
         `;
         studentActions?.classList.add("d-none");
@@ -762,55 +724,134 @@
       }
 
       if (state === "notfound") {
-        studentResult.innerHTML = `
-          <div class="alert alert-warning py-2 mb-0">
-            No student found (demo UI).
-          </div>
-          <div class="text-muted small mt-2">
-            TODO (Backend): GET /api/students/:studentNumber and return a student object for this UI.
-          </div>
-        `;
+        studentResult.innerHTML = `<div class="alert alert-warning py-2 mb-0">No student found.</div>`;
         selectedStudentNumber = null;
         studentActions?.classList.add("d-none");
         return;
       }
 
-      if (state === "found" && data) {
-        selectedStudentNumber = data.studentNumber || null;
-
-        // Show student details
-        studentResult.innerHTML = `
-          <div class="alert alert-success py-2 mb-3">
-            Student loaded (UI ready).
-          </div>
-
-          <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0">
-              <tbody>
-                <tr><th style="width: 40%;">Student Number</th><td>${escapeHtml(data.studentNumber)}</td></tr>
-                <tr><th>Full Name</th><td>${escapeHtml(data.fullName)}</td></tr>
-                <tr><th>Email</th><td>${escapeHtml(data.email)}</td></tr>
-                <tr><th>Phone</th><td>${escapeHtml(data.phone)}</td></tr>
-                <tr><th>Course</th><td>${escapeHtml(data.course)}</td></tr>
-                <tr><th>Status</th><td>${escapeHtml(data.status)}</td></tr>
-              </tbody>
-            </table>
-          </div>
-
-          <div class="text-muted small mt-2">
-            TODO (Backend): Replace demo fields with real API response (same keys or map accordingly).
-          </div>
-        `;
-
-        // Reveal actions panel now that student is selected
-        studentActions?.classList.remove("d-none");
-
-        // Default status selector based on loaded student status
-        const statusSelect = document.getElementById("studentStatusSelect");
-        if (statusSelect) {
-          statusSelect.value = (String(data.status).toUpperCase().includes("SUSP") ? "SUSPENDED" : "ACTIVE");
-        }
+      selectedStudentNumber = data.studentNumber || null;
+      studentResult.innerHTML = `
+        <div class="alert alert-success py-2 mb-3">Student loaded.</div>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <tbody>
+              <tr><th style="width: 40%;">Student Number</th><td>${escapeHtml(data.studentNumber)}</td></tr>
+              <tr><th>Full Name</th><td>${escapeHtml(data.fullName)}</td></tr>
+              <tr><th>Email</th><td>${escapeHtml(data.email)}</td></tr>
+              <tr><th>Phone</th><td>${escapeHtml(data.phone)}</td></tr>
+              <tr><th>Course</th><td>${escapeHtml(data.course)}</td></tr>
+              <tr><th>Status</th><td>${escapeHtml(data.status)}</td></tr>
+              <tr><th>Unpaid Fines</th><td>${escapeHtml(data.unpaidFines || "0.00")} AED</td></tr>
+            </tbody>
+          </table>
+        </div>
+      `;
+      studentActions?.classList.remove("d-none");
+      const statusSelect = document.getElementById("studentStatusSelect");
+      if (statusSelect) {
+        statusSelect.value = String(data.status).toUpperCase().includes("SUSP") ? "SUSPENDED" : "ACTIVE";
       }
+    }
+
+    async function ensureAdminSession() {
+      const token = localStorage.getItem(ACCESS_KEY);
+      if (!token) {
+        window.location.href = "admin-login.html";
+        return false;
+      }
+
+      const profileRes = await apiFetch("/api/me/", { method: "GET" });
+      if (!profileRes.ok) {
+        clearSession();
+        window.location.href = "admin-login.html";
+        return false;
+      }
+
+      const profile = await profileRes.json().catch(() => ({}));
+      localStorage.setItem(CURRENT_KEY, JSON.stringify(profile));
+      const adminRes = await apiFetch("/api/v1/dashboard/admin/", { method: "GET" });
+      if (!adminRes.ok) {
+        const msg = await getErrorMessage(adminRes, "Admin access denied.");
+        showAlert("danger", msg, 3000);
+        clearSession();
+        setTimeout(() => (window.location.href = "admin-login.html"), 900);
+        return false;
+      }
+
+      return true;
+    }
+
+    async function loadBooks() {
+      const query = (bookSearch?.value || "").trim();
+      const params = new URLSearchParams();
+      if (query) params.set("q", query);
+      const path = params.toString() ? `/api/books/?${params.toString()}` : "/api/books/";
+      const res = await apiFetch(path, { method: "GET" });
+      if (!res.ok) {
+        throw new Error(await getErrorMessage(res, "Failed to load books."));
+      }
+      const books = await res.json().catch(() => []);
+      renderBooksTable(books);
+      return books;
+    }
+
+    async function loadStats() {
+      const results = await Promise.allSettled([
+        apiFetch("/api/v1/admin/users/", { method: "GET" }),
+        apiFetch("/api/books/", { method: "GET" }),
+        apiFetch("/api/v1/admin/reports/overdues/?page=1&page_size=1", { method: "GET" }),
+      ]);
+
+      const usersEl = document.getElementById("statUsers");
+      const booksEl = document.getElementById("statBooks");
+      const issuedEl = document.getElementById("statIssued");
+      const overdueEl = document.getElementById("statOverdue");
+
+      if (results[0].status === "fulfilled" && results[0].value.ok) {
+        const users = await results[0].value.json().catch(() => []);
+        if (usersEl) usersEl.textContent = String(Array.isArray(users) ? users.length : 0);
+      }
+
+      if (results[1].status === "fulfilled" && results[1].value.ok) {
+        const books = await results[1].value.json().catch(() => []);
+        const total = Array.isArray(books) ? books.length : 0;
+        const issued = Array.isArray(books) ? books.filter((b) => String(b.status).toLowerCase() === "issued").length : 0;
+        if (booksEl) booksEl.textContent = String(total);
+        if (issuedEl) issuedEl.textContent = String(issued);
+      }
+
+      if (results[2].status === "fulfilled" && results[2].value.ok) {
+        const overdues = await results[2].value.json().catch(() => ({}));
+        const count = overdues.count ?? overdues.meta?.total ?? 0;
+        if (overdueEl) overdueEl.textContent = String(count);
+      }
+    }
+
+    async function loadSystemSettings() {
+      const res = await apiFetch("/api/settings/", { method: "GET" });
+      if (!res.ok) {
+        throw new Error(await getErrorMessage(res, "Failed to load settings."));
+      }
+      const settings = await res.json().catch(() => ({}));
+      const libNameEl = document.getElementById("libraryNameInput");
+      const overdueEl = document.getElementById("overdueDaysInput");
+      if (libNameEl) libNameEl.value = settings.libraryName || "LibManage";
+      if (overdueEl) overdueEl.value = settings.overdueDaysLimit || 14;
+    }
+
+    async function fetchStudent(studentNumber) {
+      const res = await apiFetch(`/api/students/${encodeURIComponent(studentNumber)}/`, { method: "GET" });
+      if (res.status === 404) {
+        renderStudentResult("notfound");
+        return null;
+      }
+      if (!res.ok) {
+        throw new Error(await getErrorMessage(res, "Failed to fetch student."));
+      }
+      const student = await res.json().catch(() => ({}));
+      renderStudentResult("found", student);
+      return student;
     }
 
     async function handleStudentSearch() {
@@ -822,34 +863,169 @@
       }
 
       renderStudentResult("loading");
-
-      // ============================
-      // TODO (Backend):
-      // Replace demo block with:
-      //   const res = await fetch(`/api/students/${encodeURIComponent(q)}`);
-      //   const data = await res.json();
-      //   if (!res.ok) renderStudentResult("notfound");
-      //   else renderStudentResult("found", data);
-      // ============================
-
-      // Demo-only
-      setTimeout(() => {
-        if (q === "S12345" || q === "21887064") {
-          renderStudentResult("found", {
-            studentNumber: q,
-            fullName: "Student Name Here",
-            email: "student@example.com",
-            phone: "+971 50 000 0000",
-            course: "BSc IT",
-            status: "ACTIVE",
-          });
-          showAlert("success", "Student details displayed. Actions enabled.");
-        } else {
-          renderStudentResult("notfound");
-          showAlert("warning", "No student found (demo UI).");
-        }
-      }, 500);
+      try {
+        const student = await fetchStudent(q);
+        if (student) showAlert("success", "Student details loaded.");
+      } catch (err) {
+        showAlert("danger", err.message || "Unable to search student.");
+      }
     }
+
+    async function loadBookDetailsIntoView(bookRef, fallback = null) {
+      const ref = normalizeBookRef(bookRef);
+      if (!ref) return;
+      const res = await apiFetch(`/api/books/${encodeURIComponent(ref)}/`, { method: "GET" });
+      if (res.ok) {
+        const book = await res.json().catch(() => ({}));
+        document.getElementById("viewBookId").textContent = `#B${book.id}`;
+        document.getElementById("viewBookTitle").textContent = book.title || "-";
+        document.getElementById("viewBookAuthor").textContent = book.author || "-";
+        document.getElementById("viewBookStatus").textContent = book.status || "-";
+        return;
+      }
+
+      if (fallback) {
+        document.getElementById("viewBookId").textContent = fallback.id || "-";
+        document.getElementById("viewBookTitle").textContent = fallback.title || "-";
+        document.getElementById("viewBookAuthor").textContent = fallback.author || "-";
+        document.getElementById("viewBookStatus").textContent = fallback.status || "-";
+      }
+    }
+
+    bookSearch?.addEventListener("input", () => {
+      clearTimeout(bookSearchTimer);
+      bookSearchTimer = setTimeout(async () => {
+        try {
+          await loadBooks();
+        } catch (err) {
+          showAlert("danger", err.message || "Failed to search books.");
+        }
+      }, 250);
+    });
+
+    booksTable?.addEventListener("click", async (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+
+      const row = e.target.closest("tr");
+      if (!row) return;
+      const rowBook = parseRowBook(row);
+      const bookRef = row.dataset.bookRef || normalizeBookRef(rowBook.id);
+
+      if (btn.classList.contains("js-view-book")) {
+        await loadBookDetailsIntoView(bookRef, rowBook);
+        viewBookModal?.show();
+        return;
+      }
+
+      if (btn.classList.contains("js-edit-book")) {
+        document.getElementById("editBookId").value = rowBook.id || "";
+        document.getElementById("editBookTitle").value = rowBook.title || "";
+        document.getElementById("editBookAuthor").value = rowBook.author || "";
+        document.getElementById("editBookStatus").value = rowBook.status === "Issued" ? "Issued" : "Available";
+        editBookModal?.show();
+        return;
+      }
+
+      if (btn.classList.contains("js-delete-book")) {
+        selectedDeleteBookRef = bookRef;
+        document.getElementById("deleteBookName").textContent = rowBook.title || "-";
+        document.getElementById("deleteBookId").textContent = rowBook.id || "-";
+        deleteBookModal?.show();
+      }
+    });
+
+    document.querySelector(".js-open-edit-from-view")?.addEventListener("click", () => {
+      const id = document.getElementById("viewBookId")?.textContent?.trim() || "";
+      const title = document.getElementById("viewBookTitle")?.textContent?.trim() || "";
+      const author = document.getElementById("viewBookAuthor")?.textContent?.trim() || "";
+      const status = document.getElementById("viewBookStatus")?.textContent?.trim() || "Available";
+      document.getElementById("editBookId").value = id;
+      document.getElementById("editBookTitle").value = title;
+      document.getElementById("editBookAuthor").value = author;
+      document.getElementById("editBookStatus").value = status === "Issued" ? "Issued" : "Available";
+      viewBookModal?.hide();
+      editBookModal?.show();
+    });
+
+    document.getElementById("addBookForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        id: document.getElementById("newBookId")?.value?.trim() || "",
+        title: document.getElementById("newBookTitle")?.value?.trim() || "",
+        author: document.getElementById("newBookAuthor")?.value?.trim() || "",
+        status: document.getElementById("newBookStatus")?.value?.trim() || "Available",
+      };
+
+      if (!payload.title || !payload.author) {
+        showAlert("warning", "Title and author are required.");
+        return;
+      }
+
+      const res = await apiFetch("/api/books/", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        showAlert("danger", await getErrorMessage(res, "Unable to create book."));
+        return;
+      }
+
+      showAlert("success", "Book created.");
+      e.target.reset();
+      addBookModal?.hide();
+      await loadBooks();
+      await loadStats();
+    });
+
+    document.getElementById("editBookForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const editId = document.getElementById("editBookId")?.value?.trim() || "";
+      const ref = normalizeBookRef(editId);
+      const payload = {
+        title: document.getElementById("editBookTitle")?.value?.trim() || "",
+        author: document.getElementById("editBookAuthor")?.value?.trim() || "",
+        status: document.getElementById("editBookStatus")?.value?.trim() || "Available",
+      };
+
+      if (!ref) {
+        showAlert("warning", "Invalid book reference.");
+        return;
+      }
+
+      const res = await apiFetch(`/api/books/${encodeURIComponent(ref)}/`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        showAlert("danger", await getErrorMessage(res, "Unable to update book."));
+        return;
+      }
+
+      showAlert("success", "Book updated.");
+      editBookModal?.hide();
+      await loadBooks();
+      await loadStats();
+    });
+
+    document.getElementById("confirmDeleteBookBtn")?.addEventListener("click", async () => {
+      const ref = normalizeBookRef(selectedDeleteBookRef);
+      if (!ref) {
+        showAlert("warning", "No book selected to delete.");
+        return;
+      }
+      const res = await apiFetch(`/api/books/${encodeURIComponent(ref)}/`, { method: "DELETE" });
+      if (!res.ok) {
+        showAlert("danger", await getErrorMessage(res, "Unable to delete book."));
+        return;
+      }
+
+      showAlert("success", "Book deleted.");
+      selectedDeleteBookRef = null;
+      deleteBookModal?.hide();
+      await loadBooks();
+      await loadStats();
+    });
 
     studentSearchBtn?.addEventListener("click", handleStudentSearch);
     studentNumberInput?.addEventListener("keydown", (e) => {
@@ -859,9 +1035,6 @@
       }
     });
 
-    // ============================
-    // Student Actions: Add Fine
-    // ============================
     document.getElementById("applyFineBtn")?.addEventListener("click", async () => {
       if (!selectedStudentNumber) {
         showAlert("warning", "Search and load a student first.");
@@ -871,45 +1044,27 @@
       const amount = Number(document.getElementById("fineAmount")?.value || 0);
       const reason = document.getElementById("fineReason")?.value || "OVERDUE";
       const comment = document.getElementById("fineComment")?.value?.trim() || "";
-
-      if (!amount || amount < 0) {
+      if (!amount || amount <= 0) {
         showAlert("warning", "Enter a valid fine amount.");
         return;
       }
 
-      const payload = {
-        studentNumber: selectedStudentNumber,
-        amount,
-        currency: "AED",
-        reason,
-        comment,
-      };
+      const res = await apiFetch(`/api/students/${encodeURIComponent(selectedStudentNumber)}/fines/`, {
+        method: "POST",
+        body: JSON.stringify({ amount, currency: "AED", reason, comment }),
+      });
+      if (!res.ok) {
+        showAlert("danger", await getErrorMessage(res, "Unable to apply fine."));
+        return;
+      }
 
-      // ============================
-      // TODO (Backend):
-      // POST /api/students/:studentNumber/fines
-      // Body: { amount, currency, reason, comment }
-      // Example:
-      //   await fetch(`/api/students/${encodeURIComponent(selectedStudentNumber)}/fines`, {
-      //     method: "POST",
-      //     headers: { "Content-Type": "application/json" },
-      //     body: JSON.stringify({ amount, currency:"AED", reason, comment })
-      //   });
-      // Then return updated fines / student summary.
-      // ============================
-
-      console.log("APPLY_FINE_PAYLOAD (send to backend):", payload);
-      showAlert("success", `Fine prepared for ${selectedStudentNumber} (backend will save).`);
-
-      // UI reset (optional)
+      showAlert("success", "Fine applied.");
       document.getElementById("fineAmount").value = "";
       document.getElementById("fineComment").value = "";
       document.getElementById("fineReason").value = "OVERDUE";
+      await fetchStudent(selectedStudentNumber);
     });
 
-    // ============================
-    // Student Actions: Save Note
-    // ============================
     document.getElementById("saveNoteBtn")?.addEventListener("click", async () => {
       if (!selectedStudentNumber) {
         showAlert("warning", "Search and load a student first.");
@@ -922,26 +1077,20 @@
         return;
       }
 
-      const payload = {
-        studentNumber: selectedStudentNumber,
-        note,
-      };
+      const res = await apiFetch(`/api/students/${encodeURIComponent(selectedStudentNumber)}/notes/`, {
+        method: "POST",
+        body: JSON.stringify({ note }),
+      });
+      if (!res.ok) {
+        showAlert("danger", await getErrorMessage(res, "Unable to save note."));
+        return;
+      }
 
-      // ============================
-      // TODO (Backend):
-      // POST /api/students/:studentNumber/notes
-      // Body: { note }
-      // Return saved note record (id, createdAt, adminId)
-      // ============================
-
-      console.log("SAVE_NOTE_PAYLOAD (send to backend):", payload);
-      showAlert("success", `Note prepared for ${selectedStudentNumber} (backend will save).`);
+      showAlert("success", "Note saved.");
       document.getElementById("adminNote").value = "";
+      await fetchStudent(selectedStudentNumber);
     });
 
-    // ============================
-    // Student Actions: Update Status
-    // ============================
     document.getElementById("updateStatusBtn")?.addEventListener("click", async () => {
       if (!selectedStudentNumber) {
         showAlert("warning", "Search and load a student first.");
@@ -949,46 +1098,80 @@
       }
 
       const status = document.getElementById("studentStatusSelect")?.value || "ACTIVE";
+      const res = await apiFetch(`/api/students/${encodeURIComponent(selectedStudentNumber)}/`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) {
+        showAlert("danger", await getErrorMessage(res, "Unable to update status."));
+        return;
+      }
 
-      const payload = {
-        studentNumber: selectedStudentNumber,
-        status,
-      };
-
-      // ============================
-      // TODO (Backend):
-      // PATCH /api/students/:studentNumber
-      // Body: { status: "ACTIVE" | "SUSPENDED" }
-      // Return updated student record.
-      // ============================
-
-      console.log("UPDATE_STUDENT_STATUS_PAYLOAD (send to backend):", payload);
-      showAlert("success", `Status update prepared for ${selectedStudentNumber} (backend will save).`);
+      const updated = await res.json().catch(() => ({}));
+      renderStudentResult("found", updated);
+      showAlert("success", "Student status updated.");
     });
 
-    // ============================
-    // Demo forms: Add user
-    // ============================
-    document.getElementById("addUserForm")?.addEventListener("submit", (e) => {
+    document.getElementById("addUserForm")?.addEventListener("submit", async (e) => {
       e.preventDefault();
-      showAlert("success", "Create User request (UI ready). Backend will connect API.");
+      const payload = {
+        fullName: document.getElementById("newUserName")?.value?.trim() || "",
+        email: (document.getElementById("newUserEmail")?.value || "").trim(),
+      };
+      if (!payload.fullName || !payload.email) {
+        showAlert("warning", "Full name and email are required.");
+        return;
+      }
+
+      const res = await apiFetch("/api/users/", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        showAlert("danger", await getErrorMessage(res, "Unable to create user."));
+        return;
+      }
+
+      const created = await res.json().catch(() => ({}));
+      const msg = created.temporaryPassword
+        ? `User created. Temp password: ${created.temporaryPassword}`
+        : "User created.";
+      showAlert("success", msg, 5000);
       e.target.reset();
-      const modalEl = document.getElementById("addUserModal");
-      const modal = bootstrap.Modal.getInstance(modalEl);
-      modal?.hide();
+      addUserModal?.hide();
+      await loadStats();
     });
 
-    // ============================
-    // Export Report to PDF (Demo)
-    // ============================
+    systemModalEl?.addEventListener("show.bs.modal", async () => {
+      try {
+        await loadSystemSettings();
+      } catch (err) {
+        showAlert("danger", err.message || "Unable to load settings.");
+      }
+    });
+
+    document.getElementById("saveSystemSettingsBtn")?.addEventListener("click", async () => {
+      const libraryName = document.getElementById("libraryNameInput")?.value?.trim() || "";
+      const overdueDaysLimit = Number(document.getElementById("overdueDaysInput")?.value || 0);
+      const res = await apiFetch("/api/settings/", {
+        method: "PATCH",
+        body: JSON.stringify({ libraryName, overdueDaysLimit }),
+      });
+      if (!res.ok) {
+        showAlert("danger", await getErrorMessage(res, "Unable to save settings."));
+        return;
+      }
+
+      showAlert("success", "Settings updated.");
+      systemModal?.hide();
+    });
+
     function exportReportToPDF() {
       try {
         const hasJsPdf = window.jspdf && window.jspdf.jsPDF;
         if (!hasJsPdf) throw new Error("jsPDF not loaded");
-
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF({ unit: "pt", format: "a4" });
-
         const now = new Date();
         const title = "LibManage - Admin Report";
         const subtitle = `Generated: ${now.toLocaleString()}`;
@@ -1010,7 +1193,6 @@
         doc.setFont("helvetica", "bold");
         doc.setFontSize(12);
         doc.text("Quick Stats", 40, 105);
-
         if (doc.autoTable) {
           doc.autoTable({
             startY: 115,
@@ -1023,7 +1205,7 @@
           });
         }
 
-        doc.save(`LibManage_Admin_Report_${now.toISOString().slice(0,10)}.pdf`);
+        doc.save(`LibManage_Admin_Report_${now.toISOString().slice(0, 10)}.pdf`);
         showAlert("success", "PDF downloaded successfully.");
       } catch (err) {
         console.error(err);
@@ -1034,9 +1216,39 @@
 
     document.getElementById("exportBtn")?.addEventListener("click", exportReportToPDF);
 
-    document.getElementById("refreshBtn")?.addEventListener("click", () => {
-      showAlert("secondary", "Refreshed (demo). Backend can refetch data here.");
+    document.getElementById("refreshBtn")?.addEventListener("click", async () => {
+      try {
+        await Promise.all([loadBooks(), loadStats()]);
+        if (selectedStudentNumber) await fetchStudent(selectedStudentNumber);
+        showAlert("secondary", "Data refreshed.");
+      } catch (err) {
+        showAlert("danger", err.message || "Refresh failed.");
+      }
     });
+
+    document.getElementById("adminLogoutBtn")?.addEventListener("click", () => {
+      clearSession();
+      window.location.href = "admin-login.html";
+    });
+
+    const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    setTheme(prefersDark ? "dark" : "light");
+    themeToggle?.addEventListener("click", () => {
+      const current = root.getAttribute("data-bs-theme") === "dark" ? "dark" : "light";
+      setTheme(current === "dark" ? "light" : "dark");
+    });
+
+    (async function init() {
+      renderStudentResult("idle");
+      const ok = await ensureAdminSession();
+      if (!ok) return;
+      try {
+        await Promise.all([loadBooks(), loadStats()]);
+      } catch (err) {
+        showAlert("danger", err.message || "Unable to load dashboard data.");
+      }
+    })();
   </script>
 </body>
 </html>
+
