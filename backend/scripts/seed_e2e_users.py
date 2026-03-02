@@ -38,6 +38,11 @@ if __name__ == "__main__":
     student_password = os.getenv("E2E_STUDENT_PASSWORD", "StudentPass123")
     student_email = os.getenv("E2E_STUDENT_EMAIL", "student21887064@example.com")
 
+    librarian_username = os.getenv("E2E_LIBRARIAN_USERNAME", "librarian_frontend_live")
+    librarian_password = os.getenv("E2E_LIBRARIAN_PASSWORD", "LibrarianPass123")
+    librarian_email = os.getenv("E2E_LIBRARIAN_EMAIL", "librarian_frontend_live@example.com")
+
     ensure_user(admin_username, admin_password, admin_email, Profile.Role.ADMIN)
+    ensure_user(librarian_username, librarian_password, librarian_email, Profile.Role.LIBRARIAN)
     ensure_user(student_username, student_password, student_email, Profile.Role.STUDENT)
     print("E2E seed users ready")

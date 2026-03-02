@@ -16,7 +16,7 @@
       <div class="d-flex align-items-center gap-2">
         <button id="themeToggle" class="btn btn-outline-secondary btn-sm" type="button"
           title="Toggle theme" aria-label="Toggle light/dark theme" aria-pressed="false">
-          <span id="themeIcon">🌙</span>
+          <span id="themeIcon">moon</span>
         </button>
 
         <button id="adminLogoutBtn" class="btn btn-outline-danger btn-sm" type="button">Logout</button>
@@ -49,9 +49,9 @@
             <div class="d-flex justify-content-between align-items-center">
               <div>
                 <div class="text-muted small">Total Users</div>
-                <div class="fs-3 fw-semibold" id="statUsers">128</div>
+                <div class="fs-3 fw-semibold" id="statUsers">-</div>
               </div>
-              <div class="fs-3">👤</div>
+              <div class="fs-3">ðŸ‘¤</div>
             </div>
           </div>
         </div>
@@ -63,9 +63,9 @@
             <div class="d-flex justify-content-between align-items-center">
               <div>
                 <div class="text-muted small">Books</div>
-                <div class="fs-3 fw-semibold" id="statBooks">560</div>
+                <div class="fs-3 fw-semibold" id="statBooks">-</div>
               </div>
-              <div class="fs-3">📚</div>
+              <div class="fs-3">ðŸ“š</div>
             </div>
           </div>
         </div>
@@ -77,9 +77,9 @@
             <div class="d-flex justify-content-between align-items-center">
               <div>
                 <div class="text-muted small">Issued</div>
-                <div class="fs-3 fw-semibold" id="statIssued">74</div>
+                <div class="fs-3 fw-semibold" id="statIssued">-</div>
               </div>
-              <div class="fs-3">🧾</div>
+              <div class="fs-3">ðŸ§¾</div>
             </div>
           </div>
         </div>
@@ -91,9 +91,9 @@
             <div class="d-flex justify-content-between align-items-center">
               <div>
                 <div class="text-muted small">Overdue</div>
-                <div class="fs-3 fw-semibold text-danger" id="statOverdue">9</div>
+                <div class="fs-3 fw-semibold text-danger" id="statOverdue">-</div>
               </div>
-              <div class="fs-3">⏰</div>
+              <div class="fs-3">â°</div>
             </div>
           </div>
         </div>
@@ -107,7 +107,7 @@
         <div class="card shadow-sm">
           <div class="card-header bg-body">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-              <div class="fw-semibold">Manage Books (CRUD UI)</div>
+              <div class="fw-semibold">Manage Books</div>
 
               <div class="d-flex gap-2">
                 <input id="bookSearch" class="form-control form-control-sm" style="max-width: 220px;"
@@ -117,9 +117,7 @@
                 </button>
               </div>
             </div>
-            <div class="text-muted small mt-2">
-              Connected to backend books APIs.
-            </div>
+            <div class="text-muted small mt-2">Live data from backend APIs.</div>
           </div>
 
           <div class="table-responsive">
@@ -135,46 +133,14 @@
               </thead>
               <tbody id="booksTable">
                 <tr>
-                  <td>#B101</td>
-                  <td>Operating Systems Concepts</td>
-                  <td>Silberschatz</td>
-                  <td><span class="badge text-bg-success">Available</span></td>
-                  <td class="text-end">
-                    <button class="btn btn-outline-primary btn-sm js-view-book" type="button">View</button>
-                    <button class="btn btn-outline-secondary btn-sm js-edit-book" type="button">Edit</button>
-                    <button class="btn btn-outline-danger btn-sm js-delete-book" type="button">Delete</button>
-                  </td>
-                </tr>
-                <tr>
-                  <td>#B102</td>
-                  <td>Database System Concepts</td>
-                  <td>Korth</td>
-                  <td><span class="badge text-bg-warning">Issued</span></td>
-                  <td class="text-end">
-                    <button class="btn btn-outline-primary btn-sm js-view-book" type="button">View</button>
-                    <button class="btn btn-outline-secondary btn-sm js-edit-book" type="button">Edit</button>
-                    <button class="btn btn-outline-danger btn-sm js-delete-book" type="button">Delete</button>
-                  </td>
-                </tr>
-                <tr>
-                  <td>#B103</td>
-                  <td>Computer Networks</td>
-                  <td>Tanenbaum</td>
-                  <td><span class="badge text-bg-success">Available</span></td>
-                  <td class="text-end">
-                    <button class="btn btn-outline-primary btn-sm js-view-book" type="button">View</button>
-                    <button class="btn btn-outline-secondary btn-sm js-edit-book" type="button">Edit</button>
-                    <button class="btn btn-outline-danger btn-sm js-delete-book" type="button">Delete</button>
-                  </td>
+                  <td colspan="5" class="text-center text-muted py-4">Loading books...</td>
                 </tr>
               </tbody>
             </table>
           </div>
 
           <div class="card-footer bg-body d-flex justify-content-between align-items-center">
-            <div class="text-muted small">
-              Tip: Backend can populate this table from API and handle CRUD endpoints.
-            </div>
+            <div class="text-muted small">Create, update, delete, and refresh against live API data.</div>
             <button class="btn btn-outline-secondary btn-sm" type="button" id="refreshBtn">Refresh</button>
           </div>
         </div>
@@ -192,9 +158,7 @@
               <button class="btn btn-primary" id="studentSearchBtn" type="button">Search</button>
             </div>
 
-            <div class="text-muted small mt-2">
-              Connected to backend student APIs.
-            </div>
+            <div class="text-muted small mt-2">Student data/actions are API-backed.</div>
 
             <hr class="my-3" />
 
@@ -291,9 +255,7 @@
             <button class="btn btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#systemModal">
               System Settings
             </button>
-            <button class="btn btn-outline-warning" type="button" id="exportBtn">
-              Export Report (Demo)
-            </button>
+            <button class="btn btn-outline-warning" type="button" id="exportBtn">Export Report</button>
           </div>
         </div>
 
@@ -490,6 +452,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="config.js"></script>
+  <script src="app-client.js"></script>
 
     <script>
     const root = document.documentElement;
@@ -516,12 +479,9 @@
     const deleteBookModalEl = document.getElementById("deleteBookModal");
     const deleteBookModal = deleteBookModalEl ? new bootstrap.Modal(deleteBookModalEl) : null;
 
-    const config = window.APP_CONFIG || {};
-    const API_BASE = config.apiBase || "http://127.0.0.1:8000";
-    const storageKeys = config.storage || {};
-    const ACCESS_KEY = storageKeys.accessToken || "accessToken";
-    const REFRESH_KEY = storageKeys.refreshToken || "refreshToken";
-    const CURRENT_KEY = storageKeys.currentUser || "currentUser";
+    const client = (window.APP_CLIENT && window.APP_CLIENT.create)
+      ? window.APP_CLIENT.create()
+      : null;
 
     let selectedDeleteBookRef = null;
     let selectedStudentNumber = null;
@@ -552,43 +512,21 @@
     }
 
     function clearSession() {
-      localStorage.removeItem(ACCESS_KEY);
-      localStorage.removeItem(REFRESH_KEY);
-      localStorage.removeItem(CURRENT_KEY);
-    }
-
-    async function refreshAccessToken() {
-      const refresh = localStorage.getItem(REFRESH_KEY);
-      if (!refresh) return null;
-      const res = await fetch(`${API_BASE}/api/auth/refresh/`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ refresh }),
-      });
-      if (!res.ok) return null;
-      const data = await res.json().catch(() => ({}));
-      if (data.access) localStorage.setItem(ACCESS_KEY, data.access);
-      return data.access || null;
+      if (client) {
+        client.clearSession();
+      }
     }
 
     async function apiFetch(path, options = {}) {
-      const headers = { ...(options.headers || {}) };
-      const token = localStorage.getItem(ACCESS_KEY);
-      if (token) headers.Authorization = `Bearer ${token}`;
-      if (!headers["Content-Type"] && options.body !== undefined) {
-        headers["Content-Type"] = "application/json";
+      if (!client) {
+        return fetch(path, options);
       }
-
-      const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
-      if (res.status !== 401 || options._retry) return res;
-      const refreshed = await refreshAccessToken();
-      if (!refreshed) return res;
-      return apiFetch(path, { ...options, _retry: true });
+      return client.apiFetch(path, options);
     }
 
     async function getErrorMessage(res, fallback = "Request failed") {
-      const data = await res.json().catch(() => ({}));
-      return data.detail || data.error || fallback;
+      if (!client) return fallback;
+      return client.getErrorMessage(res, fallback);
     }
 
     function normalizeBookRef(rawValue) {
@@ -738,21 +676,22 @@
     }
 
     async function ensureAdminSession() {
-      const token = localStorage.getItem(ACCESS_KEY);
-      if (!token) {
+      if (!client) {
         window.location.href = "admin-login.html";
         return false;
       }
 
-      const profileRes = await apiFetch("/api/me/", { method: "GET" });
-      if (!profileRes.ok) {
-        clearSession();
-        window.location.href = "admin-login.html";
+      const access = await client.ensureRouteAccess({
+        requireAuth: true,
+        allowedRoles: ["ADMIN"],
+        redirectUnauthenticatedTo: "admin-login.html",
+        redirectForbiddenTo: "index.html",
+      });
+
+      if (!access.ok) {
         return false;
       }
 
-      const profile = await profileRes.json().catch(() => ({}));
-      localStorage.setItem(CURRENT_KEY, JSON.stringify(profile));
       const adminRes = await apiFetch("/api/v1/dashboard/admin/", { method: "GET" });
       if (!adminRes.ok) {
         const msg = await getErrorMessage(adminRes, "Admin access denied.");
