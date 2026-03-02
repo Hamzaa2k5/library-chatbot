@@ -55,7 +55,23 @@ gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3 --timeout 60
 - Route frontend domain to frontend host.
 - Route API domain to Django gunicorn host.
 
-## 6) Post-Deploy Smoke
+## 6) Docker VM Deployment (Included Stack)
+
+This repo includes:
+
+- `deploy/docker-compose.prod.yml`
+- `deploy/caddy/Caddyfile`
+- `deploy/.env.prod.example`
+
+Quick start on a Linux VM with Docker:
+
+```bash
+cp deploy/.env.prod.example deploy/.env.prod
+# edit deploy/.env.prod with real domain, ACME email, secrets
+docker compose --env-file deploy/.env.prod -f deploy/docker-compose.prod.yml up -d --build
+```
+
+## 7) Post-Deploy Smoke
 
 Verify:
 
