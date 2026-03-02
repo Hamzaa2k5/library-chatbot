@@ -118,7 +118,7 @@
               </div>
             </div>
             <div class="text-muted small mt-2">
-              Front-end only: buttons & modals are ready. Backend team will connect API for real CRUD.
+              Connected to backend books APIs.
             </div>
           </div>
 
@@ -193,12 +193,12 @@
             </div>
 
             <div class="text-muted small mt-2">
-              Front-end only: backend will implement search API and return full student details.
+              Connected to backend student APIs.
             </div>
 
             <hr class="my-3" />
 
-            <!-- Result panel (backend will fill real data) -->
+            <!-- Result panel -->
             <div id="studentResult" class="small">
               <div class="text-muted">No student selected.</div>
             </div>
@@ -239,14 +239,6 @@
                     Apply Fine
                   </button>
 
-                  <!-- BACKEND NOTE:
-                    TODO (Backend):
-                    - Create an endpoint to add fines.
-                    - Suggested:
-                      POST /api/students/:studentNumber/fines
-                      Body: { amount, reason, comment, currency }
-                    - Response: updated fine list OR new fine record
-                  -->
                 </div>
 
                 <hr />
@@ -262,14 +254,6 @@
                     Save Note
                   </button>
 
-                  <!-- BACKEND NOTE:
-                    TODO (Backend):
-                    - Create an endpoint to store admin notes.
-                    - Suggested:
-                      POST /api/students/:studentNumber/notes
-                      Body: { note }
-                    - Response: saved note record
-                  -->
                 </div>
 
                 <hr />
@@ -291,13 +275,6 @@
                     </button>
                   </div>
 
-                  <!-- BACKEND NOTE:
-                    TODO (Backend):
-                    - Endpoint to update student status:
-                      PATCH /api/students/:studentNumber
-                      Body: { status: "ACTIVE" | "SUSPENDED" }
-                    - Response: updated student record
-                  -->
                 </div>
               </div>
             </div>
@@ -325,25 +302,7 @@
           <div class="card-header bg-body fw-semibold">Recent Activity</div>
           <div class="list-group list-group-flush" id="activityList">
             <div class="list-group-item">
-              <div class="d-flex justify-content-between">
-                <div class="fw-semibold">New user registered</div>
-                <div class="text-muted small">2m</div>
-              </div>
-              <div class="text-muted small">user@example.com</div>
-            </div>
-            <div class="list-group-item">
-              <div class="d-flex justify-content-between">
-                <div class="fw-semibold">Book issued</div>
-                <div class="text-muted small">18m</div>
-              </div>
-              <div class="text-muted small">#B102 to Student A</div>
-            </div>
-            <div class="list-group-item">
-              <div class="d-flex justify-content-between">
-                <div class="fw-semibold text-danger">Overdue reminder sent</div>
-                <div class="text-muted small">1h</div>
-              </div>
-              <div class="text-muted small">3 users notified</div>
+              <div class="text-muted small">Loading recent activity...</div>
             </div>
           </div>
         </div>
@@ -374,12 +333,8 @@
               <option value="Issued">Issued</option>
             </select>
 
-            <button class="btn btn-primary w-100" type="submit">Create (Backend will handle)</button>
+            <button class="btn btn-primary w-100" type="submit">Create</button>
           </form>
-
-          <div class="text-muted small mt-2">
-            TODO (Backend): POST /api/books with {id,title,author,status}
-          </div>
         </div>
       </div>
     </div>
@@ -414,10 +369,6 @@
             </div>
           </div>
 
-          <hr class="my-3" />
-          <div class="text-muted small">
-            TODO (Backend): GET /api/books/:id to show full details (category, ISBN, year, etc.)
-          </div>
         </div>
 
         <div class="modal-footer">
@@ -447,12 +398,8 @@
               <option value="Issued">Issued</option>
             </select>
 
-            <button class="btn btn-primary w-100" type="submit">Save Changes (Backend will handle)</button>
+            <button class="btn btn-primary w-100" type="submit">Save Changes</button>
           </form>
-
-          <div class="text-muted small mt-2">
-            TODO (Backend): PUT/PATCH /api/books/:id with updated fields
-          </div>
         </div>
       </div>
     </div>
@@ -474,10 +421,6 @@
           <div class="p-2 border rounded bg-body-tertiary">
             <div class="fw-semibold" id="deleteBookName">-</div>
             <div class="text-muted small" id="deleteBookId">-</div>
-          </div>
-
-          <div class="text-muted small mt-3">
-            TODO (Backend): DELETE /api/books/:id
           </div>
         </div>
 
@@ -508,9 +451,6 @@
             <input class="form-control mb-2" id="newUserEmail" type="email" placeholder="Email" required>
             <button class="btn btn-primary w-100" type="submit">Create User</button>
           </form>
-          <div class="text-muted small mt-2">
-            TODO (Backend): POST /api/users
-          </div>
         </div>
       </div>
     </div>
@@ -562,6 +502,7 @@
     const studentSearchBtn = document.getElementById("studentSearchBtn");
     const studentResult = document.getElementById("studentResult");
     const studentActions = document.getElementById("studentActions");
+    const activityList = document.getElementById("activityList");
     const systemModalEl = document.getElementById("systemModal");
     const systemModal = systemModalEl ? new bootstrap.Modal(systemModalEl) : null;
     const addUserModalEl = document.getElementById("addUserModal");
@@ -754,6 +695,48 @@
       }
     }
 
+    function timeAgo(isoTimestamp) {
+      const ts = Date.parse(isoTimestamp || "");
+      if (Number.isNaN(ts)) return "-";
+      const seconds = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+      if (seconds < 60) return `${seconds}s`;
+      const minutes = Math.floor(seconds / 60);
+      if (minutes < 60) return `${minutes}m`;
+      const hours = Math.floor(minutes / 60);
+      if (hours < 24) return `${hours}h`;
+      const days = Math.floor(hours / 24);
+      return `${days}d`;
+    }
+
+    function renderRecentActivity(rows) {
+      if (!activityList) return;
+      if (!Array.isArray(rows) || rows.length === 0) {
+        activityList.innerHTML = `
+          <div class="list-group-item">
+            <div class="text-muted small">No recent activity found.</div>
+          </div>
+        `;
+        return;
+      }
+
+      activityList.innerHTML = rows.map((row) => {
+        const title = `${row.action || "ACTION"} - ${row.target_model || "Target"}`;
+        const detailParts = [];
+        if (row.reason) detailParts.push(row.reason);
+        if (row.actor_username) detailParts.push(`by ${row.actor_username}`);
+        const detail = detailParts.join(" ");
+        return `
+          <div class="list-group-item">
+            <div class="d-flex justify-content-between">
+              <div class="fw-semibold">${escapeHtml(title)}</div>
+              <div class="text-muted small">${escapeHtml(timeAgo(row.timestamp))}</div>
+            </div>
+            <div class="text-muted small">${escapeHtml(detail || `id ${row.id}`)}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
     async function ensureAdminSession() {
       const token = localStorage.getItem(ACCESS_KEY);
       if (!token) {
@@ -838,6 +821,15 @@
       const overdueEl = document.getElementById("overdueDaysInput");
       if (libNameEl) libNameEl.value = settings.libraryName || "LibManage";
       if (overdueEl) overdueEl.value = settings.overdueDaysLimit || 14;
+    }
+
+    async function loadRecentActivity() {
+      const res = await apiFetch("/api/v1/admin/audit-logs/?page=1&page_size=6", { method: "GET" });
+      if (!res.ok) {
+        throw new Error(await getErrorMessage(res, "Failed to load recent activity."));
+      }
+      const payload = await res.json().catch(() => ({}));
+      renderRecentActivity(payload.results || []);
     }
 
     async function fetchStudent(studentNumber) {
@@ -976,6 +968,7 @@
       addBookModal?.hide();
       await loadBooks();
       await loadStats();
+      await loadRecentActivity();
     });
 
     document.getElementById("editBookForm")?.addEventListener("submit", async (e) => {
@@ -1006,6 +999,7 @@
       editBookModal?.hide();
       await loadBooks();
       await loadStats();
+      await loadRecentActivity();
     });
 
     document.getElementById("confirmDeleteBookBtn")?.addEventListener("click", async () => {
@@ -1025,6 +1019,7 @@
       deleteBookModal?.hide();
       await loadBooks();
       await loadStats();
+      await loadRecentActivity();
     });
 
     studentSearchBtn?.addEventListener("click", handleStudentSearch);
@@ -1063,6 +1058,7 @@
       document.getElementById("fineComment").value = "";
       document.getElementById("fineReason").value = "OVERDUE";
       await fetchStudent(selectedStudentNumber);
+      await loadRecentActivity();
     });
 
     document.getElementById("saveNoteBtn")?.addEventListener("click", async () => {
@@ -1089,6 +1085,7 @@
       showAlert("success", "Note saved.");
       document.getElementById("adminNote").value = "";
       await fetchStudent(selectedStudentNumber);
+      await loadRecentActivity();
     });
 
     document.getElementById("updateStatusBtn")?.addEventListener("click", async () => {
@@ -1110,6 +1107,7 @@
       const updated = await res.json().catch(() => ({}));
       renderStudentResult("found", updated);
       showAlert("success", "Student status updated.");
+      await loadRecentActivity();
     });
 
     document.getElementById("addUserForm")?.addEventListener("submit", async (e) => {
@@ -1140,6 +1138,7 @@
       e.target.reset();
       addUserModal?.hide();
       await loadStats();
+      await loadRecentActivity();
     });
 
     systemModalEl?.addEventListener("show.bs.modal", async () => {
@@ -1164,6 +1163,7 @@
 
       showAlert("success", "Settings updated.");
       systemModal?.hide();
+      await loadRecentActivity();
     });
 
     function exportReportToPDF() {
@@ -1218,7 +1218,7 @@
 
     document.getElementById("refreshBtn")?.addEventListener("click", async () => {
       try {
-        await Promise.all([loadBooks(), loadStats()]);
+        await Promise.all([loadBooks(), loadStats(), loadRecentActivity()]);
         if (selectedStudentNumber) await fetchStudent(selectedStudentNumber);
         showAlert("secondary", "Data refreshed.");
       } catch (err) {
@@ -1243,7 +1243,7 @@
       const ok = await ensureAdminSession();
       if (!ok) return;
       try {
-        await Promise.all([loadBooks(), loadStats()]);
+        await Promise.all([loadBooks(), loadStats(), loadRecentActivity()]);
       } catch (err) {
         showAlert("danger", err.message || "Unable to load dashboard data.");
       }
