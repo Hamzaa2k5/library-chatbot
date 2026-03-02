@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LibManage | User Dashboard</title>
+
+  <!-- Bootstrap CSS to style the site -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <!-- Bootstrap Icons used fot standard understading-->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+
+  <!-- Tailwind (CDN for prototype) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    .pill-icon{
+      width:44px;height:44px;border-radius:14px;
+      display:inline-flex;align-items:center;justify-content:center;
+      border:1px solid rgba(13,110,253,.18);
+      background:rgba(13,110,253,.10);
+      color:var(--bs-primary);
+    }
+    .card-soft{border-radius:1rem;}
+  </style>
+</head>
+
+<body class="bg-body">
+  <div class="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900">
+
+    <!-- The top navigation map for users to traverse acroos the site-->
+    <nav class="navbar navbar-expand-lg bg-body border-bottom sticky-top">
+      <div class="container-fluid px-3">
+
+        <!-- Responsivness across the site. this will make the sidebar into a single button drops when the site minimised.  -->
+        <button class="btn btn-outline-secondary d-lg-none me-2" 
+            type="button" 
+                data-bs-toggle="offcanvas" 
+                data-bs-target="#mobileSidebar">
+          <i class="bi bi-list"></i>
+        </button>
+
+        <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="index.html">
+          <span class="pill-icon">
+            <i class="bi bi-book-half">
+            </i></span>
+          <span>LibManage</span>
+        </a>
+
+        <!-- Behavior of serachbar Stylistic Behavior  -->
+        <div class="d-none d-md-flex flex-grow-1 mx-3">
+          <div class="input-group">
+            <span class="input-group-text"><i class="bi bi-search"></i></span>
+            <input class="form-control" type="search" placeholder="Search catalog, authors, ISBN..." />
+          </div>
+        </div>
+
+        <!-- adding light and drak light button additonally adding account dropdown options "Settings", "Help", and "Logout"
+        addiitonally all icons from Bootstrap Icon library -->
+        <div class="d-flex align-items-center gap-2">
+          <button class="btn btn-outline-secondary" id="themeToggle" type="button" aria-label="Toggle theme">
+            <i class="bi bi-moon-fill" id="themeIcon"></i>
+          </button>
+
+          <div class="dropdown">
+            <button class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown">
+              <i class="bi bi-person-circle me-1"></i>
+              <span class="d-none d-sm-inline">My Account</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+              <li><a class="dropdown-item" href="#settings"><i class="bi bi-gear me-2"></i>Settings</a></li>
+              <li><a class="dropdown-item" href="#help"><i class="bi bi-life-preserver me-2"></i>Help</a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li>
+                <button id="logoutBtn" class="dropdown-item text-danger d-none" type="button">
+                  <i class="bi bi-box-arrow-right me-2"></i>Logout
+                </button>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+      </div>
+    </nav>
+
+    <!-- this basically set the position of the sidebar depending on screen whistle labeling all the options that the user can select from -->
+    <div class="offcanvas offcanvas-start" tabindex="-1" id="mobileSidebar">
+      <div class="offcanvas-header">
+        <h5 class="offcanvas-title fw-bold">Menu</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
+      </div>
+      <div class="offcanvas-body">
+        <div class="list-group">
+          <a class="list-group-item list-group-item-action active" href="#dashboard"><i class="bi bi-speedometer2 me-2"></i>Dashboard</a>
+          <a class="list-group-item list-group-item-action" href="#loans"><i class="bi bi-bookmark-heart me-2"></i>My Loans</a>
+          <a class="list-group-item list-group-item-action" href="#holds"><i class="bi bi-bookmark-plus me-2"></i>Holds / Reservations</a>
+          <a class="list-group-item list-group-item-action" href="#history"><i class="bi bi-clock-history me-2"></i>Borrowing History</a>
+          <a class="list-group-item list-group-item-action" href="#notifications"><i class="bi bi-bell me-2"></i>Notifications</a>
+          <a class="list-group-item list-group-item-action" href="#settings"><i class="bi bi-gear me-2"></i>Settings</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- this the layout of the sidebar-->
+    <div class="container-fluid">
+      <div class="row">
+
+        <!-- This block show the same as the sidebar however they are always visible and is a bigger view  -->
+        <aside class="col-lg-2 d-none d-lg-block border-end bg-body min-vh-100">
+          <div class="p-3">
+            <div class="text-body-secondary small mb-2">Library Account</div>
+
+            <div class="list-group">
+              <a class="list-group-item list-group-item-action active" href="#dashboard"><i class="bi bi-speedometer2 me-2"></i>Dashboard</a>
+              <a class="list-group-item list-group-item-action" href="#loans"><i class="bi bi-bookmark-heart me-2"></i>My Loans</a>
+              <a class="list-group-item list-group-item-action" href="#holds"><i class="bi bi-bookmark-plus me-2"></i>Holds / Reservations</a>
+              <a class="list-group-item list-group-item-action" href="#history"><i class="bi bi-clock-history me-2"></i>Borrowing History</a>
+              <a class="list-group-item list-group-item-action" href="#notifications"><i class="bi bi-bell me-2"></i>Notifications</a>
+              <a class="list-group-item list-group-item-action" href="#settings"><i class="bi bi-gear me-2"></i>Settings</a>
+            </div>
+
+            <div class="mt-4 p-3 rounded-3 border bg-body-tertiary">
+              <div class="fw-semibold mb-1">Tip</div>
+              <div class="text-body-secondary small">
+                Turn on due-date reminders to avoid overdue items.
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <!-- this the main portion the site and the way its laid out-->
+        <main class="col-12 col-lg-10">
+          <div class="p-3 p-md-4">
+
+            <!-- Here is the big welcome to the suer to his library dashboaord where he can see their activities-->
+            <section id="dashboard" class="mb-4">
+              <div class="rounded-4 border bg-body p-4 shadow-sm">
+                <div class="d-flex flex-column flex-lg-row justify-content-between align-items-start align-items-lg-center gap-3">
+                  <div>
+                    <div class="inline-flex items-center gap-2 px-3 py-2 rounded-full border border-primary/20 bg-primary/10 text-primary text-sm fw-semibold">
+                      <i class="bi bi-person-badge"></i>
+                      My Library Dashboard
+                    </div>
+                    <h1 class="h3 fw-bold mt-3 mb-1">Welcome back ðŸ‘‹</h1>
+                    <div class="text-body-secondary">
+                      View your loans, holds, reading history, and account settings in one place.
+                    </div>
+                  </div>
+                  <div class="d-flex gap-2">
+                    <a href="#" class="btn btn-outline-primary">
+                      <i class="bi bi-search me-1"></i> Browse Catalog
+                    </a>
+                    <a href="#settings" class="btn btn-primary">
+                      <i class="bi bi-gear me-1"></i> Account Settings
+                    </a>
+                  </div>
+                </div>
+              </div>
+
+              <!-- This are block below the dashborad that show the current status of the users "Active loans","Due soon","Holds", and "Fines" a big ivweview of 
+            his current actions-->
+              <div class="row g-3 mt-1">
+                <div class="col-12 col-md-6 col-xl-3">
+                  <div class="card-soft border bg-body p-4 shadow-sm hover:shadow-md transition">
+                    <div class="d-flex justify-content-between align-items-center">
+                      <div>
+                        <div class="text-body-secondary small">Active Loans</div>
+                        <div class="fs-3 fw-bold">2</div>
+                      </div>
+                      <span class="pill-icon"><i class="bi bi-book"></i></span>
+                    </div>
+                    <div class="text-body-secondary small mt-2">Items currently borrowed</div>
+                  </div>
+                </div>
+
+                <div class="col-12 col-md-6 col-xl-3">
+                  <div class="card-soft border bg-body p-4 shadow-sm hover:shadow-md transition">
+                    <div class="d-flex justify-content-between align-items-center">
+                      <div>
+                        <div class="text-body-secondary small">Due Soon</div>
+                        <div class="fs-3 fw-bold">1</div>
+                      </div>
+                      <span class="pill-icon" style="border-color: rgba(255,193,7,.25); background: rgba(255,193,7,.10); color: var(--bs-warning);">
+                        <i class="bi bi-calendar-check"></i>
+                      </span>
+                    </div>
+                    <div class="text-body-secondary small mt-2">Return/renew before due date</div>
+                  </div>
+                </div>
+
+                <div class="col-12 col-md-6 col-xl-3">
+                  <div class="card-soft border bg-body p-4 shadow-sm hover:shadow-md transition">
+                    <div class="d-flex justify-content-between align-items-center">
+                      <div>
+                        <div class="text-body-secondary small">Holds</div>
+                        <div class="fs-3 fw-bold">1</div>
+                      </div>
+                      <span class="pill-icon" style="border-color: rgba(25,135,84,.25); background: rgba(25,135,84,.10); color: var(--bs-success);">
+                        <i class="bi bi-bookmark-plus"></i>
+                      </span>
+                    </div>
+                    <div class="text-body-secondary small mt-2">Reservations waiting or ready</div>
+                  </div>
+                </div>
+
+                <div class="col-12 col-md-6 col-xl-3">
+                  <div class="card-soft border bg-body p-4 shadow-sm hover:shadow-md transition">
+                    <div class="d-flex justify-content-between align-items-center">
+                      <div>
+                        <div class="text-body-secondary small">Fines</div>
+                        <div class="fs-3 fw-bold">$0</div>
+                      </div>
+                      <span class="pill-icon" style="border-color: rgba(220,53,69,.25); background: rgba(220,53,69,.10); color: var(--bs-danger);">
+                        <i class="bi bi-cash-coin"></i>
+                      </span>
+                    </div>
+                    <div class="text-body-secondary small mt-2">Outstanding balance (if any)</div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- Detailed actions the above section shows the big pcitire but here is better understading of the users actions with upcoming and deatiled notices.-->
+            <section class="row g-3 mb-4">
+              <!-- My laons show the user what the items he crretnly holds on on loan wtih the the item type due and status with action button for a online renew or details of the item. -->
+              <div id="loans" class="col-12 col-xl-8">
+                <div class="rounded-4 border bg-body shadow-sm">
+                  <div class="p-3 p-md-4 border-bottom d-flex justify-content-between align-items-center">
+                    <div class="fw-semibold"><i class="bi bi-book me-2 text-primary"></i>My Loans</div>
+                    <a href="#" class="btn btn-sm btn-outline-secondary">All loans</a>
+                  </div>
+             
+                  <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                      <thead class="table-light">
+                        <tr>
+                          <th>Item</th>
+                          <th>Type</th>
+                          <th>Due</th>
+                          <th>Status</th>
+                          <th class="text-end">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                           <!-- this are the keywords that read the below the header of the loans section -->
+                        <tr>
+                          <td>Borrowed Item Title</td>
+                          <td>Book</td>
+                          <td>Next week</td>
+                          <td><span class="badge text-bg-success">On time</span></td>
+                          <td class="text-end">
+                            <button class="btn btn-sm btn-outline-primary">Renew</button>
+                            <button class="btn btn-sm btn-outline-secondary">Details</button>
+                          </td>
+                        </tr>
+                        <tr>
+                          <td>Borrowed Item Title</td>
+                          <td>eBook</td>
+                          <td>Tomorrow</td>
+                          <td><span class="badge text-bg-warning">Due soon</span></td>
+                          <td class="text-end">
+                            <button class="btn btn-sm btn-outline-primary">Renew</button>
+                            <button class="btn btn-sm btn-outline-secondary">Details</button>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div class="p-3 p-md-4 text-body-secondary small">
+                    Note: Renewals may depend on holds, loan limits, and library policy.
+                  </div>
+                </div>
+              </div>
+
+              <!-- This a more deatiled versions of the user current hold/reservations and alerts -->
+                <!-- Like the loans above here two blovk label show the users rsevred on or hold items and below alerts reminder about book slibary and other actions of the user -->
+              <div class="col-12 col-xl-4">
+                <div id="holds" class="rounded-4 border bg-body shadow-sm mb-3">
+                  <div class="p-3 p-md-4 border-bottom d-flex justify-content-between align-items-center">
+                    <div class="fw-semibold"><i class="bi bi-bookmark-plus me-2 text-primary"></i>Holds / Reservations</div>
+                    <span class="badge text-bg-primary">1</span>
+                  </div>
+                  <div class="p-3 p-md-4">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                      <div>
+                        <div class="fw-semibold">Reserved Item Title</div>
+                        <div class="text-body-secondary small">Status: Waiting in queue</div>
+                      </div>
+                      <button class="btn btn-sm btn-outline-danger">Cancel</button>
+                    </div>
+                    <div class="text-body-secondary small">Youâ€™ll be notified when itâ€™s ready for pickup/checkout.</div>
+                  </div>
+                </div>
+
+                <div id="notifications" class="rounded-4 border bg-body shadow-sm">
+                  <div class="p-3 p-md-4 border-bottom d-flex justify-content-between align-items-center">
+                    <div class="fw-semibold"><i class="bi bi-bell me-2 text-primary"></i>Alerts</div>
+                    <span class="badge text-bg-secondary">3</span>
+                  </div>
+                  <div class="p-3 p-md-4">
+                    <div class="mb-3">
+                      <div class="fw-semibold">Due-date reminder</div>
+                      <div class="text-body-secondary small">One item is due soon. Consider renewing.</div>
+                    </div>
+                    <hr />
+                    <div class="mb-3">
+                      <div class="fw-semibold">Hold update</div>
+                      <div class="text-body-secondary small">Your reservation is still in the queue.</div>
+                    </div>
+                    <hr />
+                    <div>
+                      <div class="fw-semibold">Library notice</div>
+                      <div class="text-body-secondary small">Service update or announcement.</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- This is the history Block users hisotry on actions he has done and their outcome -->
+            <section id="history" class="mb-4">
+              <div class="rounded-4 border bg-body shadow-sm">
+                <div class="p-3 p-md-4 border-bottom d-flex justify-content-between align-items-center">
+                  <div class="fw-semibold"><i class="bi bi-clock-history me-2 text-primary"></i>Borrowing History</div>
+                  <a href="#" class="btn btn-sm btn-outline-secondary">Export</a>
+                </div>
+
+                <div class="table-responsive">
+                  <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                      <tr>
+                        <th>Item</th>
+                        <th>Type</th>
+                        <th>Borrowed</th>
+                        <th>Returned</th>
+                        <th>Outcome</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>Previously Borrowed Title</td>
+                        <td>Book</td>
+                        <td>Last month</td>
+                        <td>Last month</td>
+                        <td><span class="badge text-bg-success">Returned</span></td>
+                      </tr>
+                      <tr>
+                        <td>Previously Borrowed Title</td>
+                        <td>DVD</td>
+                        <td>Earlier</td>
+                        <td>Earlier</td>
+                        <td><span class="badge text-bg-success">Returned</span></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <div class="p-3 p-md-4 text-body-secondary small">
+                  History can be limited based on privacy settings and library policy.
+                </div>
+              </div>
+            </section>
+
+            <!-- Settings block where user can chnage and update his details -->
+            <section id="settings" class="mb-4">
+              <div class="rounded-4 border bg-body shadow-sm">
+                <div class="p-3 p-md-4 border-bottom d-flex justify-content-between align-items-center">
+                  <div class="fw-semibold"><i class="bi bi-gear me-2 text-primary"></i>Account Settings</div>
+                  <span class="text-body-secondary small">Update your library account preferences</span>
+                </div>
+
+                <div class="p-3 p-md-4">
+                  <div class="row g-3">
+
+                    <!-- the User profile user can update name,libraryID,email , and for optional a phone  -->
+                    <div class="col-12 col-xl-6">
+                      <div class="rounded-4 border bg-body p-4">
+                        <div class="fw-semibold mb-3"><i class="bi bi-person-lines-fill me-2 text-primary"></i>Profile</div>
+
+                        <div class="row g-3">
+                          <div class="col-12 col-md-6">
+                            <label class="form-label">Display name</label>
+                            <input class="form-control" type="text" placeholder="Your name" />
+                          </div>
+                          <div class="col-12 col-md-6">
+                            <label class="form-label">Library ID</label>
+                            <input class="form-control" type="text" placeholder="e.g., LBR-000123" />
+                          </div>
+                          <div class="col-12">
+                            <label class="form-label">Email</label>
+                            <input class="form-control" type="email" placeholder="name@example.com" />
+                          </div>
+                          <div class="col-12">
+                            <label class="form-label">Phone (optional)</label>
+                            <input class="form-control" type="tel" placeholder="+971 ..." />
+                          </div>
+                        </div>
+
+                        <div class="d-flex gap-2 mt-3">
+                          <button class="btn btn-primary"><i class="bi bi-check2 me-1"></i>Save</button>
+                          <button class="btn btn-outline-secondary" type="button">Cancel</button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Here sliders buttons that user can chose to actvivate based off preference and how to be informed app or email. -->
+                    <div class="col-12 col-xl-6">
+                      <div class="rounded-4 border bg-body p-4">
+                        <div class="fw-semibold mb-3"><i class="bi bi-sliders me-2 text-primary"></i>Preferences</div>
+
+                        <div class="form-check form-switch mb-2">
+                          <input class="form-check-input" type="checkbox" id="prefDueReminders" checked>
+                          <label class="form-check-label" for="prefDueReminders">Due-date reminders</label>
+                        </div>
+
+                        <div class="form-check form-switch mb-2">
+                          <input class="form-check-input" type="checkbox" id="prefHoldAlerts" checked>
+                          <label class="form-check-label" for="prefHoldAlerts">Hold / reservation alerts</label>
+                        </div>
+
+                        <div class="form-check form-switch mb-2">
+                          <input class="form-check-input" type="checkbox" id="prefNewArrivals">
+                          <label class="form-check-label" for="prefNewArrivals">New arrivals notifications</label>
+                        </div>
+
+                        <div class="form-check form-switch mb-3">
+                          <input class="form-check-input" type="checkbox" id="prefNews">
+                          <label class="form-check-label" for="prefNews">Library news & events</label>
+                        </div>
+
+                        <label class="form-label">Preferred contact method</label>
+                        <select class="form-select mb-3">
+                          <option selected>Email</option>
+                          <option>SMS (if available)</option>
+                          <option>In-app only</option>
+                        </select>
+
+                        <label class="form-label">Privacy</label>
+                        <select class="form-select">
+                          <option selected>Store borrowing history (recommended)</option>
+                          <option>Do not store borrowing history</option>
+                        </select>
+
+                        <div class="d-flex gap-2 mt-3">
+                          <button class="btn btn-primary"><i class="bi bi-check2 me-1"></i>Save</button>
+                          <button class="btn btn-outline-secondary" type="button">Reset</button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Here a very standard secuity block for user to keep the user safe and with options for password TFA, and option to alway be sing-in on set device -->
+                    <div class="col-12">
+                      <div class="rounded-4 border bg-body p-4">
+                        <div class="fw-semibold mb-3"><i class="bi bi-shield-lock me-2 text-primary"></i>Security</div>
+
+                        <div class="row g-3">
+                          <div class="col-12 col-md-4">
+                            <label class="form-label">Current password</label>
+                            <input class="form-control" type="password" placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢" />
+                          </div>
+                          <div class="col-12 col-md-4">
+                            <label class="form-label">New password</label>
+                            <input class="form-control" type="password" placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢" />
+                          </div>
+                          <div class="col-12 col-md-4">
+                            <label class="form-label">Confirm new password</label>
+                            <input class="form-control" type="password" placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢" />
+                          </div>
+                          <div class="col-12 col-md-6">
+                            <label class="form-label">Two-factor authentication</label>
+                            <select class="form-select">
+                              <option selected>Off</option>
+                              <option>On (Authenticator app)</option>
+                              <option>On (Email code)</option>
+                            </select>
+                          </div>
+                          <div class="col-12 col-md-6">
+                            <label class="form-label">Session</label>
+                            <select class="form-select">
+                              <option selected>Remember this device</option>
+                              <option>Always ask to sign in</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        <div class="d-flex gap-2 mt-3">
+                          <button class="btn btn-primary"><i class="bi bi-shield-check me-1"></i>Update Security</button>
+                          <button class="btn btn-outline-danger" type="button"><i class="bi bi-box-arrow-right me-1"></i>Sign out of all devices</button>
+                        </div>
+
+                        <div class="text-body-secondary small mt-3">
+                          Security options depend on backend identity settings.
+                        </div>
+                      </div>
+                    </div>
+
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- for users how havent found what they are looking for we have a help section with FAQ and cotact library tow choices -->
+            <section id="help" class="mb-5">
+              <div class="rounded-4 border bg-body shadow-sm">
+                <div class="p-3 p-md-4 border-bottom fw-semibold">
+                  <i class="bi bi-life-preserver me-2 text-primary"></i>Help & Support
+                </div>
+                <div class="p-3 p-md-4">
+                  <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                      <div class="rounded-4 border bg-body-tertiary p-3 h-100">
+                        <div class="fw-semibold"><i class="bi bi-question-circle me-2"></i>FAQs</div>
+                        <div class="text-body-secondary small">Loan limits, renewals, holds, fines, and more.</div>
+                      </div>
+                    </div>
+                    <div class="col-12 col-md-6">
+                      <div class="rounded-4 border bg-body-tertiary p-3 h-100">
+                        <div class="fw-semibold"><i class="bi bi-chat-dots me-2"></i>Contact Library</div>
+                        <div class="text-body-secondary small">Get help with account issues or item access.</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <div class="text-body-secondary small pb-4">
+              2026 LibManage | User Dashboard and Settings
+            </div>
+
+          </div>
+        </main>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- This block enables all the fetures that slde has Implemented-->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+
+  <script src="config.js"></script>
+  <script src="script.js"></script>
+  <script>
+    (function requireSession() {
+      const config = window.APP_CONFIG || {};
+      const key = (config.storage && config.storage.currentUser) || "currentUser";
+      if (!localStorage.getItem(key)) {
+        window.location.href = "login.html";
+      }
+    })();
+  </script>
+</body>
+</html>
+
+
+
