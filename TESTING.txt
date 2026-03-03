@@ -30,7 +30,7 @@ Expected: "Smoke test OK" with all status codes as 200/201/400/403/409 where exp
 - New arrivals: GET /api/v1/catalog/feeds/new-arrivals/
 - Trending: GET /api/v1/catalog/feeds/trending/
 
-4) Frontend Integration (home page)
+4) Frontend Integration (home page + admin dashboard)
 Set frontend/initial-web-page/config.js:
 
 window.APP_CONFIG = {
@@ -46,6 +46,27 @@ window.APP_CONFIG = {
 Open frontend/initial-web-page/index.html and check:
 - Search returns results
 - New Arrivals and Trending render cards
+
+Open frontend/initial-web-page/admin-login.html and check:
+- Admin login succeeds and redirects to admin-dashboard.html
+- Books CRUD actions succeed
+- Student search/actions (fine, note, status) succeed
+- Add User and System Settings save succeed
+- Recent Activity list updates from audit API
+
+5) Browser E2E (Playwright)
+Install E2E dependencies:
+
+pip install -r e2e/requirements.txt
+playwright install chromium
+
+Run:
+
+python backend/manage.py migrate
+python backend/scripts/seed_e2e_users.py
+python backend/manage.py runserver 127.0.0.1:8000 --noreload
+python -m http.server 5500 --bind 127.0.0.1 --directory frontend/initial-web-page
+pytest -q e2e
 
 Notes
 - If a migration was added (e.g., circulation renewal_count), run python manage.py migrate before smoke tests.

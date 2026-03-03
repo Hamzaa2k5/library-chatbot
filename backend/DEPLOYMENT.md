@@ -1,0 +1,86 @@
+# Production Deployment Guide
+
+This project is Django + DRF with JWT auth.
+
+## 1) Prepare Environment
+
+Use Python 3.12+.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Copy env template:
+
+```bash
+cp .env.example .env
+```
+
+Set required production values in `.env`:
+
+- `DJANGO_DEBUG=False`
+- `DJANGO_SECRET_KEY=<strong-random-secret>`
+- `DJANGO_ALLOWED_HOSTS=<api-domain>`
+- `DJANGO_CORS_ALLOWED_ORIGINS=<frontend-domain>`
+- `DJANGO_CSRF_TRUSTED_ORIGINS=<trusted-https-origins>`
+- `DATABASE_URL=postgresql://...`
+
+## 2) Run Security Validation
+
+```bash
+python manage.py check --deploy
+```
+
+## 3) Database and Static Assets
+
+```bash
+python manage.py migrate
+python manage.py collectstatic --noinput
+```
+
+## 4) Run App Server
+
+Use gunicorn behind a reverse proxy (Nginx/Traefik/Caddy):
+
+```bash
+gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3 --timeout 60
+```
+
+## 5) Reverse Proxy Expectations
+
+- Terminate TLS at the proxy.
+- Forward `X-Forwarded-Proto: https`.
+- Route frontend domain to frontend host.
+- Route API domain to Django gunicorn host.
+
+## 6) Docker VM Deployment (Included Stack)
+
+This repo includes:
+
+- `deploy/docker-compose.prod.yml`
+- `deploy/caddy/Caddyfile`
+- `deploy/.env.prod.example`
+
+Quick start on a Linux VM with Docker:
+
+```bash
+cp deploy/.env.prod.example deploy/.env.prod
+# edit deploy/.env.prod with real domain, ACME email, secrets
+docker compose --env-file deploy/.env.prod -f deploy/docker-compose.prod.yml up -d --build
+```
+
+## 7) Post-Deploy Smoke
+
+Verify:
+
+- `/api/health/`
+- `/api/docs/`
+- login + refresh tokens
+- admin dashboard APIs (`/api/books`, `/api/students`, `/api/users`, `/api/settings`)
+
+## Notes
+
+- Current settings are env-driven and secure by default when `DJANGO_DEBUG=False`.
+- For production, keep CORS allow-all disabled.

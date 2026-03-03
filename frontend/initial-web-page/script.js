@@ -41,6 +41,7 @@ document.addEventListener("DOMContentLoaded", () => {
   
     const signupForm = document.getElementById("signupForm");
     const loginForm = document.getElementById("loginForm");
+    const adminLoginForm = document.getElementById("adminLoginForm");
   
     function getUsers() {
       try {
@@ -67,6 +68,11 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!emailEl) return;
       if (AUTH_MODE === "api") {
         emailEl.placeholder = "Username (or email if configured)";
+      }
+
+      const adminIdentityEl = document.getElementById("adminEmail");
+      if (adminIdentityEl && AUTH_MODE === "api") {
+        adminIdentityEl.placeholder = "Admin username or email";
       }
     }
 
@@ -240,6 +246,72 @@ document.addEventListener("DOMContentLoaded", () => {
         localStorage.setItem(CURRENT_KEY, JSON.stringify(user));
         showAlert("loginAlert", `Welcome ${user.name}! Redirecting...`, "success");
         setTimeout(() => (window.location.href = "index.html"), 900);
+      });
+    }
+
+    if (adminLoginForm) {
+      setLoginPlaceholders();
+      adminLoginForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+
+        const identityEl = document.getElementById("adminEmail");
+        const passEl = document.getElementById("adminPassword");
+        const identity = identityEl?.value?.trim() || "";
+        const pass = passEl?.value || "";
+
+        if (!identity || !pass) {
+          showAlert("adminLoginAlert", "Enter admin credentials.", "warning");
+          return;
+        }
+
+        if (AUTH_MODE !== "api") {
+          showAlert("adminLoginAlert", "Admin login requires API mode in config.js.", "warning");
+          return;
+        }
+
+        apiFetch("/api/auth/login/", {
+          method: "POST",
+          body: JSON.stringify({
+            username: identity,
+            password: pass,
+          }),
+        })
+          .then(async (res) => {
+            if (!res.ok) {
+              const data = await res.json().catch(() => ({}));
+              throw new Error(data.detail || "Invalid admin credentials.");
+            }
+            return res.json();
+          })
+          .then((tokens) => {
+            localStorage.setItem(ACCESS_KEY, tokens.access || "");
+            localStorage.setItem(REFRESH_KEY, tokens.refresh || "");
+            return Promise.all([
+              apiFetch("/api/me/", { method: "GET" }),
+              apiFetch("/api/v1/dashboard/admin/", { method: "GET" }),
+            ]);
+          })
+          .then(async ([meRes, adminDashRes]) => {
+            if (!meRes.ok) {
+              throw new Error("Login succeeded but profile fetch failed.");
+            }
+
+            if (!adminDashRes.ok) {
+              localStorage.removeItem(ACCESS_KEY);
+              localStorage.removeItem(REFRESH_KEY);
+              localStorage.removeItem(CURRENT_KEY);
+              const data = await adminDashRes.json().catch(() => ({}));
+              throw new Error(data.detail || "Admin access denied.");
+            }
+
+            const profile = await meRes.json();
+            localStorage.setItem(CURRENT_KEY, JSON.stringify(profile));
+            showAlert("adminLoginAlert", `Welcome ${profile.username || "admin"}! Redirecting...`, "success");
+            setTimeout(() => (window.location.href = "admin-dashboard.html"), 900);
+          })
+          .catch((err) => {
+            showAlert("adminLoginAlert", err.message || "Admin login failed.", "danger");
+          });
       });
     }
 

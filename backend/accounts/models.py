@@ -40,3 +40,30 @@ class BorrowBlock(models.Model):
         if self.ends_at is None:
             return True
         return self.ends_at > current
+
+
+class StudentAdminNote(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="admin_notes")
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="created_student_admin_notes"
+    )
+    note = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"Note {self.id} for {self.user.username}"
+
+
+class SystemSetting(models.Model):
+    library_name = models.CharField(max_length=120, default="LibManage")
+    overdue_days_limit = models.PositiveIntegerField(default=14)
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="updated_system_settings"
+    )
+
+    def __str__(self):
+        return f"{self.library_name} ({self.overdue_days_limit} days)"

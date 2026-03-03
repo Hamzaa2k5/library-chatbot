@@ -85,6 +85,28 @@ Day 3 query support:
   - safety: default audit lookback window = last 90 days when no date filters are provided
   - csv export cap: `?export=csv` uses `limit` (default 500, max 1000)
 
+Frontend Admin Integration (Milestone 3 - Shrey)
+------------------------------------------------
+GET    /api/books/
+POST   /api/books/
+GET    /api/books/{book_id_or_prefixed_ref}/
+PUT    /api/books/{book_id_or_prefixed_ref}/
+PATCH  /api/books/{book_id_or_prefixed_ref}/
+DELETE /api/books/{book_id_or_prefixed_ref}/
+
+GET    /api/students/{studentNumber}/
+PATCH  /api/students/{studentNumber}/
+POST   /api/students/{studentNumber}/fines/
+POST   /api/students/{studentNumber}/notes/
+POST   /api/users/
+GET    /api/settings/
+PATCH  /api/settings/
+
+Notes:
+- `book_id_or_prefixed_ref` accepts `123`, `B123`, or `#B123`.
+- Student status values: `ACTIVE` or `SUSPENDED`.
+- All routes above are admin-only (staff JWT required).
+
 Role Expectations (high-level)
 ------------------------------
 - Student: auth, /api/me, catalog read/search, student dashboard.
