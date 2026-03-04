@@ -118,6 +118,11 @@ Renew my book please,renewal_request
 I want to renew an item,renewal_request
 Renew my borrowed items,renewal_request
 Can I renew my books?,renewal_request
+My borrow period is ending soon,renewal_request
+My loan is about to expire,renewal_request
+I need to renew before my loan expires,renewal_request
+Extend my loan because it is ending soon,renewal_request
+Can I renew if my borrow period is ending soon?,renewal_request
 
 What books have I borrowed?,account_status
 Show my current loans,account_status
@@ -142,6 +147,11 @@ Is my account active?,account_status
 Do I have any pending renewals?,account_status
 Show my account details,account_status
 View my library account,account_status
+When does my loan expire?,account_status
+Is my book expired?,account_status
+Is my borrow period ending soon?,account_status
+Do I have a late fee after expiry?,account_status
+Will I be charged a late fee after expiry?,account_status
 
 Recommend books on machine learning,recommendation_request
 Suggest some books on Python,recommendation_request
@@ -245,3 +255,59 @@ I want something else,fallback
 Not sure,fallback
 That’s not what I meant,fallback
 Can you repeat?,fallback
+
+Renew this loan before expiry,renewal_request
+Please renew my borrowed title today,renewal_request
+Can you extend this loan for another week?,renewal_request
+I need renewal because my due date is close,renewal_request
+Renew my item it expires tomorrow,renewal_request
+Can I renew this book again?,renewal_request
+My due date is near renew my loan,renewal_request
+Help me extend the return deadline,renewal_request
+
+Check my current due dates,account_status
+Do I have any items expiring this week?,account_status
+Show my overdue and fine summary,account_status
+How many overdue books are on my account?,account_status
+What is my current late fee total?,account_status
+Is any borrowed book due today?,account_status
+Show expiry status for my borrowed items,account_status
+Tell me which loans are close to expiry,account_status
+
+Is Clean Code available in stock?,check_availability_stock
+Do you have available copies of this title right now?,check_availability_stock
+Can I get this textbook from the library today?,check_availability_stock
+Is this title currently on loan to someone else?,check_availability_stock
+How many copies of this book are in stock now?,check_availability_stock
+Is this book free for borrowing at the moment?,check_availability_stock
+Do you have this edition available today?,check_availability_stock
+Is this item available at Curtin Knowledge Hub library?,check_availability_stock
+
+Do you have the latest edition of Atomic Habits?,book_update_request
+Is there a new edition for this course textbook?,book_update_request
+Can you check if a revised edition exists?,book_update_request
+Which is the most recent version in your library?,book_update_request
+Do you have an updated print for this book?,book_update_request
+Is the newest edition available for borrowing?,book_update_request
+Can I get a later edition than this one?,book_update_request
+Tell me the latest edition you currently hold,book_update_request
+
+How do I check book availability in the system?,help_faq
+How can I renew books from my account?,help_faq
+How do I view my overdue items and fines?,help_faq
+How do I find the expiry date of my loans?,help_faq
+How do I request the latest edition of a book?,help_faq
+How do I access my borrowing history?,help_faq
+How can I see my loan status quickly?,help_faq
+Can you explain how to use the library chatbot?,help_faq
+
+I am not sure what I should ask,fallback
+This response is not related to my question,fallback
+Can you clarify that again?,fallback
+That is not what I wanted,fallback
+I still do not understand this,fallback
+something random not library related,fallback
+abcxyz,fallback
+what are you saying?,fallback
+
+
