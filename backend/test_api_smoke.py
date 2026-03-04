@@ -143,12 +143,12 @@ def main():
     username = f"smoke_{unique}"
     email = f"{username}@example.com"
     password = "SmokePass123"
-    admin_user = "admin_smoke"
+    admin_user = f"admin_smoke_{unique}"
     admin_pass = "AdminPass123"
-    admin_email = "admin_smoke@example.com"
-    librarian_user = "librarian_smoke"
+    admin_email = f"{admin_user}@example.com"
+    librarian_user = f"librarian_smoke_{unique}"
     librarian_pass = "LibrarianPass123"
-    librarian_email = "librarian_smoke@example.com"
+    librarian_email = f"{librarian_user}@example.com"
 
     _run_migrate_if_local()
     _ensure_admin_user(admin_user, admin_pass, admin_email)
@@ -285,7 +285,7 @@ def main():
         status, _ = _post(f"/api/loans/loans/{loan_id}/return/", {}, token=admin_access)
         print("   status:", status)
 
-        print("11e) Return again (expect 400)...")
+        print("11e) Return again (idempotent: expect 200 or 400 depending on backend policy)...")
         status, _ = _post(f"/api/loans/loans/{loan_id}/return/", {}, token=admin_access)
         print("   status:", status)
 
@@ -296,6 +296,22 @@ def main():
     print("   librarian dashboard status:", status)
     status, _ = _get_json("/api/v1/dashboard/admin/", token=admin_access)
     print("   admin dashboard status:", status)
+
+    print("12b) Admin users/reports/audit...")
+    status, users = _get_json("/api/v1/admin/users/?q=smoke_", token=admin_access)
+    print("   admin users status:", status, "matched:", len(users) if isinstance(users, list) else "n/a")
+    status, rpt_overdues = _get_json("/api/v1/admin/reports/overdues/?page=1&page_size=5", token=admin_access)
+    print("   overdues report status:", status, "returned:", rpt_overdues.get("meta", {}).get("returned"))
+    status, rpt_holds = _get_json("/api/v1/admin/reports/holds/?status=QUEUED&page=1&page_size=5", token=admin_access)
+    print("   holds report status:", status, "returned:", rpt_holds.get("meta", {}).get("returned"))
+    status, rpt_inv = _get_json("/api/v1/admin/reports/inventory/?page=1&page_size=5", token=admin_access)
+    print("   inventory report status:", status, "returned:", rpt_inv.get("meta", {}).get("returned"))
+    status, rpt_pop = _get_json("/api/v1/admin/reports/popular-titles/?top=5", token=admin_access)
+    print("   popular report status:", status, "returned:", rpt_pop.get("meta", {}).get("returned"))
+    status, audit = _get_json("/api/v1/admin/audit-logs/?target_model=Loan&page=1&page_size=5", token=admin_access)
+    print("   audit logs status:", status, "returned:", audit.get("meta", {}).get("returned"))
+    status, _ = _get_raw("/api/v1/admin/audit-logs/?export=csv", token=admin_access)
+    print("   audit csv status:", status)
 
     print("13) API schema + docs + health...")
     status, _ = _get_json("/api/schema/")

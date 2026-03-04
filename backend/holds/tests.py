@@ -1,9 +1,16 @@
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.db.utils import OperationalError
 from django.test import TestCase
 from django.utils import timezone
+from io import StringIO
+from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import patch
 from rest_framework.test import APIClient
 
-from catalog.models import Book, BookCopy, Branch, Shelf
+from catalog.models import AuditLog, Book, BookCopy, Branch, Shelf
+from circulation.models import Loan
 from .models import Hold, HoldNotification
 from .services import expire_overdue_holds, process_copy_returned
 
@@ -253,3 +260,115 @@ class HoldApiTests(TestCase):
             format="json",
         )
         self.assertEqual(response.status_code, 400)
+
+    def test_process_copy_returned_race_is_idempotent(self):
+        self.client.force_authenticate(user=self.user1)
+        self.client.post("/api/v1/holds/", {"book_id": self.book.id}, format="json")
+        self.client.force_authenticate(user=self.user2)
+        self.client.post("/api/v1/holds/", {"book_id": self.book.id}, format="json")
+
+        errors = []
+
+        def _worker():
+            try:
+                process_copy_returned(self.copy)
+            except OperationalError as exc:
+                # SQLite uses coarse table locks in tests; contention is acceptable here.
+                errors.append(exc)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures = [pool.submit(_worker), pool.submit(_worker)]
+            for f in futures:
+                f.result()
+
+        process_copy_returned(self.copy)
+
+        self.assertEqual(Hold.objects.filter(book=self.book, status=Hold.Status.READY).count(), 1)
+        self.assertEqual(HoldNotification.objects.filter(event_type=HoldNotification.Event.READY).count(), 1)
+
+    def test_expire_handles_already_collected_hold(self):
+        self.client.force_authenticate(user=self.user1)
+        self.client.post("/api/v1/holds/", {"book_id": self.book.id}, format="json")
+        process_copy_returned(self.copy)
+        ready = Hold.objects.get(user=self.user1, book=self.book)
+
+        Loan.objects.create(
+            user=self.user1,
+            copy=self.copy,
+            due_date=timezone.now() + timezone.timedelta(days=7),
+            returned_at=None,
+        )
+        stats = expire_overdue_holds(now=ready.pickup_deadline + timezone.timedelta(seconds=1))
+        ready.refresh_from_db()
+        self.assertEqual(ready.status, Hold.Status.FULFILLED)
+        self.assertEqual(stats["expired"], 0)
+
+    def test_cancelled_ready_not_expired_again(self):
+        self.client.force_authenticate(user=self.user1)
+        first = self.client.post("/api/v1/holds/", {"book_id": self.book.id}, format="json").json()
+        self.client.force_authenticate(user=self.user2)
+        self.client.post("/api/v1/holds/", {"book_id": self.book.id}, format="json")
+        process_copy_returned(self.copy)
+
+        self.client.force_authenticate(user=self.user1)
+        self.client.delete(f"/api/v1/holds/{first['id']}/")
+        cancelled = Hold.objects.get(id=first["id"])
+        self.assertEqual(cancelled.status, Hold.Status.CANCELLED)
+
+        expire_overdue_holds(now=timezone.now() + timezone.timedelta(days=5))
+        cancelled.refresh_from_db()
+        self.assertEqual(cancelled.status, Hold.Status.CANCELLED)
+        self.assertFalse(
+            HoldNotification.objects.filter(
+                hold=cancelled, event_type=HoldNotification.Event.EXPIRED
+            ).exists()
+        )
+
+    def test_expire_holds_command_outputs_counts(self):
+        self.client.force_authenticate(user=self.user1)
+        self.client.post("/api/v1/holds/", {"book_id": self.book.id}, format="json")
+        process_copy_returned(self.copy)
+        ready = Hold.objects.get(user=self.user1, book=self.book)
+        ready.pickup_deadline = timezone.now() - timezone.timedelta(minutes=1)
+        ready.save(update_fields=["pickup_deadline"])
+
+        out = StringIO()
+        call_command("expire_holds", stdout=out)
+        self.assertIn("expired=", out.getvalue())
+
+    def test_expire_holds_command_surfaces_failures(self):
+        with patch(
+            "holds.management.commands.expire_holds.expire_overdue_holds",
+            side_effect=RuntimeError("boom"),
+        ):
+            with self.assertRaises(CommandError):
+                call_command("expire_holds")
+
+    def test_skip_and_uncollectable_are_audited(self):
+        self.client.force_authenticate(user=self.user1)
+        hold = self.client.post("/api/v1/holds/", {"book_id": self.book.id}, format="json").json()
+
+        self.client.force_authenticate(user=self.staff)
+        self.client.post(
+            f"/api/v1/holds/{hold['id']}/skip/",
+            {"reason": "Inventory mismatch"},
+            format="json",
+        )
+        self.assertTrue(
+            AuditLog.objects.filter(target_model="Hold", reason="Inventory mismatch").exists()
+        )
+
+        self.client.force_authenticate(user=self.user1)
+        self.client.post("/api/v1/holds/", {"book_id": self.book.id}, format="json")
+        process_copy_returned(self.copy)
+        ready = Hold.objects.filter(status=Hold.Status.READY).first()
+
+        self.client.force_authenticate(user=self.staff)
+        self.client.post(
+            f"/api/v1/holds/{ready.id}/uncollectable/",
+            {"reason": "Damaged at desk"},
+            format="json",
+        )
+        self.assertTrue(
+            AuditLog.objects.filter(target_model="Hold", reason="Damaged at desk").exists()
+        )

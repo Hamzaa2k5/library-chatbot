@@ -37,10 +37,11 @@ def main():
     train_df.to_csv("backend/ml/data/train.csv", index=False)
     val_df.to_csv("backend/ml/data/val.csv", index=False)
 
-    print("✅ Saved backend/ml/data/train.csv and backend/ml/data/val.csv")
+    print("[OK] Saved backend/ml/data/train.csv and backend/ml/data/val.csv")
     print("Train rows:", len(train_df), "| Val rows:", len(val_df))
     print("\nIntent counts (train):")
     print(train_df["intent"].value_counts())
 
 if __name__ == "__main__":
     main()
+

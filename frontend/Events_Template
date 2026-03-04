@@ -31,9 +31,13 @@
                 <li class="nav-item"><a class="nav-link" href="#">Events & News</a></li>
                 <li class="nav-item"><a class="nav-link" href="#">Search & Find</a></li>
                 <li class="nav-item"><a class="nav-link" href="#">Collections</a></li>
+<<<<<<< HEAD
+                <li class="nav-item"><a class="nav-link" href="#">Log in</a></li>
+=======
                 <li class="nav-item">
                     <button class="nav-link btn btn-link" id="logoutBtn" type="button">Logout</button>
                 </li>
+>>>>>>> origin/dev
             </ul>
         </div>
 
@@ -174,7 +178,10 @@
     </div>
 </footer>
 
+<<<<<<< HEAD
+=======
   <script src="initial-web-page/config.js"></script>
   <script src="initial-web-page/script.js"></script>
+>>>>>>> origin/dev
 </body>
 </html>
