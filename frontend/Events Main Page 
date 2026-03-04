@@ -296,8 +296,8 @@
       category:"tour", mode:"online", location:"Online", 
       start:new Date(Date.now()+1*86400000), 
       image:"Pictures_Evnt/placeholder_image.jpg",
-      descriptionShort:"Learn how to access journals and academic databases.", 
-      descriptionLong:"In this guided tour, you’ll learn how to search databases efficiently, apply filters, save searches, export citations, and access full-text articles from anywhere." 
+      descriptionShort:"", 
+      descriptionLong:"" 
       },
 
       { id:"ev2",
@@ -306,8 +306,8 @@
         category:"support", mode:"on-campus", location:"Help Desk", 
         start:new Date(Date.now()+2*86400000), 
         image:"Pictures_Evnt/placeholder_image_3.jpg",
-        descriptionShort:"Quick support with printing, scanning, and file formats.", 
-        descriptionLong:"Drop in any time during this session. We’ll help you fix common printing errors, scan to PDF, reduce file sizes, and set up your student print account properly." 
+        descriptionShort:"", 
+        descriptionLong:"" 
         },
 
       { id:"ev3", 
@@ -316,8 +316,8 @@
       category:"workshop", mode:"on-campus", location:"Library Room B", 
       start:new Date(Date.now()+3*86400000), 
       image:"Pictures_Evnt/placeholder_image_4.jpg",
-      descriptionShort:"Learn APA and IEEE referencing basics.", 
-      descriptionLong:"We’ll cover in-text citations, reference lists, common mistakes, and quick methods using library tools. You’ll leave with templates and examples you can use immediately."
+      descriptionShort:"", 
+      descriptionLong:""
        },
 
       { id:"ev4", 
@@ -326,8 +326,8 @@
       category:"study", mode:"on-campus", location:"All Floors", 
       start:new Date(Date.now()+4*86400000), 
       image:"Pictures_Evnt/placeholder_image_5.jpg",
-      descriptionShort:"Extended quiet study hours for exams.", 
-      descriptionLong:"During quiet hour, we keep noise to a minimum across all floors. Great for exam revision and focused work. Please keep phone calls outside and use headphones." 
+      descriptionShort:"", 
+      descriptionLong:"" 
       },
 
       { id:"ev5", 
@@ -336,8 +336,8 @@
       category:"tour", mode:"on-campus", location:"Level 2", 
       start:new Date(Date.now()+7*86400000), 
       image:"Pictures_Evnt/placeholder_image_5.jpg",
-      descriptionShort:"Learn how to book group study rooms.", 
-      descriptionLong:"We’ll show you how to book rooms, connect screens, use whiteboards, and follow etiquette rules so everyone can collaborate effectively." 
+      descriptionShort:"", 
+      descriptionLong:"" 
       },
       
       { id:"ev6", 
@@ -346,8 +346,8 @@
       category:"workshop", mode:"on-campus", location:"Library Room C", 
       start:new Date(Date.now()+10*86400000), 
       image:"Pictures_Evnt/placeholder_image_6.jpg",
-      descriptionShort:"Learn strategies to prepare for exams effectively.", 
-      descriptionLong:"We’ll cover time-blocking, active recall, spaced repetition, and how to use library resources (past papers, databases, quiet zones) to boost your exam performance." 
+      descriptionShort:"", 
+      descriptionLong:"" 
       },
       
       { id:"ev7", 
@@ -356,8 +356,8 @@
       category:"tour", mode:"on-campus", location:"Front Desk", 
       start:new Date(Date.now()+12*86400000), 
       image:"Pictures_Evnt/placeholder_image_7.jpg",
-      descriptionShort:"A quick walk-through of key library zones.", 
-      descriptionLong:"Perfect if you’re new. We’ll show you where to borrow books, print, scan, find quiet areas, and get help from staff." 
+      descriptionShort:"", 
+      descriptionLong:"" 
       },
       
       { id:"ev8", 
@@ -366,8 +366,8 @@
       category:"support", mode:"online", location:"Online", 
       start:new Date(Date.now()+14*86400000), 
       image:"Pictures_Evnt/placeholder_image_8.jpg",
-      descriptionShort:"Search smarter using keywords and filters.", 
-      descriptionLong:"Learn keyword building, boolean search, and advanced filters to find credible academic sources quickly, plus how to avoid low-quality sources." 
+      descriptionShort:"", 
+      descriptionLong:"" 
       },
       
       { id:"ev9", 
@@ -376,8 +376,8 @@
       category:"study", mode:"on-campus", location:"Quiet Zone", 
       start:new Date(Date.now()+16*86400000), 
       image:"Pictures_Evnt/placeholder_image_9.jpg",
-      descriptionShort:"A guided focus sprint with breaks.", 
-      descriptionLong:"Bring a task and we’ll do a structured focus sprint: 45 minutes work + short break + quick reflection. Great for motivation and consistency." 
+      descriptionShort:"", 
+      descriptionLong:"" 
       }
     ];
 
