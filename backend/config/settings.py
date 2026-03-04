@@ -11,14 +11,63 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
 import os
+from urllib.parse import urlparse
 from pathlib import Path
 from dotenv import load_dotenv
+from django.core.exceptions import ImproperlyConfigured
+from datetime import timedelta
+from decimal import Decimal
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Load environment variables from .env file
 load_dotenv(BASE_DIR / ".env")
+
+
+def _env_bool(name, default=False):
+    value = os.getenv(name)
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _env_list(name, default=""):
+    value = os.getenv(name, default)
+    if not value:
+        return []
+    return [item.strip() for item in value.split(",") if item.strip()]
+
+
+def _database_from_url(database_url):
+    parsed = urlparse(database_url)
+    scheme = parsed.scheme.lower()
+
+    if scheme in {"postgres", "postgresql"}:
+        db = {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": parsed.path.lstrip("/"),
+            "USER": parsed.username or "",
+            "PASSWORD": parsed.password or "",
+            "HOST": parsed.hostname or "",
+            "PORT": str(parsed.port or ""),
+            "CONN_MAX_AGE": int(os.getenv("DJANGO_DB_CONN_MAX_AGE", "60")),
+        }
+        ssl_mode = os.getenv("DJANGO_DB_SSLMODE", "").strip()
+        if ssl_mode:
+            db["OPTIONS"] = {"sslmode": ssl_mode}
+        return db
+
+    if scheme in {"sqlite", "sqlite3"}:
+        sqlite_path = parsed.path or "/db.sqlite3"
+        if sqlite_path.startswith("/") and os.name == "nt" and len(sqlite_path) > 2 and sqlite_path[2] == ":":
+            sqlite_path = sqlite_path[1:]
+        return {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": sqlite_path,
+        }
+
+    raise ImproperlyConfigured(f"Unsupported DATABASE_URL scheme: {parsed.scheme}")
 
 
 # Quick-start development settings - unsuitable for production
@@ -28,9 +77,14 @@ load_dotenv(BASE_DIR / ".env")
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "dev-insecure-key-change-me-in-production")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv("DJANGO_DEBUG", "True").lower() == "true"
+DEBUG = _env_bool("DJANGO_DEBUG", default=True)
 
-ALLOWED_HOSTS = os.getenv("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost,testserver").split(",")
+if not DEBUG and SECRET_KEY == "dev-insecure-key-change-me-in-production":
+    raise ImproperlyConfigured("Set a strong DJANGO_SECRET_KEY when DJANGO_DEBUG=False.")
+
+ALLOWED_HOSTS = _env_list("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost,testserver")
+if not ALLOWED_HOSTS:
+    raise ImproperlyConfigured("DJANGO_ALLOWED_HOSTS cannot be empty.")
 
 
 # Application definition
@@ -55,6 +109,7 @@ INSTALLED_APPS = [
     'circulation',
     'holds',
     'fines',
+    'dashboard',
 ]
 
 MIDDLEWARE = [
@@ -90,13 +145,16 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
-
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+if DATABASE_URL:
+    DATABASES = {"default": _database_from_url(DATABASE_URL)}
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
     }
-}
 
 
 # Password validation
@@ -134,14 +192,45 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-# CORS Configuration
-CORS_ALLOW_ALL_ORIGINS = True
+# CORS / CSRF Configuration
+CORS_ALLOW_ALL_ORIGINS = _env_bool("DJANGO_CORS_ALLOW_ALL_ORIGINS", default=DEBUG)
+CORS_ALLOWED_ORIGINS = _env_list("DJANGO_CORS_ALLOWED_ORIGINS", "")
+CORS_ALLOW_CREDENTIALS = _env_bool("DJANGO_CORS_ALLOW_CREDENTIALS", default=False)
+CSRF_TRUSTED_ORIGINS = _env_list("DJANGO_CSRF_TRUSTED_ORIGINS", "")
+
+if not CORS_ALLOW_ALL_ORIGINS and not CORS_ALLOWED_ORIGINS and not DEBUG:
+    raise ImproperlyConfigured(
+        "Set DJANGO_CORS_ALLOWED_ORIGINS when DJANGO_CORS_ALLOW_ALL_ORIGINS=False."
+    )
+
+# Production security controls
+if _env_bool("DJANGO_USE_X_FORWARDED_PROTO", default=not DEBUG):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+SECURE_SSL_REDIRECT = _env_bool("DJANGO_SECURE_SSL_REDIRECT", default=not DEBUG)
+SESSION_COOKIE_SECURE = _env_bool("DJANGO_SESSION_COOKIE_SECURE", default=not DEBUG)
+CSRF_COOKIE_SECURE = _env_bool("DJANGO_CSRF_COOKIE_SECURE", default=not DEBUG)
+SESSION_COOKIE_SAMESITE = os.getenv("DJANGO_SESSION_COOKIE_SAMESITE", "Lax")
+CSRF_COOKIE_SAMESITE = os.getenv("DJANGO_CSRF_COOKIE_SAMESITE", "Lax")
+SECURE_HSTS_SECONDS = int(
+    os.getenv("DJANGO_SECURE_HSTS_SECONDS", "31536000" if not DEBUG else "0")
+)
+SECURE_HSTS_INCLUDE_SUBDOMAINS = _env_bool(
+    "DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS", default=not DEBUG
+)
+SECURE_HSTS_PRELOAD = _env_bool("DJANGO_SECURE_HSTS_PRELOAD", default=not DEBUG)
+SECURE_CONTENT_TYPE_NOSNIFF = _env_bool("DJANGO_SECURE_CONTENT_TYPE_NOSNIFF", default=True)
+SECURE_REFERRER_POLICY = os.getenv(
+    "DJANGO_SECURE_REFERRER_POLICY", "strict-origin-when-cross-origin"
+)
+X_FRAME_OPTIONS = os.getenv("DJANGO_X_FRAME_OPTIONS", "DENY")
 
 # Django REST Framework
 REST_FRAMEWORK = {
@@ -149,11 +238,26 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ),
+    "DEFAULT_THROTTLE_CLASSES": (
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+        "rest_framework.throttling.ScopedRateThrottle",
+    ),
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": os.getenv("DRF_THROTTLE_ANON", "120/minute"),
+        "user": os.getenv("DRF_THROTTLE_USER", "240/minute"),
+        "health": os.getenv("DRF_THROTTLE_HEALTH", "120/minute"),
+        # Compatibility alias for earlier login-only scope naming.
+        "login": os.getenv("DRF_THROTTLE_LOGIN", os.getenv("DRF_THROTTLE_AUTH_LOGIN", "20/minute")),
+        "auth_login": os.getenv("DRF_THROTTLE_AUTH_LOGIN", "20/minute"),
+        "auth_register": os.getenv("DRF_THROTTLE_AUTH_REGISTER", "10/minute"),
+        "auth_refresh": os.getenv("DRF_THROTTLE_AUTH_REFRESH", "30/minute"),
+        "admin_reports": os.getenv("DRF_THROTTLE_ADMIN_REPORTS", "60/minute"),
+        "admin_audit": os.getenv("DRF_THROTTLE_ADMIN_AUDIT", "30/minute"),
+    },
 }
 
 # Simple JWT Configuration
-from datetime import timedelta
-
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
@@ -177,7 +281,8 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "0.1.0",
 }
 
-from decimal import Decimal
+# Holds configuration
+HOLD_PICKUP_DAYS = int(os.getenv("HOLD_PICKUP_DAYS", "3"))
 
 FINE_RATE_PER_DAY = Decimal(os.getenv("FINE_RATE_PER_DAY", "2.00"))          # per day
 FINE_GRACE_DAYS = int(os.getenv("FINE_GRACE_DAYS", "0"))                    # days

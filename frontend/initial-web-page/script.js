@@ -41,6 +41,7 @@ document.addEventListener("DOMContentLoaded", () => {
   
     const signupForm = document.getElementById("signupForm");
     const loginForm = document.getElementById("loginForm");
+    const adminLoginForm = document.getElementById("adminLoginForm");
   
     function getUsers() {
       try {
@@ -67,6 +68,11 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!emailEl) return;
       if (AUTH_MODE === "api") {
         emailEl.placeholder = "Username (or email if configured)";
+      }
+
+      const adminIdentityEl = document.getElementById("adminEmail");
+      if (adminIdentityEl && AUTH_MODE === "api") {
+        adminIdentityEl.placeholder = "Admin username or email";
       }
     }
 
@@ -243,6 +249,72 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     }
 
+    if (adminLoginForm) {
+      setLoginPlaceholders();
+      adminLoginForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+
+        const identityEl = document.getElementById("adminEmail");
+        const passEl = document.getElementById("adminPassword");
+        const identity = identityEl?.value?.trim() || "";
+        const pass = passEl?.value || "";
+
+        if (!identity || !pass) {
+          showAlert("adminLoginAlert", "Enter admin credentials.", "warning");
+          return;
+        }
+
+        if (AUTH_MODE !== "api") {
+          showAlert("adminLoginAlert", "Admin login requires API mode in config.js.", "warning");
+          return;
+        }
+
+        apiFetch("/api/auth/login/", {
+          method: "POST",
+          body: JSON.stringify({
+            username: identity,
+            password: pass,
+          }),
+        })
+          .then(async (res) => {
+            if (!res.ok) {
+              const data = await res.json().catch(() => ({}));
+              throw new Error(data.detail || "Invalid admin credentials.");
+            }
+            return res.json();
+          })
+          .then((tokens) => {
+            localStorage.setItem(ACCESS_KEY, tokens.access || "");
+            localStorage.setItem(REFRESH_KEY, tokens.refresh || "");
+            return Promise.all([
+              apiFetch("/api/me/", { method: "GET" }),
+              apiFetch("/api/v1/dashboard/admin/", { method: "GET" }),
+            ]);
+          })
+          .then(async ([meRes, adminDashRes]) => {
+            if (!meRes.ok) {
+              throw new Error("Login succeeded but profile fetch failed.");
+            }
+
+            if (!adminDashRes.ok) {
+              localStorage.removeItem(ACCESS_KEY);
+              localStorage.removeItem(REFRESH_KEY);
+              localStorage.removeItem(CURRENT_KEY);
+              const data = await adminDashRes.json().catch(() => ({}));
+              throw new Error(data.detail || "Admin access denied.");
+            }
+
+            const profile = await meRes.json();
+            localStorage.setItem(CURRENT_KEY, JSON.stringify(profile));
+            showAlert("adminLoginAlert", `Welcome ${profile.username || "admin"}! Redirecting...`, "success");
+            setTimeout(() => (window.location.href = "admin-dashboard.html"), 900);
+          })
+          .catch((err) => {
+            showAlert("adminLoginAlert", err.message || "Admin login failed.", "danger");
+          });
+      });
+    }
+
     const logoutBtn = document.getElementById("logoutBtn");
     if (logoutBtn) {
       const current = localStorage.getItem(CURRENT_KEY);
@@ -337,5 +409,76 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (newArrivalsList) fetchNewArrivals();
     if (trendingList) fetchTrending();
+
+    // ---------------- COLLECTIONS (SEARCH PAGE) ----------------
+    const collectionsSearchForm = document.getElementById("collectionsSearchForm");
+    const collectionsResults = document.getElementById("collectionsResults");
+    const collectionsResultsEmpty = document.getElementById("collectionsResultsEmpty");
+    const collectionsNewArrivals = document.getElementById("collectionsNewArrivals");
+    const collectionsNewArrivalsEmpty = document.getElementById("collectionsNewArrivalsEmpty");
+
+    function renderCompactBooks(container, books, emptyEl) {
+      if (!container) return;
+      clearList(container);
+      if (!books || books.length === 0) {
+        if (emptyEl) emptyEl.classList.remove("d-none");
+        return;
+      }
+      if (emptyEl) emptyEl.classList.add("d-none");
+      books.slice(0, 5).forEach((item) => {
+        const book = item.book || item;
+        const title = book.title || "Untitled";
+        const author = book.author || "Unknown";
+        const card = document.createElement("div");
+        card.className = "card mb-2";
+        card.innerHTML = `
+          <div class="card-body">
+            <div class="fw-semibold">${title}</div>
+            <div class="text-body-secondary small">${author}</div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function runCollectionsSearch() {
+      const q = document.getElementById("collectionsQuery")?.value.trim() || "";
+      const author = document.getElementById("collectionsAuthor")?.value.trim() || "";
+      const year = document.getElementById("collectionsYear")?.value.trim() || "";
+      const subject = document.getElementById("collectionsSubject")?.value.trim() || "";
+      const format = document.getElementById("collectionsFormat")?.value.trim() || "";
+      const sort = document.getElementById("collectionsSort")?.value || "relevance";
+
+      const params = new URLSearchParams();
+      if (q) params.set("q", q);
+      if (author) params.set("author", author);
+      if (year) params.set("year", year);
+      if (subject) params.set("subject", subject);
+      if (format) params.set("format", format);
+      if (sort) params.set("sort", sort);
+
+      apiFetch(`/api/v1/catalog/search/?${params.toString()}`, { method: "GET" })
+        .then((res) => res.ok ? res.json() : Promise.reject())
+        .then((data) => renderBooks(collectionsResults, data.results || [], collectionsResultsEmpty))
+        .catch(() => {
+          if (collectionsResultsEmpty) collectionsResultsEmpty.classList.remove("d-none");
+        });
+    }
+
+    if (collectionsSearchForm) {
+      collectionsSearchForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        runCollectionsSearch();
+      });
+    }
+
+    if (collectionsNewArrivals) {
+      apiFetch("/api/v1/catalog/feeds/new-arrivals/", { method: "GET" })
+        .then((res) => res.ok ? res.json() : Promise.reject())
+        .then((data) => renderCompactBooks(collectionsNewArrivals, data.results || [], collectionsNewArrivalsEmpty))
+        .catch(() => {
+          if (collectionsNewArrivalsEmpty) collectionsNewArrivalsEmpty.classList.remove("d-none");
+        });
+    }
   });
   

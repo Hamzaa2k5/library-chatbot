@@ -1,7 +1,15 @@
 from django.contrib.auth.models import User
+from django.core.cache import cache
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
+
+from accounts.models import BorrowBlock, Profile, StudentAdminNote, SystemSetting
+from catalog.models import AuditLog, Book, BookCopy
+from circulation.models import Loan
+from fines.models import Fine
+from holds.models import Hold
 
 
 class RegisterEndpointTests(APITestCase):
@@ -34,3 +42,391 @@ class RegisterEndpointTests(APITestCase):
         response = self.client.post(url, payload, format="json")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
+
+class AdminUserOpsTests(APITestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            username="admin_ops", password="pass12345", is_staff=True
+        )
+        Profile.objects.get_or_create(user=self.admin, defaults={"role": Profile.Role.ADMIN})
+        self.student = User.objects.create_user(username="student_ops", password="pass12345")
+        Profile.objects.get_or_create(user=self.student, defaults={"role": Profile.Role.STUDENT})
+
+    def test_admin_can_list_users_and_filter(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.get("/api/v1/admin/users/?q=student_ops")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]["username"], "student_ops")
+
+    def test_admin_can_update_role(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.patch(
+            f"/api/v1/admin/users/{self.student.id}/role/",
+            {"role": "LIBRARIAN"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.profile.role, Profile.Role.LIBRARIAN)
+
+    def test_admin_can_set_and_clear_borrow_block(self):
+        self.client.force_authenticate(self.admin)
+        create_response = self.client.post(
+            f"/api/v1/admin/users/{self.student.id}/borrow-block/",
+            {"reason": "Policy violation"},
+            format="json",
+        )
+        self.assertEqual(create_response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(BorrowBlock.objects.filter(user=self.student, cleared_at__isnull=True).exists())
+
+        clear_response = self.client.delete(
+            f"/api/v1/admin/users/{self.student.id}/borrow-block/",
+            {"reason": "Cleared after review"},
+            format="json",
+        )
+        self.assertEqual(clear_response.status_code, status.HTTP_200_OK)
+        self.assertFalse(BorrowBlock.objects.filter(user=self.student, cleared_at__isnull=True).exists())
+
+
+class AdminReportsTests(APITestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            username="admin_reports", password="pass12345", is_staff=True
+        )
+        Profile.objects.get_or_create(user=self.admin, defaults={"role": Profile.Role.ADMIN})
+        self.student = User.objects.create_user(username="student_reports", password="pass12345")
+        Profile.objects.get_or_create(user=self.student, defaults={"role": Profile.Role.STUDENT})
+
+        self.book = Book.objects.create(title="Reports Book", author="Reports Author")
+        self.copy = BookCopy.objects.create(
+            book=self.book,
+            barcode="RPT-COPY-1",
+            status=BookCopy.Status.LOANED,
+        )
+        self.loan = Loan.objects.create(
+            user=self.student,
+            copy=self.copy,
+            due_date=timezone.now() - timezone.timedelta(days=2),
+        )
+        Hold.objects.create(user=self.student, book=self.book, status=Hold.Status.QUEUED)
+        AuditLog.objects.create(
+            actor=self.admin,
+            action=AuditLog.Action.UPDATE,
+            target_model="Loan",
+            target_pk=str(self.loan.id),
+            before={"dummy": True},
+            after={"dummy": False},
+            reason="reports test log",
+        )
+
+    def test_reports_require_admin(self):
+        self.client.force_authenticate(self.student)
+        response = self.client.get("/api/v1/admin/reports/overdues/")
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_overdues_report_json_and_csv(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.get("/api/v1/admin/reports/overdues/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertGreaterEqual(response.data["count"], 1)
+
+        csv_response = self.client.get("/api/v1/admin/reports/overdues/?export=csv")
+        self.assertEqual(csv_response.status_code, status.HTTP_200_OK)
+        self.assertIn("text/csv", csv_response["Content-Type"])
+
+    def test_holds_report(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.get("/api/v1/admin/reports/holds/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertGreaterEqual(response.data["count"], 1)
+        self.assertIn("meta", response.data)
+
+    def test_reports_pagination_and_filters(self):
+        self.client.force_authenticate(self.admin)
+        overdue = self.client.get(
+            f"/api/v1/admin/reports/overdues/?user_id={self.student.id}&page=1&page_size=1"
+        )
+        self.assertEqual(overdue.status_code, status.HTTP_200_OK)
+        self.assertEqual(overdue.data["meta"]["page"], 1)
+        self.assertEqual(overdue.data["meta"]["page_size"], 1)
+        self.assertLessEqual(overdue.data["meta"]["returned"], 1)
+
+        holds = self.client.get(
+            f"/api/v1/admin/reports/holds/?status=QUEUED&book_id={self.book.id}&q=Reports"
+        )
+        self.assertEqual(holds.status_code, status.HTTP_200_OK)
+        self.assertGreaterEqual(holds.data["count"], 1)
+
+        inventory = self.client.get("/api/v1/admin/reports/inventory/?status=LOANED")
+        self.assertEqual(inventory.status_code, status.HTTP_200_OK)
+        self.assertGreaterEqual(inventory.data["count"], 1)
+
+    def test_inventory_and_popular_reports(self):
+        self.client.force_authenticate(self.admin)
+        inv = self.client.get("/api/v1/admin/reports/inventory/")
+        pop = self.client.get("/api/v1/admin/reports/popular-titles/")
+        self.assertEqual(inv.status_code, status.HTTP_200_OK)
+        self.assertEqual(pop.status_code, status.HTTP_200_OK)
+        self.assertGreaterEqual(inv.data["count"], 1)
+        self.assertGreaterEqual(pop.data["count"], 1)
+
+    def test_audit_logs_filter_and_csv(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.get(
+            f"/api/v1/admin/audit-logs/?target_model=Loan&target_pk={self.loan.id}&actor_username=admin_reports&include_changes=1&page=1&page_size=1"
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertGreaterEqual(response.data["count"], 1)
+        self.assertIn("before", response.data["results"][0])
+        self.assertIn("after", response.data["results"][0])
+        self.assertIn("before_json", response.data["results"][0])
+        self.assertIn("after_json", response.data["results"][0])
+
+        csv_response = self.client.get("/api/v1/admin/audit-logs/?export=csv")
+        self.assertEqual(csv_response.status_code, status.HTTP_200_OK)
+        self.assertIn("text/csv", csv_response["Content-Type"])
+
+    def test_audit_logs_rejects_invalid_filters(self):
+        self.client.force_authenticate(self.admin)
+        bad_action = self.client.get("/api/v1/admin/audit-logs/?action=INVALID_ACTION")
+        self.assertEqual(bad_action.status_code, status.HTTP_400_BAD_REQUEST)
+
+        bad_actor = self.client.get("/api/v1/admin/audit-logs/?actor_id=not-an-int")
+        self.assertEqual(bad_actor.status_code, status.HTTP_400_BAD_REQUEST)
+
+        bad_date = self.client.get("/api/v1/admin/audit-logs/?date_from=bogus-date")
+        self.assertEqual(bad_date.status_code, status.HTTP_400_BAD_REQUEST)
+
+        unknown = self.client.get("/api/v1/admin/audit-logs/?unsupported_param=1")
+        self.assertEqual(unknown.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_audit_logs_applies_default_window_metadata(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.get("/api/v1/admin/audit-logs/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(response.data["meta"]["default_window_applied"])
+        self.assertEqual(response.data["meta"]["csv_limit_max"], 1000)
+
+
+class AdminFrontendIntegrationTests(APITestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            username="admin_frontend", password="pass12345", is_staff=True
+        )
+        Profile.objects.get_or_create(user=self.admin, defaults={"role": Profile.Role.ADMIN})
+
+        self.student = User.objects.create_user(
+            username="21887064",
+            password="pass12345",
+            first_name="Shrey",
+            last_name="Soral",
+            email="shrey@example.com",
+        )
+        Profile.objects.get_or_create(user=self.student, defaults={"role": Profile.Role.STUDENT})
+
+        self.other_user = User.objects.create_user(username="not_admin", password="pass12345")
+        Profile.objects.get_or_create(user=self.other_user, defaults={"role": Profile.Role.STUDENT})
+
+        self.book = Book.objects.create(title="API Integration Book", author="Integration Author")
+        self.copy = BookCopy.objects.create(
+            book=self.book,
+            barcode="INT-COPY-1",
+            status=BookCopy.Status.ON_SHELF,
+        )
+
+    def test_frontend_contract_routes_require_admin(self):
+        unauth = self.client.get("/api/books/")
+        self.assertEqual(unauth.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        self.client.force_authenticate(self.other_user)
+        forbidden = self.client.get("/api/books/")
+        self.assertEqual(forbidden.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_books_contract_crud(self):
+        self.client.force_authenticate(self.admin)
+
+        create_response = self.client.post(
+            "/api/books/",
+            {"title": "Dashboard Book", "author": "Frontend Team", "status": "Available"},
+            format="json",
+        )
+        self.assertEqual(create_response.status_code, status.HTTP_201_CREATED)
+        self.assertIn("id", create_response.data)
+
+        book_id = create_response.data["id"]
+        list_response = self.client.get("/api/books/?q=dashboard")
+        self.assertEqual(list_response.status_code, status.HTTP_200_OK)
+        self.assertGreaterEqual(len(list_response.data), 1)
+
+        update_response = self.client.patch(
+            f"/api/books/{book_id}/",
+            {"status": "Issued", "title": "Dashboard Book Updated"},
+            format="json",
+        )
+        self.assertEqual(update_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(update_response.data["status"], "Issued")
+
+        prefixed_get = self.client.get(f"/api/books/B{book_id}/")
+        self.assertEqual(prefixed_get.status_code, status.HTTP_200_OK)
+
+        delete_response = self.client.delete(f"/api/books/{book_id}/")
+        self.assertEqual(delete_response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Book.objects.filter(id=book_id).exists())
+
+    def test_student_lookup_fine_note_and_status(self):
+        self.client.force_authenticate(self.admin)
+
+        student_response = self.client.get("/api/students/21887064/")
+        self.assertEqual(student_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(student_response.data["studentNumber"], "21887064")
+        self.assertEqual(student_response.data["status"], "ACTIVE")
+
+        fine_response = self.client.post(
+            "/api/students/21887064/fines/",
+            {"amount": "12.50", "currency": "AED", "reason": "OVERDUE", "comment": "Late return"},
+            format="json",
+        )
+        self.assertEqual(fine_response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(Fine.objects.filter(user=self.student, amount="12.50").exists())
+
+        note_response = self.client.post(
+            "/api/students/21887064/notes/",
+            {"note": "Warning issued for repeated late returns."},
+            format="json",
+        )
+        self.assertEqual(note_response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(StudentAdminNote.objects.filter(user=self.student).exists())
+
+        suspended_response = self.client.patch(
+            "/api/students/21887064/",
+            {"status": "SUSPENDED", "reason": "Policy breach"},
+            format="json",
+        )
+        self.assertEqual(suspended_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(suspended_response.data["status"], "SUSPENDED")
+        self.assertTrue(BorrowBlock.objects.filter(user=self.student, cleared_at__isnull=True).exists())
+
+        active_response = self.client.patch(
+            "/api/students/21887064/",
+            {"status": "ACTIVE", "reason": "Issue resolved"},
+            format="json",
+        )
+        self.assertEqual(active_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(active_response.data["status"], "ACTIVE")
+        self.assertFalse(BorrowBlock.objects.filter(user=self.student, cleared_at__isnull=True).exists())
+
+    def test_suspension_blocks_borrow_until_reactivated(self):
+        self.client.force_authenticate(self.admin)
+
+        suspend = self.client.patch(
+            "/api/students/21887064/",
+            {"status": "SUSPENDED", "reason": "Manual suspension"},
+            format="json",
+        )
+        self.assertEqual(suspend.status_code, status.HTTP_200_OK)
+
+        blocked_borrow = self.client.post(
+            "/api/loans/borrow/",
+            {"copy_id": self.copy.id, "user_id": self.student.id},
+            format="json",
+        )
+        self.assertEqual(blocked_borrow.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(blocked_borrow.data["error"], "borrowing_block")
+
+        reactivate = self.client.patch(
+            "/api/students/21887064/",
+            {"status": "ACTIVE", "reason": "Manual reactivation"},
+            format="json",
+        )
+        self.assertEqual(reactivate.status_code, status.HTTP_200_OK)
+
+        allowed_borrow = self.client.post(
+            "/api/loans/borrow/",
+            {"copy_id": self.copy.id, "user_id": self.student.id},
+            format="json",
+        )
+        self.assertEqual(allowed_borrow.status_code, status.HTTP_201_CREATED)
+
+    def test_quick_action_create_user_accepts_minimal_frontend_payload(self):
+        self.client.force_authenticate(self.admin)
+
+        response = self.client.post(
+            "/api/users/",
+            {"fullName": "New Frontend User", "email": "frontend.new.user@example.com"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertIn("temporaryPassword", response.data)
+        self.assertEqual(response.data["role"], "STUDENT")
+        self.assertTrue(User.objects.filter(email="frontend.new.user@example.com").exists())
+
+        created = User.objects.get(email="frontend.new.user@example.com")
+        self.assertTrue(hasattr(created, "profile"))
+        self.assertEqual(created.profile.role, Profile.Role.STUDENT)
+
+    def test_quick_action_settings_get_and_patch(self):
+        self.client.force_authenticate(self.admin)
+
+        initial = self.client.get("/api/settings/")
+        self.assertEqual(initial.status_code, status.HTTP_200_OK)
+        self.assertEqual(initial.data["libraryName"], "LibManage")
+        self.assertEqual(initial.data["overdueDaysLimit"], 14)
+
+        patched = self.client.patch(
+            "/api/settings/",
+            {"libraryName": "LEXI Library", "overdueDaysLimit": 21},
+            format="json",
+        )
+        self.assertEqual(patched.status_code, status.HTTP_200_OK)
+        self.assertEqual(patched.data["libraryName"], "LEXI Library")
+        self.assertEqual(patched.data["overdueDaysLimit"], 21)
+
+        settings_row = SystemSetting.objects.first()
+        self.assertIsNotNone(settings_row)
+        self.assertEqual(settings_row.library_name, "LEXI Library")
+        self.assertEqual(settings_row.overdue_days_limit, 21)
+
+    def test_quick_action_endpoints_forbid_non_admin(self):
+        self.client.force_authenticate(self.other_user)
+
+        create_user = self.client.post(
+            "/api/users/",
+            {"fullName": "Unauthorized User", "email": "unauth@example.com"},
+            format="json",
+        )
+        self.assertEqual(create_user.status_code, status.HTTP_403_FORBIDDEN)
+
+        patch_settings = self.client.patch(
+            "/api/settings/",
+            {"libraryName": "Should Fail"},
+            format="json",
+        )
+        self.assertEqual(patch_settings.status_code, status.HTTP_403_FORBIDDEN)
+
+
+class ThrottleSecurityTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.user = User.objects.create_user(username="throttle_user", password="pass12345")
+        self.admin = User.objects.create_user(username="throttle_admin", password="pass12345", is_staff=True)
+        Profile.objects.get_or_create(user=self.admin, defaults={"role": Profile.Role.ADMIN})
+
+    def tearDown(self):
+        cache.clear()
+
+    def test_login_endpoint_throttles_after_limit(self):
+        payload = {"username": self.user.username, "password": "pass12345"}
+        for _ in range(20):
+            response = self.client.post("/api/auth/login/", payload, format="json")
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+        blocked = self.client.post("/api/auth/login/", payload, format="json")
+        self.assertEqual(blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+    def test_admin_report_endpoint_throttles_after_limit(self):
+        self.client.force_authenticate(self.admin)
+        for _ in range(60):
+            response = self.client.get("/api/v1/admin/reports/overdues/")
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+        blocked = self.client.get("/api/v1/admin/reports/overdues/")
+        self.assertEqual(blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)

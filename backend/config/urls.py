@@ -30,12 +30,16 @@ urlpatterns = [
     path('api/auth/login/', LoginView.as_view(), name='login'),
     path('api/auth/refresh/', RefreshTokenView.as_view(), name='refresh'),
     path('api/auth/register/', RegisterView.as_view(), name='register'),
+    path("api/", include("accounts.integration_urls")),
     
     # User endpoint
     path('api/me/', me_view, name='me'),
 
     # Catalog endpoints
     path('api/v1/catalog/', include('catalog.urls')),
+    path("api/v1/admin/", include("accounts.admin_urls")),
+    path("api/v1/holds/", include("holds.urls")),
+    path('api/v1/dashboard/', include('dashboard.urls')),
     
     # API Documentation (Swagger)
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),

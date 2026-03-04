@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LibManage | Event Details</title>
+
+  <!--  Linking Bootstrap CSS Elements -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <!--  Linking Bootstrap Icons  Elements  -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+
+  <!-- Linking Tailwind Elements -->
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-body">
+  <div class="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900">
+
+    <!-- This section implements the navifation bar for the users -->
+    <nav class="navbar navbar-expand-lg bg-body border-bottom sticky-top">
+      <div class="container-fluid px-3">
+        <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="Events_real_page.html">
+          <span class="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-primary/20 bg-primary/10 text-primary">
+            <i class="bi bi-book-half"></i>
+          </span>
+          <span>LibManage</span>
+        </a>
+
+        <div class="d-flex align-items-center gap-2 ms-auto">
+          <button class="btn btn-outline-secondary" id="themeToggle" type="button" aria-label="Toggle theme">
+            <i class="bi bi-moon-fill" id="themeIcon"></i>
+          </button>
+
+          <a class="btn btn-outline-primary" href="Events_real_page.html">
+            <i class="bi bi-arrow-left me-1"></i> Back to Events
+          </a>
+        </div>
+      </div>
+    </nav>
+
+    <main class="container py-4">
+
+      <!-- Error or loaded sidplay the veent select or the error not found mesagge if fails to load-->
+      <div id="stateBox" class="rounded-4 border bg-body p-4 shadow-sm">
+        <div class="d-flex align-items-center gap-2">
+          <div class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></div>
+          <div class="fw-semibold">Loading event...</div>
+        </div>
+        <div class="text-body-secondary small mt-2">
+          Example URL: <code>event.html?id=ev3</code>
+        </div>
+      </div>
+
+      <!-- Details if event when slected allows all the deatisl of the vent to show.
+        all the items atht a event has are here and linked by Id -->
+      <div id="eventWrap" class="d-none">
+
+        <section class="rounded-4 border bg-body shadow-sm overflow-hidden mb-4">
+          <img id="eventImage" class="w-100" style="height:320px; object-fit:cover;" alt="Event image" />
+
+          <div class="p-4">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+              <div>
+                <div class="inline-flex items-center gap-2 px-3 py-2 rounded-full border border-primary/20 bg-primary/10 text-primary text-sm fw-semibold">
+                  <i class="bi bi-calendar-event"></i>
+                  Event Details
+                </div>
+                <h1 class="h3 fw-bold mt-3 mb-1" id="eventTitle"></h1>
+                <div class="text-body-secondary" id="eventSubtitle"></div>
+              </div>
+
+              <div class="d-flex gap-2">
+                <button class="btn btn-outline-primary" id="shareBtn" type="button">
+                  <i class="bi bi-share me-1"></i> Share
+                </button>
+                <button class="btn btn-primary" id="saveBtn" type="button">
+                  <i class="bi bi-bookmark-star me-1"></i> Save
+                </button>
+              </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 mt-3" id="badgeRow"></div>
+          </div>
+        </section>
+
+        <section class="row g-3">
+          <div class="col-12 col-lg-8">
+            <div class="rounded-4 border bg-body shadow-sm p-4 h-100">
+              <div class="fw-semibold mb-2"><i class="bi bi-card-text me-2 text-primary"></i>Description</div>
+              <div class="text-body-secondary" id="descLong"></div>
+            </div>
+          </div>
+
+          <div class="col-12 col-lg-4">
+            <div class="rounded-4 border bg-body shadow-sm p-4">
+              <div class="fw-semibold mb-3"><i class="bi bi-lightning-charge me-2 text-primary"></i>Event Info</div>
+
+              <div class="d-flex align-items-start gap-3 mb-3">
+                <div class="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-primary/20 bg-primary/10 text-primary">
+                  <i class="bi bi-clock"></i>
+                </div>
+                <div>
+                  <div class="fw-semibold">Date & Time</div>
+                  <div class="text-body-secondary small" id="dateTimeText"></div>
+                </div>
+              </div>
+
+              <div class="d-flex align-items-start gap-3 mb-3">
+                <div class="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-primary/20 bg-primary/10 text-primary">
+                  <i class="bi bi-geo-alt"></i>
+                </div>
+                <div>
+                  <div class="fw-semibold">Location</div>
+                  <div class="text-body-secondary small" id="locationText"></div>
+                </div>
+              </div>
+
+              <div class="d-flex align-items-start gap-3 mb-3">
+                <div class="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-primary/20 bg-primary/10 text-primary">
+                  <i class="bi bi-tags"></i>
+                </div>
+                <div>
+                  <div class="fw-semibold">Category</div>
+                  <div class="text-body-secondary small" id="categoryText"></div>
+                </div>
+              </div>
+
+              <div class="d-flex align-items-start gap-3">
+                <div class="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-primary/20 bg-primary/10 text-primary">
+                  <i class="bi bi-wifi"></i>
+                </div>
+                <div>
+                  <div class="fw-semibold">Mode</div>
+                  <div class="text-body-secondary small" id="modeText"></div>
+                </div>
+              </div>
+
+              <hr class="my-4">
+
+              <a class="btn btn-success w-100" href="#" id="reserveBtn">
+                <i class="bi bi-check2-circle me-1"></i> Reserve Spot
+              </a>
+
+              <div class="text-body-secondary small mt-2">
+                (Demo button — connect to a real booking flow later.)
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div class="text-body-secondary small mt-4 pb-3">
+          © 2026 LibManage • Event Details
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <!--  Linking Bootstrap JS Elements  -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+  <script>
+    // This section for the theme toggle from dark to light mode an vise-versa.
+    const htmlEl = document.documentElement;
+    const toggleBtn = document.getElementById("themeToggle");
+    const icon = document.getElementById("themeIcon");
+
+    function setTheme(theme) {
+      htmlEl.setAttribute("data-bs-theme", theme);
+      if (theme === "dark") {
+        icon.classList.remove("bi-moon-fill");
+        icon.classList.add("bi-sun-fill");
+      } else {
+        icon.classList.remove("bi-sun-fill");
+        icon.classList.add("bi-moon-fill");
+      }
+      localStorage.setItem("theme", theme);
+    }
+    const savedTheme = localStorage.getItem("theme");
+    if (savedTheme) setTheme(savedTheme);
+    toggleBtn.addEventListener("click", () => {
+      const current = htmlEl.getAttribute("data-bs-theme") || "light";
+      setTheme(current === "light" ? "dark" : "light");
+    });
+
+    // Events connecting events with the events in the main Events page
+    const EVENTS = [
+      { id:"ev1", 
+      title:"Research Database Tour", 
+      subtitle:"Online Session • 1:00 PM", 
+      category:"tour", mode:"online", location:"Online", 
+      start:new Date(Date.now()+1*86400000), 
+      image:"Pictures_Evnt/placeholder_image.jpg",
+      descriptionShort:"", 
+      descriptionLong:"" 
+      },
+
+      { id:"ev2",
+        title:"Printing & Scanning Help",
+        subtitle:"Help Desk • 12:00 PM",
+        category:"support", mode:"on-campus", location:"Help Desk", 
+        start:new Date(Date.now()+2*86400000), 
+        image:"Pictures_Evnt/placeholder_image_3.jpg",
+        descriptionShort:"", 
+      descriptionLong:"" 
+      },
+
+      { id:"ev3", 
+      title:"Citation Basics (APA/IEEE)", 
+      subtitle:"Library Room B • 4:30 PM", 
+      category:"workshop", mode:"on-campus", location:"Library Room B", 
+      start:new Date(Date.now()+3*86400000), 
+      image:"Pictures_Evnt/placeholder_image_4.jpg",
+      descriptionShort:"", 
+      descriptionLong:"" 
+      },
+
+      { id:"ev4", 
+      title:"Quiet Hour (Extended)", 
+      subtitle:"All Floors • Evening", 
+      category:"study", mode:"on-campus", location:"All Floors", 
+      start:new Date(Date.now()+4*86400000), 
+      image:"Pictures_Evnt/placeholder_image_5.jpg",
+      descriptionShort:"", 
+      descriptionLong:"" 
+      },
+
+      { id:"ev5", 
+      title:"Group Study Zone Tour", 
+      subtitle:"Level 2 • 2:00 PM", 
+      category:"tour", mode:"on-campus", location:"Level 2", 
+      start:new Date(Date.now()+7*86400000), 
+      image:"Pictures_Evnt/placeholder_image_5.jpg",
+      descriptionShort:"", 
+      descriptionLong:"" 
+      },
+      
+      { id:"ev6", 
+      title:"Exam Prep Strategy Session", 
+      subtitle:"Library Room C • 5:00 PM", 
+      category:"workshop", mode:"on-campus", location:"Library Room C", 
+      start:new Date(Date.now()+10*86400000), 
+      image:"Pictures_Evnt/placeholder_image_6.jpg",
+      descriptionShort:"", 
+      descriptionLong:"" 
+      },
+      
+      { id:"ev7", 
+      title:"Library Orientation Walk", 
+      subtitle:"Front Desk • 11:00 AM", 
+      category:"tour", mode:"on-campus", location:"Front Desk", 
+      start:new Date(Date.now()+12*86400000), 
+      image:"Pictures_Evnt/placeholder_image_7.jpg",
+      descriptionShort:"", 
+      descriptionLong:"" 
+      },
+      
+      { id:"ev8", 
+      title:"Finding Academic Sources Fast", 
+      subtitle:"Online Session • 6:00 PM", 
+      category:"support", mode:"online", location:"Online", 
+      start:new Date(Date.now()+14*86400000), 
+      image:"Pictures_Evnt/placeholder_image_8.jpg",
+      descriptionShort:"", 
+      descriptionLong:"" 
+      },
+      
+      { id:"ev9", 
+      title:"Study Sprint: 45-Min Focus", 
+      subtitle:"Quiet Zone • 3:30 PM", 
+      category:"study", mode:"on-campus", location:"Quiet Zone", 
+      start:new Date(Date.now()+16*86400000), 
+      image:"Pictures_Evnt/placeholder_image_9.jpg",
+      descriptionShort:"", 
+      descriptionLong:"" 
+      }
+    ];
+
+    // Saved_key works so that the same ids i read so if saved in first page it will show in the detailed event page
+    const SAVED_KEY = "libmanage_saved_events";
+    let savedSet = new Set(JSON.parse(localStorage.getItem(SAVED_KEY) || "[]"));
+
+    function titleCase(s) {
+      return s ? s.charAt(0).toUpperCase() + s.slice(1) : "";
+    }
+
+    function formatDateTime(dateObj) {
+      const d = new Date(dateObj);
+      return d.toLocaleString(undefined, {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+    }
+
+    function getQueryParam(name) {
+      const params = new URLSearchParams(window.location.search);
+      return params.get(name);
+    }
+
+    const stateBox = document.getElementById("stateBox");
+    const eventWrap = document.getElementById("eventWrap");
+
+    const eventImage = document.getElementById("eventImage");
+    const eventTitle = document.getElementById("eventTitle");
+    const eventSubtitle = document.getElementById("eventSubtitle");
+    const badgeRow = document.getElementById("badgeRow");
+    const descLong = document.getElementById("descLong");
+
+    const dateTimeText = document.getElementById("dateTimeText");
+    const locationText = document.getElementById("locationText");
+    const categoryText = document.getElementById("categoryText");
+    const modeText = document.getElementById("modeText");
+
+    const saveBtn = document.getElementById("saveBtn");
+    const shareBtn = document.getElementById("shareBtn");
+
+    function renderNotFound(id) {
+      stateBox.innerHTML = `
+        <div class="fw-semibold">Event not found</div>
+        <div class="text-body-secondary small mt-2">
+          We couldn't find an event with id: <code>${id || "(missing id)"}</code><br>
+          Go back to <a href="Events_real_page.html">Events</a>.
+        </div>
+      `;
+    }
+
+    function updateSaveBtn(eventId) {
+      const isSaved = savedSet.has(eventId);
+      saveBtn.classList.toggle("btn-primary", !isSaved);
+      saveBtn.classList.toggle("btn-success", isSaved);
+      saveBtn.innerHTML = isSaved
+        ? `<i class="bi bi-check2-circle me-1"></i> Saved`
+        : `<i class="bi bi-bookmark-star me-1"></i> Save`;
+    }
+
+    function renderEvent(ev) {
+      eventTitle.textContent = ev.title;
+      eventSubtitle.textContent = ev.subtitle;
+      descLong.textContent = ev.descriptionLong;
+
+      eventImage.src = ev.image || "Pictures_Evnt/placeholder_image.jpg";
+      eventImage.onerror = () => {
+      eventImage.src = "Pictures_Evnt/placeholder_image.jpg";
+    };
+      badgeRow.innerHTML = `
+        <span class="badge rounded-pill text-bg-light border">
+          <i class="bi bi-clock me-1"></i>${formatDateTime(ev.start)}
+        </span>
+        <span class="badge rounded-pill text-bg-light border">
+          <i class="bi bi-geo-alt me-1"></i>${ev.location}
+        </span>
+        <span class="badge rounded-pill text-bg-light border">
+          <i class="bi bi-tags me-1"></i>${titleCase(ev.category)}
+        </span>
+        <span class="badge rounded-pill text-bg-light border">
+          <i class="bi ${ev.mode === "online" ? "bi-wifi" : "bi-building"} me-1"></i>${ev.mode === "online" ? "Online" : "On-campus"}
+        </span>
+      `;
+
+      dateTimeText.textContent = formatDateTime(ev.start);
+      locationText.textContent = ev.location;
+      categoryText.textContent = titleCase(ev.category);
+      modeText.textContent = ev.mode === "online" ? "Online" : "On-campus";
+
+      updateSaveBtn(ev.id);
+
+      stateBox.classList.add("d-none");
+      eventWrap.classList.remove("d-none");
+
+      saveBtn.addEventListener("click", () => {
+        if (savedSet.has(ev.id)) savedSet.delete(ev.id);
+        else savedSet.add(ev.id);
+
+        localStorage.setItem(SAVED_KEY, JSON.stringify(Array.from(savedSet)));
+        updateSaveBtn(ev.id);
+      });
+
+      shareBtn.addEventListener("click", async () => {
+        const url = window.location.href;
+        try {
+          await navigator.clipboard.writeText(url);
+          shareBtn.innerHTML = `<i class="bi bi-check2 me-1"></i> Copied`;
+          setTimeout(() => shareBtn.innerHTML = `<i class="bi bi-share me-1"></i> Share`, 1200);
+        } catch {
+          alert("Could not copy link. You can manually copy the URL from the address bar.");
+        }
+      });
+    }
+
+    const id = getQueryParam("id");
+    const ev = EVENTS.find(e => e.id === id);
+
+    if (!id || !ev) renderNotFound(id);
+    else renderEvent(ev);
+  </script>
+</body>
+</html>

@@ -34,9 +34,13 @@
       </ul>
 
       <ul class="navbar-nav">
+<<<<<<< HEAD
+        <li class="nav-item"><a class="nav-link" href="#">Log out</a></li>
+=======
         <li class="nav-item">
           <button class="nav-link btn btn-link" id="logoutBtn" type="button">Log out</button>
         </li>
+>>>>>>> origin/dev
       </ul>
     </div>
 
@@ -95,6 +99,7 @@
           New Arrivals
         </div>
 
+<<<<<<< HEAD
         <div class="card-body">
 
           <!-- Image 1 -->
@@ -130,11 +135,17 @@
             </div>
           </div>
 
+=======
+        <div class="card-body" id="collectionsNewArrivals"></div>
+        <div class="card-body text-body-secondary small d-none" id="collectionsNewArrivalsEmpty">
+          No new arrivals yet.
+>>>>>>> origin/dev
         </div>
       </div>
 
     </aside>
 
+<<<<<<< HEAD
     <!-- ========== Spotloght content feature========== -->
     <main class="col-md-9 col-lg-9">
 
@@ -150,6 +161,52 @@
             Carousel with upcoming collections/Books
           </p>
 
+=======
+    <!-- ========== Search + Results ========== -->
+    <main class="col-md-9 col-lg-9">
+
+      <div class="card mb-4">
+        <div class="card-body">
+          <h5 class="fw-semibold mb-3">Search the Catalog</h5>
+          <form id="collectionsSearchForm" class="row g-2">
+            <div class="col-md-6">
+              <input id="collectionsQuery" class="form-control" placeholder="Title, author, subject..." />
+            </div>
+            <div class="col-md-3">
+              <input id="collectionsAuthor" class="form-control" placeholder="Author" />
+            </div>
+            <div class="col-md-3">
+              <input id="collectionsYear" class="form-control" placeholder="Year" />
+            </div>
+            <div class="col-md-3">
+              <input id="collectionsSubject" class="form-control" placeholder="Subject" />
+            </div>
+            <div class="col-md-3">
+              <input id="collectionsFormat" class="form-control" placeholder="Format" />
+            </div>
+            <div class="col-md-3">
+              <select id="collectionsSort" class="form-select">
+                <option value="relevance">Relevance</option>
+                <option value="title">Title</option>
+                <option value="author">Author</option>
+                <option value="year">Year</option>
+                <option value="newest">Newest</option>
+                <option value="trending">Trending</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <button class="btn btn-primary w-100" type="submit">Search</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-body">
+          <h5 class="fw-semibold mb-3">Results</h5>
+          <div class="row g-3" id="collectionsResults"></div>
+          <div class="text-body-secondary small d-none" id="collectionsResultsEmpty">No results yet.</div>
+>>>>>>> origin/dev
         </div>
       </div>
 
@@ -168,7 +225,10 @@
   </div>
 </footer>
 
+<<<<<<< HEAD
+=======
   <script src="initial-web-page/config.js"></script>
   <script src="initial-web-page/script.js"></script>
+>>>>>>> origin/dev
 </body>
 </html>

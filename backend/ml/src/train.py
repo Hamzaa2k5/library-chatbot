@@ -38,6 +38,8 @@ def main():
 
     y_true = val_df["intent"]
     preds = model.predict(val_df["text"])
+    print("[OK] Validation results:")
+    print(classification_report(val_df["intent"], preds))
 
     labels = sorted(train_df["intent"].unique().tolist())
     accuracy = float(accuracy_score(y_true, preds))
@@ -92,6 +94,8 @@ def main():
     print(f"- {METADATA_PATH}")
     print(f"- {CONFUSION_PATH}")
 
+    print("\n[OK] Saved backend/ml/models/intent_model_v1.joblib")
+    print("[OK] Saved backend/ml/models/label_map_v1.json")
 
 if __name__ == "__main__":
     main()
