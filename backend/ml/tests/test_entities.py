@@ -1,0 +1,21 @@
+from backend.ml.src.entities import extract_entities
+
+
+def test_extract_student_and_loan_id():
+    out = extract_entities("renew loan id 45 for student s1234567")
+    assert out["loanId"] == 45
+    assert out["studentNumber"] == "s1234567"
+
+
+def test_extract_book_title_and_amount():
+    out = extract_entities("Do you have \"Atomic Habits\" latest edition for AED 25?")
+    assert out["bookTitle"] == "Atomic Habits"
+    assert out["amount"] == 25.0
+
+
+def test_extract_none_when_missing():
+    out = extract_entities("hello")
+    assert out["loanId"] is None
+    assert out["bookId"] is None
+    assert out["fineId"] is None
+    assert out["amount"] is None

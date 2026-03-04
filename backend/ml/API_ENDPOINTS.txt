@@ -1,0 +1,162 @@
+Curtin Knowledge Hub ML API Endpoints
+=====================================
+
+Base URL
+--------
+http://127.0.0.1:8000
+
+1) Predict Intent
+-----------------
+Method: POST
+Path: /api/v1/ml/predict-intent
+
+Purpose:
+- Classify user text into intent.
+- Return confidence, fallback behavior, and extracted entities.
+
+Request Body (JSON):
+{
+  "text": "Is Atomic Habits available?",
+  "session_id": "optional-session-id"
+}
+
+Success Response (200):
+{
+  "intent": "check_availability_stock",
+  "confidence": 0.91,
+  "fallback_used": false,
+  "model_version": "intent_model_v1",
+  "entities": {
+    "studentNumber": null,
+    "loanId": null,
+    "bookId": null,
+    "bookTitle": "Atomic Habits",
+    "fineId": null,
+    "amount": null
+  },
+  "session_id": "optional-session-id"
+}
+
+Fallback Response (200):
+{
+  "intent": "fallback",
+  "confidence": 0.41,
+  "fallback_used": true,
+  "model_version": "intent_model_v1",
+  "entities": {
+    "studentNumber": null,
+    "loanId": null,
+    "bookId": null,
+    "bookTitle": null,
+    "fineId": null,
+    "amount": null
+  },
+  "message": "I am not fully sure. Please ask about loans, due dates, fines, availability, or latest editions."
+}
+
+Validation Error (400):
+{
+  "detail": "Input text cannot be empty."
+}
+
+
+2) Chat Orchestration
+---------------------
+Method: POST
+Path: /api/v1/ml/chat
+
+Purpose:
+- Full chatbot flow.
+- Predict intent, extract entities, map to backend action, optionally execute backend API call.
+- Return user-facing reply + follow-up prompts when required.
+
+Request Body (JSON):
+{
+  "text": "Show my loans and fines",
+  "session_id": "optional-session-id",
+  "user_role": "admin",
+  "auth_token": "optional-jwt"
+}
+
+Response Contract (200):
+{
+  "reply": "Request processed successfully.",
+  "intent": "account_status",
+  "confidence": 0.88,
+  "fallback_used": false,
+  "entities": {
+    "studentNumber": null,
+    "loanId": null,
+    "bookId": null,
+    "bookTitle": null,
+    "fineId": null,
+    "amount": null
+  },
+  "needs_followup": false,
+  "followup_question": null,
+  "data": {
+    "action": {
+      "name": "account_status",
+      "method": "GET",
+      "path": "/api/loans/me/",
+      "can_execute": true,
+      "secondary": {
+        "method": "GET",
+        "path": "/api/fines/status/"
+      }
+    },
+    "primary": {
+      "ok": true,
+      "status_code": 200,
+      "path": "/api/loans/me/",
+      "payload": {}
+    },
+    "secondary": {
+      "ok": true,
+      "status_code": 200,
+      "path": "/api/fines/status/",
+      "payload": {}
+    }
+  },
+  "session_id": "optional-session-id"
+}
+
+Follow-up Needed Example (200):
+{
+  "reply": "I understood your request, but I need more details.",
+  "intent": "renewal_request",
+  "confidence": 0.86,
+  "fallback_used": false,
+  "entities": {
+    "studentNumber": null,
+    "loanId": null,
+    "bookId": null,
+    "bookTitle": null,
+    "fineId": null,
+    "amount": null
+  },
+  "needs_followup": true,
+  "followup_question": "Please provide: loanId",
+  "data": {
+    "action": {
+      "name": "renew_loan",
+      "method": "POST",
+      "path": "/api/loans/loans/{loanId}/renew/",
+      "can_execute": false,
+      "missing": ["loanId"],
+      "admin_only": true
+    }
+  }
+}
+
+Validation Error (400):
+{
+  "detail": "Input text cannot be empty."
+}
+
+
+Quick Test Commands (PowerShell)
+--------------------------------
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/v1/ml/predict-intent" -ContentType "application/json" -Body '{"text":"Is Atomic Habits available?"}'
+
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/v1/ml/chat" -ContentType "application/json" -Body '{"text":"Show my loans and fines","user_role":"admin"}'
