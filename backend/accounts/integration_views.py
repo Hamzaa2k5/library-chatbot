@@ -492,7 +492,7 @@ def student_notes_view(request, student_number):
             .order_by("-created_at", "-id")
         )
         return Response([_note_payload(n) for n in notes], status=status.HTTP_200_OK)
-        
+
     note_text = (request.data.get("note") or "").strip()
     if not note_text:
         return Response({"detail": "note is required"}, status=status.HTTP_400_BAD_REQUEST)
@@ -687,3 +687,29 @@ def admin_loans(request):
     return Response({
         "data": data
     })
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated, IsAdminUser])
+def student_loans_view(request, student_number):
+    student = _resolve_student(student_number)
+    if not student:
+        return Response({"detail": "Student not found"}, status=status.HTTP_404_NOT_FOUND)
+
+    status_filter = (request.query_params.get("status") or "").strip().upper()
+
+    loans = (
+        Loan.objects.filter(user=student)
+        .select_related("copy", "copy__book")
+        .order_by("-borrowed_at", "-id")
+    )
+
+    if status_filter == "ACTIVE":
+        loans = loans.filter(returned_at__isnull=True)
+
+    if status_filter == "RETURNED":
+        loans = loans.filter(returned_at__isnull=False)
+
+    results = [_loan_payload(loan) for loan in loans]
+
+    return Response(results, status=status.HTTP_200_OK)
+    
