@@ -6,6 +6,10 @@ from .integration_views import (
     student_detail_view,
     student_fines_view,
     student_notes_view,
+    student_loans_view,
+    student_history_view,
+    transactions_return_view,
+    fine_patch_view,
     system_settings_view,
     users_create_view,
 )
@@ -13,9 +17,17 @@ from .integration_views import (
 urlpatterns = [
     path("books/", books_collection_view),
     path("books/<str:book_ref>/", book_detail_view),
+
     path("students/<str:student_number>/", student_detail_view),
     path("students/<str:student_number>/fines/", student_fines_view),
     path("students/<str:student_number>/notes/", student_notes_view),
+
+    path("students/<str:student_number>/loans/", student_loans_view),
+    path("students/<str:student_number>/history/", student_history_view),
+
+    path("transactions/return/", transactions_return_view),
+    path("fines/<int:fine_id>/", fine_patch_view),
+
     path("users/", users_create_view),
     path("settings/", system_settings_view),
 ]
