@@ -64,6 +64,15 @@ def _fine_payload(fine):
         "waived_reason": getattr(fine, "waived_reason", None),
     }
 
+def _note_payload(note):
+    admin = note.created_by
+    admin_name = (f"{admin.first_name} {admin.last_name}".strip() if admin else "") or (admin.username if admin else "")
+    return {
+        "noteId": note.id,
+        "note": note.note,
+        "createdAt": note.created_at.isoformat() if note.created_at else None,
+        "adminName": admin_name,
+    }
 
 def _active_borrow_block(user):
     now = timezone.now()
@@ -418,12 +427,16 @@ def student_detail_view(request, student_number):
     return Response(_student_payload(student), status=status.HTTP_200_OK)
 
 
-@api_view(["POST"])
+@api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated, IsAdminUser])
 def student_fines_view(request, student_number):
     student = _resolve_student(student_number)
     if not student:
         return Response({"detail": "Student not found"}, status=status.HTTP_404_NOT_FOUND)
+
+    if request.method == "GET":
+        fines = Fine.objects.filter(user=student).order_by("-created_at", "-id")
+        return Response([_fine_payload(f) for f in fines], status=status.HTTP_200_OK)    
 
     amount = _parse_amount(request.data.get("amount"))
     if amount is None:
@@ -465,13 +478,21 @@ def student_fines_view(request, student_number):
     )
 
 
-@api_view(["POST"])
+@api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated, IsAdminUser])
 def student_notes_view(request, student_number):
     student = _resolve_student(student_number)
     if not student:
         return Response({"detail": "Student not found"}, status=status.HTTP_404_NOT_FOUND)
 
+    if request.method == "GET":
+        notes = (
+            StudentAdminNote.objects.filter(user=student)
+            .select_related("created_by")
+            .order_by("-created_at", "-id")
+        )
+        return Response([_note_payload(n) for n in notes], status=status.HTTP_200_OK)
+        
     note_text = (request.data.get("note") or "").strip()
     if not note_text:
         return Response({"detail": "note is required"}, status=status.HTTP_400_BAD_REQUEST)
@@ -666,4 +687,3 @@ def admin_loans(request):
     return Response({
         "data": data
     })
-    
