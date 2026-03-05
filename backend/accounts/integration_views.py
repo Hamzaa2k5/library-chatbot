@@ -642,3 +642,28 @@ def system_settings_view(request):
         reason="Updated via /api/settings endpoint",
     )
     return Response(_settings_payload(row), status=status.HTTP_200_OK)
+
+@api_view(["GET"])
+@permission_classes([IsAdminUser])
+def admin_loans(request):
+    """
+    Admin endpoint to list all loans.
+    Supports optional query filters.
+    """
+    loans = Loan.objects.all().order_by("-borrowed_at")
+
+    book_id = request.GET.get("bookId")
+    student_id = request.GET.get("studentId")
+
+    if book_id:
+        loans = loans.filter(book_id=book_id)
+
+    if student_id:
+        loans = loans.filter(user_id=student_id)
+
+    data = [_loan_payload(loan) for loan in loans]
+
+    return Response({
+        "data": data
+    })
+    
