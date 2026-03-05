@@ -13,6 +13,8 @@ from rest_framework.response import Response
 from catalog.audit import audit_create, audit_delete, audit_link_copy, audit_update
 from catalog.models import AuditLog, Book, BookCopy
 from fines.models import Fine
+from circulation.models import Loan
+from circulation.services import return_loan
 
 from .models import BorrowBlock, Profile, StudentAdminNote, SystemSetting
 
