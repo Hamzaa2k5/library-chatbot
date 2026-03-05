@@ -4,3 +4,6 @@ joblib
 fastapi
 uvicorn
 requests
+pydantic
+pytest
+httpx

@@ -1,0 +1,32 @@
+{
+  "model_version": "v1",
+  "trained_at_utc": "2026-03-03T22:12:57.516678+00:00",
+  "train_rows": 232,
+  "val_rows": 59,
+  "train_intent_counts": {
+    "check_availability_stock": 31,
+    "help_faq": 31,
+    "account_status": 29,
+    "renewal_request": 29,
+    "search_catalog": 29,
+    "book_update_request": 27,
+    "greeting": 20,
+    "fallback": 18,
+    "recommendation_request": 18
+  },
+  "val_intent_counts": {
+    "help_faq": 8,
+    "check_availability_stock": 8,
+    "renewal_request": 8,
+    "search_catalog": 7,
+    "account_status": 7,
+    "book_update_request": 7,
+    "greeting": 5,
+    "fallback": 5,
+    "recommendation_request": 4
+  },
+  "pipeline": {
+    "vectorizer": "TfidfVectorizer(ngram_range=(1, 2))",
+    "classifier": "LogisticRegression(max_iter=1000, random_state=42)"
+  }
+}
