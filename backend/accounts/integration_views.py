@@ -13,9 +13,66 @@ from rest_framework.response import Response
 from catalog.audit import audit_create, audit_delete, audit_link_copy, audit_update
 from catalog.models import AuditLog, Book, BookCopy
 from fines.models import Fine
+from circulation.models import Loan
+from circulation.services import return_loan
 
 from .models import BorrowBlock, Profile, StudentAdminNote, SystemSetting
 
+
+def _loan_payload(loan):
+    
+    return {
+        # camelCase 
+        "transactionId": loan.id,
+        "bookId": loan.book_id,
+        "studentId": loan.user_id,
+        "borrowedAt": loan.borrowed_at.isoformat() if loan.borrowed_at else None,
+        "dueDate": loan.due_at.isoformat() if loan.due_at else None,
+        "returnedAt": loan.returned_at.isoformat() if loan.returned_at else None,
+        "status": "RETURNED" if loan.returned_at else "ACTIVE",
+
+        # snake_case 
+        "loan_id": loan.id,
+        "book_id": loan.book_id,
+        "user_id": loan.user_id,
+        "borrowed_at": loan.borrowed_at,
+        "due_at": loan.due_at,
+        "returned_at": loan.returned_at,
+    }
+
+
+def _fine_payload(fine):
+    
+    status_value = "WAIVED" if fine.waived else ("PAID" if fine.paid else "UNPAID")
+
+    return {
+        # camelCase (frontend expected)
+        "fineId": fine.id,
+        "amount": str(fine.amount),
+        "currency": "AED",
+        "reason": fine.reason or "",
+        "status": status_value,
+        "createdAt": fine.created_at.isoformat() if fine.created_at else None,
+        "waivedReason": getattr(fine, "waived_reason", "") or "",
+
+        # snake_case 
+        "fine_id": fine.id,
+        "user_id": fine.user_id,
+        "amount_raw": fine.amount,
+        "paid": fine.paid,
+        "waived": fine.waived,
+        "waived_reason": getattr(fine, "waived_reason", None),
+    }
+
+def _note_payload(note):
+    admin = note.created_by
+    admin_name = (f"{admin.first_name} {admin.last_name}".strip() if admin else "") or (admin.username if admin else "")
+    return {
+        "noteId": note.id,
+        "note": note.note,
+        "createdAt": note.created_at.isoformat() if note.created_at else None,
+        "adminName": admin_name,
+    }
 
 def _active_borrow_block(user):
     now = timezone.now()
@@ -370,12 +427,16 @@ def student_detail_view(request, student_number):
     return Response(_student_payload(student), status=status.HTTP_200_OK)
 
 
-@api_view(["POST"])
+@api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated, IsAdminUser])
 def student_fines_view(request, student_number):
     student = _resolve_student(student_number)
     if not student:
         return Response({"detail": "Student not found"}, status=status.HTTP_404_NOT_FOUND)
+
+    if request.method == "GET":
+        fines = Fine.objects.filter(user=student).order_by("-created_at", "-id")
+        return Response([_fine_payload(f) for f in fines], status=status.HTTP_200_OK)    
 
     amount = _parse_amount(request.data.get("amount"))
     if amount is None:
@@ -417,12 +478,20 @@ def student_fines_view(request, student_number):
     )
 
 
-@api_view(["POST"])
+@api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated, IsAdminUser])
 def student_notes_view(request, student_number):
     student = _resolve_student(student_number)
     if not student:
         return Response({"detail": "Student not found"}, status=status.HTTP_404_NOT_FOUND)
+
+    if request.method == "GET":
+        notes = (
+            StudentAdminNote.objects.filter(user=student)
+            .select_related("created_by")
+            .order_by("-created_at", "-id")
+        )
+        return Response([_note_payload(n) for n in notes], status=status.HTTP_200_OK)
 
     note_text = (request.data.get("note") or "").strip()
     if not note_text:
@@ -594,3 +663,135 @@ def system_settings_view(request):
         reason="Updated via /api/settings endpoint",
     )
     return Response(_settings_payload(row), status=status.HTTP_200_OK)
+
+@api_view(["GET"])
+@permission_classes([IsAdminUser])
+def admin_loans(request):
+    """
+    Admin endpoint to list all loans.
+    Supports optional query filters.
+    """
+    loans = Loan.objects.all().order_by("-borrowed_at")
+
+    book_id = request.GET.get("bookId")
+    student_id = request.GET.get("studentId")
+
+    if book_id:
+        loans = loans.filter(book_id=book_id)
+
+    if student_id:
+        loans = loans.filter(user_id=student_id)
+
+    data = [_loan_payload(loan) for loan in loans]
+
+    return Response({
+        "data": data
+    })
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated, IsAdminUser])
+def student_loans_view(request, student_number):
+    student = _resolve_student(student_number)
+    if not student:
+        return Response({"detail": "Student not found"}, status=status.HTTP_404_NOT_FOUND)
+
+    status_filter = (request.query_params.get("status") or "").strip().upper()
+
+    loans = (
+        Loan.objects.filter(user=student)
+        .select_related("copy", "copy__book")
+        .order_by("-borrowed_at", "-id")
+    )
+
+    if status_filter == "ACTIVE":
+        loans = loans.filter(returned_at__isnull=True)
+
+    if status_filter == "RETURNED":
+        loans = loans.filter(returned_at__isnull=False)
+
+    results = [_loan_payload(loan) for loan in loans]
+
+    return Response(results, status=status.HTTP_200_OK)
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated, IsAdminUser])
+def student_history_view(request, student_number):
+    student = _resolve_student(student_number)
+    if not student:
+        return Response({"detail": "Student not found"}, status=status.HTTP_404_NOT_FOUND)
+
+    loans = (
+        Loan.objects.filter(user=student)
+        .select_related("copy", "copy__book")
+        .order_by("-borrowed_at", "-id")
+    )
+
+    results = []
+    for loan in loans:
+        book = loan.copy.book
+        results.append({
+            "bookId": book.id,
+            "title": book.title,
+            "issuedAt": loan.borrowed_at.isoformat() if loan.borrowed_at else None,
+            "returnedAt": loan.returned_at.isoformat() if loan.returned_at else None,
+            "status": "RETURNED" if loan.returned_at else "ACTIVE",
+        })
+
+    return Response(results, status=status.HTTP_200_OK)
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated, IsAdminUser])
+def transactions_return_view(request):
+    tx_id = request.data.get("transactionId")
+    try:
+        loan_id = int(tx_id)
+    except (TypeError, ValueError):
+        return Response({"detail": "transactionId must be an integer"}, status=status.HTTP_400_BAD_REQUEST)
+
+    try:
+        loan, changed = return_loan(loan_id=loan_id, actor=request.user)
+    except ValueError as e:
+        if str(e) == "loan_not_found":
+            return Response({"detail": "Loan not found"}, status=status.HTTP_404_NOT_FOUND)
+        return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+    # Minimal frontend-friendly response
+    return Response(
+        {
+            "transactionId": loan.id,
+            "status": "RETURNED" if loan.returned_at else "ACTIVE",
+            "returnedAt": loan.returned_at.isoformat() if loan.returned_at else None,
+            "changed": changed,
+        },
+        status=status.HTTP_200_OK,
+    )
+
+@api_view(["PATCH"])
+@permission_classes([IsAuthenticated, IsAdminUser])
+def fine_patch_view(request, fine_id: int):
+    fine = Fine.objects.filter(id=fine_id).first()
+    if not fine:
+        return Response({"detail": "Fine not found"}, status=status.HTTP_404_NOT_FOUND)
+
+    requested_status = (request.data.get("status") or "").strip().upper()
+    if requested_status != "PAID":
+        return Response({"detail": "status must be PAID"}, status=status.HTTP_400_BAD_REQUEST)
+
+    if fine.waived:
+        return Response({"detail": "Cannot pay a waived fine"}, status=status.HTTP_400_BAD_REQUEST)
+
+    before = {"paid": fine.paid, "waived": fine.waived}
+    fine.paid = True
+    fine.save(update_fields=["paid"])
+
+    AuditLog.objects.create(
+        actor=request.user,
+        action=AuditLog.Action.UPDATE,
+        target_model="Fine",
+        target_pk=str(fine.id),
+        before=before,
+        after={"paid": fine.paid, "waived": fine.waived},
+        reason="Fine marked PAID via /api/fines endpoint",
+    )
+
+    return Response(_fine_payload(fine), status=status.HTTP_200_OK)
