@@ -415,6 +415,69 @@
     }
   }
 
+  async function handleEventsPage() {
+    const eventsList = document.getElementById("eventsUpcomingList");
+    const eventsEmpty = document.getElementById("eventsUpcomingEmpty");
+    const newsGrid = document.getElementById("eventsNewsGrid");
+    const newsEmpty = document.getElementById("eventsNewsEmpty");
+    if (!eventsList && !newsGrid) return;
+
+    const res = await client.apiFetch("/api/events-news/", { method: "GET" });
+    if (!res.ok) {
+      eventsEmpty?.classList.remove("d-none");
+      newsEmpty?.classList.remove("d-none");
+      return;
+    }
+
+    const payload = await res.json().catch(() => ({}));
+    const events = Array.isArray(payload.upcomingEvents) ? payload.upcomingEvents : [];
+    const news = Array.isArray(payload.news) ? payload.news : [];
+
+    if (eventsList) {
+      eventsList.innerHTML = "";
+      if (events.length === 0) {
+        eventsEmpty?.classList.remove("d-none");
+      } else {
+        eventsEmpty?.classList.add("d-none");
+        events.forEach((event) => {
+          const item = document.createElement("div");
+          item.className = "list-group-item";
+          item.innerHTML = `
+            <div class="fw-semibold">${event.title || "Untitled Event"}</div>
+            <div class="small text-body-secondary">
+              ${event.date ? new Date(event.date).toLocaleDateString() : "TBA"}${event.location ? ` - ${event.location}` : ""}
+            </div>
+            <div class="small mt-1">${event.summary || ""}</div>
+          `;
+          eventsList.appendChild(item);
+        });
+      }
+    }
+
+    if (newsGrid) {
+      newsGrid.innerHTML = "";
+      if (news.length === 0) {
+        newsEmpty?.classList.remove("d-none");
+      } else {
+        newsEmpty?.classList.add("d-none");
+        news.forEach((item) => {
+          const col = document.createElement("div");
+          col.className = "col-md-6";
+          col.innerHTML = `
+            <article class="card h-100 shadow-sm">
+              <div class="card-body">
+                <h2 class="h6">${item.title || "Untitled News"}</h2>
+                <p class="small text-body-secondary mb-2">${item.publishedAt ? new Date(item.publishedAt).toLocaleDateString() : ""}</p>
+                <p class="mb-0">${item.summary || ""}</p>
+              </div>
+            </article>
+          `;
+          newsGrid.appendChild(col);
+        });
+      }
+    }
+  }
+
   function renderStudentDashboard(data, profile) {
     const profileName = document.getElementById("profileName");
     const profileEmail = document.getElementById("profileEmail");
@@ -573,6 +636,7 @@
     await handleAdminLogin();
     await handleHomeData();
     await handleCollectionsPage();
+    await handleEventsPage();
     await handleUserDashboard();
   })();
 });

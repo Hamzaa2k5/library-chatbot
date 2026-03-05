@@ -17,6 +17,14 @@
   2. `python backend/manage.py migrate`
   3. run smoke tests and role checks
 
+## 2.1) Demo bootstrap (Milestone 3)
+- Seed command: `python backend/scripts/seed_full_demo_data.py`
+- Default temporary portal login (admin role):
+  - email: `21749892@student.curtin.edu.au`
+  - password: `Apply@2024`
+- Override for alternate demo credentials:
+  - PowerShell: `$env:DEMO_PORTAL_EMAIL='...'; $env:DEMO_PORTAL_PASSWORD='...'; python backend/scripts/seed_full_demo_data.py`
+
 ## 3) Staging deploy
 - Deploy backend + frontend to staging domain
 - Validate health/docs:

@@ -118,6 +118,17 @@ def ensure_fine(user, amount, reason, loan=None):
 
 def main():
     branch, _ = Branch.objects.get_or_create(name="Dubai Main Branch")
+    demo_portal_password = os.getenv("DEMO_PORTAL_PASSWORD", "Apply@2024")
+
+    # Primary demo login requested for milestone demos.
+    demo_portal_user = ensure_user(
+        username=os.getenv("DEMO_PORTAL_USERNAME", "21749892"),
+        password=demo_portal_password,
+        email=os.getenv("DEMO_PORTAL_EMAIL", "21749892@student.curtin.edu.au"),
+        first_name="Arham",
+        last_name="Demo",
+        role=Profile.Role.ADMIN,
+    )
 
     admin = ensure_user(
         username=os.getenv("DEMO_ADMIN_USERNAME", "admin_frontend_live"),
@@ -146,32 +157,33 @@ def main():
         role=Profile.Role.STUDENT,
     )
 
-    _, copy_available = ensure_book_with_copy(
-        title="Operating Systems Concepts",
-        author="Silberschatz",
-        isbn="9781119456339",
-        barcode="DBX-OS-001",
-        status=BookCopy.Status.ON_SHELF,
-        branch=branch,
-    )
+    demo_books = [
+        ("Operating Systems Concepts", "Silberschatz", "9781119456339", "DBX-OS-001", BookCopy.Status.ON_SHELF),
+        ("Database System Concepts", "Korth", "9780073523323", "DBX-DB-001", BookCopy.Status.LOANED),
+        ("Computer Networks", "Tanenbaum", "9780133594140", "DBX-NET-001", BookCopy.Status.ON_SHELF),
+        ("Clean Code", "Robert C. Martin", "9780132350884", "DBX-CC-001", BookCopy.Status.ON_SHELF),
+        ("Design Patterns", "Erich Gamma", "9780201633610", "DBX-DP-001", BookCopy.Status.ON_SHELF),
+        ("Introduction to Algorithms", "Cormen", "9780262046305", "DBX-ALG-001", BookCopy.Status.ON_SHELF),
+        ("The Pragmatic Programmer", "Andrew Hunt", "9780135957059", "DBX-PP-001", BookCopy.Status.ON_SHELF),
+        ("Computer Security", "Stallings", "9780134794105", "DBX-SEC-001", BookCopy.Status.ON_SHELF),
+    ]
 
-    book_loaned, copy_loaned = ensure_book_with_copy(
-        title="Database System Concepts",
-        author="Korth",
-        isbn="9780073523323",
-        barcode="DBX-DB-001",
-        status=BookCopy.Status.LOANED,
-        branch=branch,
-    )
+    seeded = []
+    for title, author, isbn, barcode, status in demo_books:
+        seeded.append(
+            ensure_book_with_copy(
+                title=title,
+                author=author,
+                isbn=isbn,
+                barcode=barcode,
+                status=status,
+                branch=branch,
+            )
+        )
 
-    book_hold, _ = ensure_book_with_copy(
-        title="Computer Networks",
-        author="Tanenbaum",
-        isbn="9780133594140",
-        barcode="DBX-NET-001",
-        status=BookCopy.Status.ON_SHELF,
-        branch=branch,
-    )
+    copy_available = seeded[0][1]
+    book_loaned, copy_loaned = seeded[1]
+    book_hold = seeded[2][0]
 
     open_loan = ensure_open_loan(student, copy_loaned, due_days=-2)
     ensure_hold(student, book_hold, Hold.Status.QUEUED)
@@ -182,6 +194,7 @@ def main():
     copy_available.save(update_fields=["status", "updated_at"])
 
     print("Demo seed complete")
+    print(f"Portal demo login: {demo_portal_user.email} / {demo_portal_password}")
     print(f"Admin: {admin.username} / AdminPass123")
     print(f"Librarian: {librarian.username} / LibrarianPass123")
     print(f"Student: {student.username} / StudentPass123")

@@ -45,64 +45,17 @@
       <aside class="col-lg-4">
         <div class="card shadow-sm">
           <div class="card-header bg-body fw-semibold">Upcoming Events</div>
-          <div class="list-group list-group-flush">
-            <div class="list-group-item">
-              <div class="fw-semibold">Research Workshop</div>
-              <div class="small text-body-secondary">March 10, 2026 - Academic Writing Lab</div>
-            </div>
-            <div class="list-group-item">
-              <div class="fw-semibold">Library Orientation</div>
-              <div class="small text-body-secondary">March 13, 2026 - New Students</div>
-            </div>
-            <div class="list-group-item">
-              <div class="fw-semibold">Digital Resources Training</div>
-              <div class="small text-body-secondary">March 18, 2026 - Online Databases</div>
-            </div>
+          <div id="eventsUpcomingList" class="list-group list-group-flush"></div>
+          <div id="eventsUpcomingEmpty" class="list-group-item text-body-secondary small d-none">
+            No upcoming events available.
           </div>
         </div>
       </aside>
 
       <section class="col-lg-8">
-        <div class="row g-3">
-          <div class="col-md-6">
-            <article class="card h-100 shadow-sm">
-              <div class="card-body">
-                <h2 class="h6">New Database Collection Available</h2>
-                <p class="small text-body-secondary mb-2">February 20, 2026</p>
-                <p class="mb-0">Access is now available to an expanded collection of peer-reviewed journals.</p>
-              </div>
-            </article>
-          </div>
-
-          <div class="col-md-6">
-            <article class="card h-100 shadow-sm">
-              <div class="card-body">
-                <h2 class="h6">Extended Library Hours During Exams</h2>
-                <p class="small text-body-secondary mb-2">February 18, 2026</p>
-                <p class="mb-0">Opening hours are extended to support study sessions during the exam period.</p>
-              </div>
-            </article>
-          </div>
-
-          <div class="col-md-6">
-            <article class="card h-100 shadow-sm">
-              <div class="card-body">
-                <h2 class="h6">Library Service Excellence Award</h2>
-                <p class="small text-body-secondary mb-2">February 15, 2026</p>
-                <p class="mb-0">The library team was recognized for student support and service innovation.</p>
-              </div>
-            </article>
-          </div>
-
-          <div class="col-md-6">
-            <article class="card h-100 shadow-sm">
-              <div class="card-body">
-                <h2 class="h6">Study Space Expansion</h2>
-                <p class="small text-body-secondary mb-2">February 12, 2026</p>
-                <p class="mb-0">New quiet study desks and group workspaces are now available on level 2.</p>
-              </div>
-            </article>
-          </div>
+        <div id="eventsNewsGrid" class="row g-3"></div>
+        <div id="eventsNewsEmpty" class="text-body-secondary small d-none">
+          No news updates available.
         </div>
       </section>
     </div>

@@ -3,7 +3,7 @@
 // In deployed environments, default API is same-origin.
 (function () {
   const host = window.location.hostname;
-  const isLocal = host === "127.0.0.1" || host === "localhost";
+  const isLocal = !host || host === "127.0.0.1" || host === "localhost";
   const defaultApiBase = isLocal ? "http://127.0.0.1:8000" : window.location.origin;
 
   const existing = window.APP_CONFIG || {};

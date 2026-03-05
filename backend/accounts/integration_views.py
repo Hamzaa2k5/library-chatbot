@@ -7,7 +7,7 @@ from django.db.models import Count, Q, Sum
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAdminUser, IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 
 from catalog.audit import audit_create, audit_delete, audit_link_copy, audit_update
@@ -17,6 +17,57 @@ from circulation.models import Loan
 from circulation.services import return_loan
 
 from .models import BorrowBlock, Profile, StudentAdminNote, SystemSetting
+
+DEMO_UPCOMING_EVENTS = [
+    {
+        "id": "evt-research-workshop",
+        "title": "Research Workshop",
+        "date": "2026-03-10",
+        "location": "Academic Writing Lab",
+        "summary": "Practical guidance on citations, sources, and publication workflows.",
+    },
+    {
+        "id": "evt-library-orientation",
+        "title": "Library Orientation",
+        "date": "2026-03-13",
+        "location": "Main Library Hall",
+        "summary": "Onboarding session for borrowing, digital resources, and help channels.",
+    },
+    {
+        "id": "evt-digital-resources",
+        "title": "Digital Resources Training",
+        "date": "2026-03-18",
+        "location": "Online Databases Lab",
+        "summary": "Hands-on walkthrough for journal portals and research databases.",
+    },
+]
+
+DEMO_NEWS_ITEMS = [
+    {
+        "id": "news-db-collection",
+        "title": "New Database Collection Available",
+        "publishedAt": "2026-02-20",
+        "summary": "Expanded access to peer-reviewed journals and indexed conference papers.",
+    },
+    {
+        "id": "news-extended-hours",
+        "title": "Extended Library Hours During Exams",
+        "publishedAt": "2026-02-18",
+        "summary": "Library opening hours have been extended for exam preparation.",
+    },
+    {
+        "id": "news-service-award",
+        "title": "Library Service Excellence Award",
+        "publishedAt": "2026-02-15",
+        "summary": "Library staff received recognition for student support outcomes.",
+    },
+    {
+        "id": "news-study-space",
+        "title": "Study Space Expansion",
+        "publishedAt": "2026-02-12",
+        "summary": "New quiet study desks and collaborative zones are now available.",
+    },
+]
 
 
 def _loan_payload(loan):
@@ -796,3 +847,16 @@ def fine_patch_view(request, fine_id: int):
     )
 
     return Response(_fine_payload(fine), status=status.HTTP_200_OK)
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def events_news_feed_view(request):
+    return Response(
+        {
+            "generatedAt": timezone.now().isoformat(),
+            "upcomingEvents": DEMO_UPCOMING_EVENTS,
+            "news": DEMO_NEWS_ITEMS,
+        },
+        status=status.HTTP_200_OK,
+    )
