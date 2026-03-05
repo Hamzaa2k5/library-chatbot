@@ -19,6 +19,28 @@ from circulation.services import return_loan
 from .models import BorrowBlock, Profile, StudentAdminNote, SystemSetting
 
 
+def _loan_payload(loan):
+    return {
+        "loan_id": loan.id,
+        "book_id": loan.book_id,
+        "user_id": loan.user_id,
+        "borrowed_at": loan.borrowed_at,
+        "due_at": loan.due_at,
+        "returned_at": loan.returned_at,
+    }
+
+
+def _fine_payload(fine):
+    return {
+        "fine_id": fine.id,
+        "user_id": fine.user_id,
+        "amount": fine.amount,
+        "paid": fine.paid,
+        "waived": fine.waived,
+        "waived_reason": fine.waived_reason,
+    }
+
+
 def _active_borrow_block(user):
     now = timezone.now()
     return (
