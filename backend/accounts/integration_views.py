@@ -738,3 +738,31 @@ def student_history_view(request, student_number):
         })
 
     return Response(results, status=status.HTTP_200_OK)
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated, IsAdminUser])
+def transactions_return_view(request):
+    tx_id = request.data.get("transactionId")
+    try:
+        loan_id = int(tx_id)
+    except (TypeError, ValueError):
+        return Response({"detail": "transactionId must be an integer"}, status=status.HTTP_400_BAD_REQUEST)
+
+    try:
+        loan, changed = return_loan(loan_id=loan_id, actor=request.user)
+    except ValueError as e:
+        if str(e) == "loan_not_found":
+            return Response({"detail": "Loan not found"}, status=status.HTTP_404_NOT_FOUND)
+        return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+    # Minimal frontend-friendly response
+    return Response(
+        {
+            "transactionId": loan.id,
+            "status": "RETURNED" if loan.returned_at else "ACTIVE",
+            "returnedAt": loan.returned_at.isoformat() if loan.returned_at else None,
+            "changed": changed,
+        },
+        status=status.HTTP_200_OK,
+    )
+    
