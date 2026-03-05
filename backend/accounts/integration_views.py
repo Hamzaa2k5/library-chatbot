@@ -20,23 +20,24 @@ from .models import BorrowBlock, Profile, StudentAdminNote, SystemSetting
 
 
 def _loan_payload(loan):
-    
+    book_id = loan.copy.book_id if loan.copy_id else None
+
     return {
         # camelCase 
         "transactionId": loan.id,
-        "bookId": loan.book_id,
+        "bookId": book_id,
         "studentId": loan.user_id,
         "borrowedAt": loan.borrowed_at.isoformat() if loan.borrowed_at else None,
-        "dueDate": loan.due_at.isoformat() if loan.due_at else None,
+        "dueDate": loan.due_date.isoformat() if loan.due_date else None,
         "returnedAt": loan.returned_at.isoformat() if loan.returned_at else None,
         "status": "RETURNED" if loan.returned_at else "ACTIVE",
 
         # snake_case 
         "loan_id": loan.id,
-        "book_id": loan.book_id,
+        "book_id": book_id,
         "user_id": loan.user_id,
         "borrowed_at": loan.borrowed_at,
-        "due_at": loan.due_at,
+        "due_date": loan.due_date,
         "returned_at": loan.returned_at,
     }
 
@@ -677,7 +678,7 @@ def admin_loans(request):
     student_id = request.GET.get("studentId")
 
     if book_id:
-        loans = loans.filter(book_id=book_id)
+        loans = loans.filter(copy__book_id=book_id)
 
     if student_id:
         loans = loans.filter(user_id=student_id)
