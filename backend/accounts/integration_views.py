@@ -765,4 +765,33 @@ def transactions_return_view(request):
         },
         status=status.HTTP_200_OK,
     )
-    
+
+@api_view(["PATCH"])
+@permission_classes([IsAuthenticated, IsAdminUser])
+def fine_patch_view(request, fine_id: int):
+    fine = Fine.objects.filter(id=fine_id).first()
+    if not fine:
+        return Response({"detail": "Fine not found"}, status=status.HTTP_404_NOT_FOUND)
+
+    requested_status = (request.data.get("status") or "").strip().upper()
+    if requested_status != "PAID":
+        return Response({"detail": "status must be PAID"}, status=status.HTTP_400_BAD_REQUEST)
+
+    if fine.waived:
+        return Response({"detail": "Cannot pay a waived fine"}, status=status.HTTP_400_BAD_REQUEST)
+
+    before = {"paid": fine.paid, "waived": fine.waived}
+    fine.paid = True
+    fine.save(update_fields=["paid"])
+
+    AuditLog.objects.create(
+        actor=request.user,
+        action=AuditLog.Action.UPDATE,
+        target_model="Fine",
+        target_pk=str(fine.id),
+        before=before,
+        after={"paid": fine.paid, "waived": fine.waived},
+        reason="Fine marked PAID via /api/fines endpoint",
+    )
+
+    return Response(_fine_payload(fine), status=status.HTTP_200_OK)
