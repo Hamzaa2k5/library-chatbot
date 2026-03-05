@@ -8,3 +8,11 @@ data/val.csv
 
 models/*.joblib
 models/*.pkl
+models/*.json
+models/*.csv
+
+!models/intent_model_v1.joblib
+!models/label_map_v1.json
+!models/metrics_v1.json
+!models/training_metadata_v1.json
+!models/confusion_matrix_v1.csv
