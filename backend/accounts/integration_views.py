@@ -20,7 +20,18 @@ from .models import BorrowBlock, Profile, StudentAdminNote, SystemSetting
 
 
 def _loan_payload(loan):
+    
     return {
+        # camelCase 
+        "transactionId": loan.id,
+        "bookId": loan.book_id,
+        "studentId": loan.user_id,
+        "borrowedAt": loan.borrowed_at.isoformat() if loan.borrowed_at else None,
+        "dueDate": loan.due_at.isoformat() if loan.due_at else None,
+        "returnedAt": loan.returned_at.isoformat() if loan.returned_at else None,
+        "status": "RETURNED" if loan.returned_at else "ACTIVE",
+
+        # snake_case 
         "loan_id": loan.id,
         "book_id": loan.book_id,
         "user_id": loan.user_id,
@@ -31,13 +42,26 @@ def _loan_payload(loan):
 
 
 def _fine_payload(fine):
+    
+    status_value = "WAIVED" if fine.waived else ("PAID" if fine.paid else "UNPAID")
+
     return {
+        # camelCase (frontend expected)
+        "fineId": fine.id,
+        "amount": str(fine.amount),
+        "currency": "AED",
+        "reason": fine.reason or "",
+        "status": status_value,
+        "createdAt": fine.created_at.isoformat() if fine.created_at else None,
+        "waivedReason": getattr(fine, "waived_reason", "") or "",
+
+        # snake_case 
         "fine_id": fine.id,
         "user_id": fine.user_id,
-        "amount": fine.amount,
+        "amount_raw": fine.amount,
         "paid": fine.paid,
         "waived": fine.waived,
-        "waived_reason": fine.waived_reason,
+        "waived_reason": getattr(fine, "waived_reason", None),
     }
 
 
