@@ -712,4 +712,29 @@ def student_loans_view(request, student_number):
     results = [_loan_payload(loan) for loan in loans]
 
     return Response(results, status=status.HTTP_200_OK)
-    
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated, IsAdminUser])
+def student_history_view(request, student_number):
+    student = _resolve_student(student_number)
+    if not student:
+        return Response({"detail": "Student not found"}, status=status.HTTP_404_NOT_FOUND)
+
+    loans = (
+        Loan.objects.filter(user=student)
+        .select_related("copy", "copy__book")
+        .order_by("-borrowed_at", "-id")
+    )
+
+    results = []
+    for loan in loans:
+        book = loan.copy.book
+        results.append({
+            "bookId": book.id,
+            "title": book.title,
+            "issuedAt": loan.borrowed_at.isoformat() if loan.borrowed_at else None,
+            "returnedAt": loan.returned_at.isoformat() if loan.returned_at else None,
+            "status": "RETURNED" if loan.returned_at else "ACTIVE",
+        })
+
+    return Response(results, status=status.HTTP_200_OK)
