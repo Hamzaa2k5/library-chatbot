@@ -1,0 +1,87 @@
+﻿# API Contract Freeze (Frontend Integration)
+
+Contract version: `v1.0-m3`
+Frozen on: `2026-03-03`
+Applies to branch baseline: `feature/arham-m3-shrey-integration`
+
+## Auth
+- `POST /api/auth/login/`
+  - Request: `{ "username": string, "password": string }`
+  - 200: `{ "access": string, "refresh": string }`
+  - 401: invalid credentials
+- `POST /api/auth/refresh/`
+  - Request: `{ "refresh": string }`
+  - 200: `{ "access": string }`
+  - 401: invalid/expired refresh token
+- `GET /api/me/`
+  - 200: `{ id, username, email, first_name, last_name, role }`
+  - 401: missing/invalid bearer token
+
+## Admin Dashboard Contract
+- `GET /api/books/`
+  - Query: `q`, `status`
+  - 200: `[{ id, title, author, status }]`
+- `POST /api/books/`
+  - Request: `{ title, author, status? }`
+  - 201: `{ id, title, author, status }`
+  - 400: missing required fields
+- `GET /api/books/{id|B{id}|#B{id}}/`
+  - 200: `{ id, title, author, status }`
+  - 404: not found/invalid token
+- `PATCH/PUT /api/books/{id|B{id}|#B{id}}/`
+  - 200: `{ id, title, author, status }`
+  - 400: blank/invalid payload
+  - 404: not found
+- `DELETE /api/books/{id|B{id}|#B{id}}/`
+  - 204: deleted
+  - 404: not found
+
+- `GET /api/students/{studentNumber}/`
+  - 200: `{ studentNumber, fullName, email, status, unpaidFines, ... }`
+  - 404: student not found
+- `PATCH /api/students/{studentNumber}/`
+  - Request: `{ "status": "ACTIVE" | "SUSPENDED" }`
+  - 200: updated student payload
+  - 400: invalid status
+  - 404: student not found
+- `POST /api/students/{studentNumber}/fines/`
+  - Request: `{ amount, currency?, reason?, comment? }`
+  - 201: `{ id, studentNumber, amount, currency, reason, comment, createdAt }`
+  - 400: amount invalid
+  - 404: student not found
+- `POST /api/students/{studentNumber}/notes/`
+  - Request: `{ note }`
+  - 201: `{ id, studentNumber, note, adminId, createdAt }`
+  - 400: note missing
+  - 404: student not found
+
+- `POST /api/users/`
+  - Request: `{ fullName, email, role?, username?, password? }`
+  - 201: `{ id, username, email, fullName, role, isStaff, temporaryPassword? }`
+  - 400: validation conflict/invalid role/password/email
+- `GET /api/settings/`
+  - 200: `{ id, libraryName, overdueDaysLimit, updatedAt, updatedBy }`
+- `PATCH /api/settings/`
+  - Request: `{ libraryName?, overdueDaysLimit? }`
+  - 200: updated settings payload
+  - 400: invalid/blank/out-of-range
+
+## Role and Permission Contract
+- Admin routes above require authenticated admin/staff token.
+- Student dashboard route: `GET /api/v1/dashboard/student/` requires auth.
+- Librarian dashboard route: `GET /api/v1/dashboard/librarian/` requires role `LIBRARIAN` or `ADMIN`.
+- Admin dashboard route: `GET /api/v1/dashboard/admin/` requires role `ADMIN`.
+
+## Edge Status Behavior (locked)
+- Unauthorized: `401`
+- Forbidden by role: `403`
+- Not found: `404`
+- Validation errors/policy errors: `400`
+- Create success: `201`
+- Delete success: `204`
+
+## Change Policy
+Any breaking field/status change requires:
+1. contract version bump
+2. frontend update PR
+3. coordinated QA sign-off

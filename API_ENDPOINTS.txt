@@ -1,5 +1,6 @@
 LEXI Backend API Endpoints (Current)
 ====================================
+Frontend Contract Version: v1.0-m3 (frozen 2026-03-03)
 
 Base URL (local):
 http://127.0.0.1:8000

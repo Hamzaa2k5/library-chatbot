@@ -16,7 +16,17 @@ class LoginSerializer(TokenObtainPairSerializer):
         return token
     
     def validate(self, attrs):
-        """Override validate to ensure tokens are properly returned"""
+        """
+        Accept username or email in the username field.
+        Frontend login inputs allow either identity type.
+        """
+        attrs = attrs.copy()
+        identity = attrs.get(self.username_field)
+        if isinstance(identity, str) and "@" in identity:
+            user = User.objects.filter(email__iexact=identity.strip()).only("username").first()
+            if user:
+                attrs[self.username_field] = user.username
+
         data = super().validate(attrs)
         return data
 
@@ -74,7 +84,7 @@ class RegisterSerializer(serializers.Serializer):
         return value
 
     def validate_email(self, value):
-        if value and User.objects.filter(email=value).exists():
+        if value and User.objects.filter(email__iexact=value).exists():
             raise serializers.ValidationError("Email already exists.")
         return value
 
