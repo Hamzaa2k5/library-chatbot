@@ -1,335 +1,297 @@
-document.addEventListener("DOMContentLoaded", () => {
-    // ---------------- THEME ----------------
-    const root = document.documentElement;
-    const themeToggle = document.getElementById("themeToggle");
-    const themeIcon = document.getElementById("themeIcon");
-  
-    const savedTheme = localStorage.getItem("theme") || "light";
-    root.setAttribute("data-bs-theme", savedTheme);
-    setThemeIcon(savedTheme);
-  
-    themeToggle?.addEventListener("click", () => {
-      const current = root.getAttribute("data-bs-theme") || "light";
-      const next = current === "dark" ? "light" : "dark";
-      root.setAttribute("data-bs-theme", next);
-      localStorage.setItem("theme", next);
-      setThemeIcon(next);
+﻿document.addEventListener("DOMContentLoaded", () => {
+  const root = document.documentElement;
+  const themeToggle = document.getElementById("themeToggle");
+  const themeIcon = document.getElementById("themeIcon");
+
+  const config = window.APP_CONFIG || {};
+  const authMode = config.authMode || "api";
+  const client = (window.APP_CLIENT && window.APP_CLIENT.create)
+    ? window.APP_CLIENT.create()
+    : {
+        apiFetch: (path, options = {}) => fetch(`${config.apiBase || "http://127.0.0.1:8000"}${path}`, options),
+        getErrorMessage: async () => "Request failed",
+        clearSession: () => {
+          localStorage.removeItem("accessToken");
+          localStorage.removeItem("refreshToken");
+          localStorage.removeItem("currentUser");
+        },
+        getCurrentUser: () => null,
+        setTokens: () => {},
+        fetchProfile: async () => null,
+        setCurrentUser: () => {},
+        resolveRole: () => "UNKNOWN",
+        ensureRouteAccess: async () => ({ ok: true }),
+      };
+
+  function setThemeIcon(theme) {
+    if (!themeIcon) return;
+
+    if (themeIcon.tagName.toLowerCase() === "span") {
+      themeIcon.textContent = theme === "dark" ? "sun" : "moon";
+      return;
+    }
+
+    themeIcon.className = theme === "dark" ? "bi bi-sun-fill" : "bi bi-moon-fill";
+  }
+
+  const savedTheme = localStorage.getItem("theme") || "light";
+  root.setAttribute("data-bs-theme", savedTheme);
+  setThemeIcon(savedTheme);
+
+  themeToggle?.addEventListener("click", () => {
+    const current = root.getAttribute("data-bs-theme") || "light";
+    const next = current === "dark" ? "light" : "dark";
+    root.setAttribute("data-bs-theme", next);
+    localStorage.setItem("theme", next);
+    setThemeIcon(next);
+  });
+
+  function showAlert(id, msg, type) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.className = `alert alert-${type}`;
+    el.textContent = msg;
+    el.classList.remove("d-none");
+  }
+
+  function setLoginPlaceholders() {
+    const loginIdentity = document.getElementById("loginEmail");
+    if (loginIdentity && authMode === "api") {
+      loginIdentity.placeholder = "Username or email";
+    }
+
+    const adminIdentity = document.getElementById("adminEmail");
+    if (adminIdentity && authMode === "api") {
+      adminIdentity.placeholder = "Admin username or email";
+    }
+  }
+
+  function currentPageName() {
+    const parts = window.location.pathname.split("/").filter(Boolean);
+    return parts.length ? parts[parts.length - 1] : "index.html";
+  }
+
+  async function applyRouteGuard() {
+    const page = currentPageName();
+    const rules = {
+      "user-dashboard.html": {
+        requireAuth: true,
+        allowedRoles: ["STUDENT", "LIBRARIAN"],
+        redirectUnauthenticatedTo: "login.html",
+        redirectForbiddenTo: "index.html",
+        roleRedirects: {
+          ADMIN: "admin-dashboard.html",
+        },
+      },
+      "admin-dashboard.html": {
+        requireAuth: true,
+        allowedRoles: ["ADMIN"],
+        redirectUnauthenticatedTo: "admin-login.html",
+        redirectForbiddenTo: "index.html",
+      },
+    };
+
+    if (!rules[page]) return { ok: true };
+    return client.ensureRouteAccess(rules[page]);
+  }
+
+  function bindLogoutButton() {
+    const logoutBtn = document.getElementById("logoutBtn");
+    if (!logoutBtn) return;
+
+    if (client.getCurrentUser && client.getCurrentUser()) {
+      logoutBtn.classList.remove("d-none");
+    }
+
+    logoutBtn.addEventListener("click", () => {
+      client.clearSession();
+      window.location.href = "login.html";
     });
-  
-    function setThemeIcon(theme) {
-      if (!themeIcon) return;
-  
-      // if it’s a <span> (login/signup), use emoji
-      if (themeIcon.tagName.toLowerCase() === "span") {
-        themeIcon.textContent = theme === "dark" ? "☀️" : "🌙";
+  }
+
+  async function handleSignup() {
+    const form = document.getElementById("signupForm");
+    if (!form) return;
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = (document.getElementById("signupName")?.value || "").trim();
+      const email = (document.getElementById("signupEmail")?.value || "").trim().toLowerCase();
+      const password = document.getElementById("signupPassword")?.value || "";
+      const confirm = document.getElementById("signupConfirm")?.value || "";
+
+      if (password.length < 6) {
+        showAlert("signupAlert", "Password must be at least 6 characters.", "danger");
         return;
       }
-  
-      // if it’s a bootstrap icon <i> (index)
-      themeIcon.className = theme === "dark" ? "bi bi-sun-fill" : "bi bi-moon-fill";
-    }
-  
-    // ---------------- AUTH ----------------
-    const config = window.APP_CONFIG || {};
-    const API_BASE = config.apiBase || "http://127.0.0.1:8000";
-    const AUTH_MODE = config.authMode || "local";
-    const USERS_KEY = "users";
-    const storageKeys = config.storage || {};
-    const CURRENT_KEY = storageKeys.currentUser || "currentUser";
-    const ACCESS_KEY = storageKeys.accessToken || "accessToken";
-    const REFRESH_KEY = storageKeys.refreshToken || "refreshToken";
-  
-    const signupForm = document.getElementById("signupForm");
-    const loginForm = document.getElementById("loginForm");
-    const adminLoginForm = document.getElementById("adminLoginForm");
-  
-    function getUsers() {
-      try {
-        return JSON.parse(localStorage.getItem(USERS_KEY)) || [];
-      } catch {
-        return [];
-      }
-    }
-  
-    function saveUsers(users) {
-      localStorage.setItem(USERS_KEY, JSON.stringify(users));
-    }
-  
-    function showAlert(id, msg, type) {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.className = `alert alert-${type}`;
-      el.textContent = msg;
-      el.classList.remove("d-none");
-    }
 
-    function setLoginPlaceholders() {
-      const emailEl = document.getElementById("loginEmail");
-      if (!emailEl) return;
-      if (AUTH_MODE === "api") {
-        emailEl.placeholder = "Username (or email if configured)";
+      if (password !== confirm) {
+        showAlert("signupAlert", "Passwords do not match.", "danger");
+        return;
       }
 
-      const adminIdentityEl = document.getElementById("adminEmail");
-      if (adminIdentityEl && AUTH_MODE === "api") {
-        adminIdentityEl.placeholder = "Admin username or email";
+      if (authMode !== "api") {
+        showAlert("signupAlert", "API auth mode is required.", "warning");
+        return;
       }
-    }
 
-    async function refreshAccessToken() {
-      const refresh = localStorage.getItem(REFRESH_KEY);
-      if (!refresh) return null;
-      const res = await fetch(`${API_BASE}/api/auth/refresh/`, {
+      const nameParts = name.split(" ").filter(Boolean);
+      const firstName = nameParts.shift() || "";
+      const lastName = nameParts.join(" ");
+
+      const res = await client.apiFetch("/api/auth/register/", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ refresh }),
+        body: JSON.stringify({
+          username: email,
+          email,
+          password,
+          first_name: firstName,
+          last_name: lastName,
+        }),
       });
-      if (!res.ok) return null;
-      const data = await res.json();
-      if (data.access) {
-        localStorage.setItem(ACCESS_KEY, data.access);
+
+      if (!res.ok) {
+        showAlert("signupAlert", await client.getErrorMessage(res, "Signup failed."), "danger");
+        return;
       }
-      return data.access || null;
-    }
 
-    async function apiFetch(path, options = {}) {
-      const headers = options.headers || {};
-      const token = localStorage.getItem(ACCESS_KEY);
-      if (token) {
-        headers.Authorization = `Bearer ${token}`;
-      }
-      const res = await fetch(`${API_BASE}${path}`, {
-        ...options,
-        headers: {
-          "Content-Type": "application/json",
-          ...headers,
-        },
-      });
-      if (res.status !== 401 || options._retry) return res;
-      const refreshed = await refreshAccessToken();
-      if (!refreshed) return res;
-      return apiFetch(path, { ...options, _retry: true });
-    }
-
-    // ---------- SIGNUP ----------
-    if (signupForm) {
-      signupForm.addEventListener("submit", (e) => {
-        e.preventDefault();
-
-        const nameEl = document.getElementById("signupName");
-        const emailEl = document.getElementById("signupEmail");
-        const passEl = document.getElementById("signupPassword");
-        const confirmEl = document.getElementById("signupConfirm");
-  
-        const name = nameEl.value.trim();
-        const email = emailEl.value.trim().toLowerCase();
-        const pass = passEl.value;
-        const confirm = confirmEl.value;
-
-        if (AUTH_MODE === "api") {
-          const nameParts = name.split(" ");
-          const firstName = nameParts.shift() || "";
-          const lastName = nameParts.join(" ");
-          apiFetch("/api/auth/register/", {
-            method: "POST",
-            body: JSON.stringify({
-              username: email,
-              email,
-              password: pass,
-              first_name: firstName,
-              last_name: lastName,
-            }),
-          })
-            .then(async (res) => {
-              if (!res.ok) {
-                const data = await res.json().catch(() => ({}));
-                const msg =
-                  data.username?.[0] ||
-                  data.email?.[0] ||
-                  data.detail ||
-                  "Signup failed.";
-                throw new Error(msg);
-              }
-              return res.json();
-            })
-            .then(() => {
-              showAlert("signupAlert", "Account created! Redirecting to login...", "success");
-              setTimeout(() => (window.location.href = "login.html"), 900);
-            })
-            .catch((err) => {
-              showAlert("signupAlert", err.message || "Signup failed.", "danger");
-            });
-          return;
-        }
-  
-        if (pass.length < 6) {
-          showAlert("signupAlert", "Password must be at least 6 characters.", "danger");
-          return;
-        }
-  
-        if (pass !== confirm) {
-          showAlert("signupAlert", "Passwords do not match.", "danger");
-          return;
-        }
-  
-        const users = getUsers();
-  
-        if (users.some(u => u.email === email)) {
-          showAlert("signupAlert", "Email already exists. Please login.", "warning");
-          return;
-        }
-  
-        users.push({ name, email, pass });
-        saveUsers(users);
-  
-        showAlert("signupAlert", "Account created! Redirecting to login...", "success");
-        setTimeout(() => (window.location.href = "login.html"), 900);
-      });
-    }
-  
-    // ---------- LOGIN ----------
-    if (loginForm) {
-      setLoginPlaceholders();
-      loginForm.addEventListener("submit", (e) => {
-        e.preventDefault();
-
-        const emailEl = document.getElementById("loginEmail");
-        const passEl = document.getElementById("loginPassword");
-  
-        const email = emailEl.value.trim().toLowerCase();
-        const pass = passEl.value;
-  
-        if (AUTH_MODE === "api") {
-          apiFetch("/api/auth/login/", {
-            method: "POST",
-            body: JSON.stringify({
-              username: email,
-              password: pass,
-            }),
-          })
-            .then(async (res) => {
-              if (!res.ok) {
-                const data = await res.json().catch(() => ({}));
-                const msg = data.detail || "Invalid username or password.";
-                throw new Error(msg);
-              }
-              return res.json();
-            })
-            .then((data) => {
-              localStorage.setItem(ACCESS_KEY, data.access || "");
-              localStorage.setItem(REFRESH_KEY, data.refresh || "");
-              return apiFetch("/api/me/", { method: "GET" });
-            })
-            .then(async (res) => {
-              if (!res.ok) {
-                throw new Error("Login succeeded but profile fetch failed.");
-              }
-              const profile = await res.json();
-              localStorage.setItem(CURRENT_KEY, JSON.stringify(profile));
-              showAlert("loginAlert", `Welcome ${profile.username || "user"}! Redirecting...`, "success");
-              setTimeout(() => (window.location.href = "index.html"), 900);
-            })
-            .catch((err) => {
-              showAlert("loginAlert", err.message || "Login failed.", "danger");
-            });
-          return;
-        }
-
-        const users = getUsers();
-        const user = users.find(u => u.email === email && u.pass === pass);
-
-        if (!user) {
-          showAlert("loginAlert", "Invalid email or password.", "danger");
-          return;
-        }
-
-        localStorage.setItem(CURRENT_KEY, JSON.stringify(user));
-        showAlert("loginAlert", `Welcome ${user.name}! Redirecting...`, "success");
-        setTimeout(() => (window.location.href = "index.html"), 900);
-      });
-    }
-
-    if (adminLoginForm) {
-      setLoginPlaceholders();
-      adminLoginForm.addEventListener("submit", (e) => {
-        e.preventDefault();
-
-        const identityEl = document.getElementById("adminEmail");
-        const passEl = document.getElementById("adminPassword");
-        const identity = identityEl?.value?.trim() || "";
-        const pass = passEl?.value || "";
-
-        if (!identity || !pass) {
-          showAlert("adminLoginAlert", "Enter admin credentials.", "warning");
-          return;
-        }
-
-        if (AUTH_MODE !== "api") {
-          showAlert("adminLoginAlert", "Admin login requires API mode in config.js.", "warning");
-          return;
-        }
-
-        apiFetch("/api/auth/login/", {
-          method: "POST",
-          body: JSON.stringify({
-            username: identity,
-            password: pass,
-          }),
-        })
-          .then(async (res) => {
-            if (!res.ok) {
-              const data = await res.json().catch(() => ({}));
-              throw new Error(data.detail || "Invalid admin credentials.");
-            }
-            return res.json();
-          })
-          .then((tokens) => {
-            localStorage.setItem(ACCESS_KEY, tokens.access || "");
-            localStorage.setItem(REFRESH_KEY, tokens.refresh || "");
-            return Promise.all([
-              apiFetch("/api/me/", { method: "GET" }),
-              apiFetch("/api/v1/dashboard/admin/", { method: "GET" }),
-            ]);
-          })
-          .then(async ([meRes, adminDashRes]) => {
-            if (!meRes.ok) {
-              throw new Error("Login succeeded but profile fetch failed.");
-            }
-
-            if (!adminDashRes.ok) {
-              localStorage.removeItem(ACCESS_KEY);
-              localStorage.removeItem(REFRESH_KEY);
-              localStorage.removeItem(CURRENT_KEY);
-              const data = await adminDashRes.json().catch(() => ({}));
-              throw new Error(data.detail || "Admin access denied.");
-            }
-
-            const profile = await meRes.json();
-            localStorage.setItem(CURRENT_KEY, JSON.stringify(profile));
-            showAlert("adminLoginAlert", `Welcome ${profile.username || "admin"}! Redirecting...`, "success");
-            setTimeout(() => (window.location.href = "admin-dashboard.html"), 900);
-          })
-          .catch((err) => {
-            showAlert("adminLoginAlert", err.message || "Admin login failed.", "danger");
-          });
-      });
-    }
-
-    const logoutBtn = document.getElementById("logoutBtn");
-    if (logoutBtn) {
-      const current = localStorage.getItem(CURRENT_KEY);
-      if (current) {
-        logoutBtn.classList.remove("d-none");
-      }
-      logoutBtn.addEventListener("click", () => {
-        localStorage.removeItem(ACCESS_KEY);
-        localStorage.removeItem(REFRESH_KEY);
-        localStorage.removeItem(CURRENT_KEY);
+      showAlert("signupAlert", "Account created. Redirecting to login...", "success");
+      setTimeout(() => {
         window.location.href = "login.html";
+      }, 900);
+    });
+  }
+
+  function destinationByRole(role) {
+    if (role === "ADMIN") return "admin-dashboard.html";
+    if (role === "LIBRARIAN") return "user-dashboard.html";
+    return "user-dashboard.html";
+  }
+
+  async function handleLogin() {
+    const form = document.getElementById("loginForm");
+    if (!form) return;
+
+    setLoginPlaceholders();
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const identity = (document.getElementById("loginEmail")?.value || "").trim();
+      const password = document.getElementById("loginPassword")?.value || "";
+
+      if (!identity || !password) {
+        showAlert("loginAlert", "Enter credentials.", "warning");
+        return;
+      }
+
+      if (authMode !== "api") {
+        showAlert("loginAlert", "API auth mode is required.", "warning");
+        return;
+      }
+
+      const loginRes = await client.apiFetch("/api/auth/login/", {
+        method: "POST",
+        body: JSON.stringify({ username: identity, password }),
       });
+
+      if (!loginRes.ok) {
+        showAlert("loginAlert", await client.getErrorMessage(loginRes, "Invalid username or password."), "danger");
+        return;
+      }
+
+      const tokens = await loginRes.json().catch(() => ({}));
+      client.setTokens(tokens.access || "", tokens.refresh || "");
+
+      const profile = await client.fetchProfile();
+      if (!profile) {
+        client.clearSession();
+        showAlert("loginAlert", "Login succeeded but profile fetch failed.", "danger");
+        return;
+      }
+
+      const role = client.resolveRole(profile);
+      showAlert("loginAlert", `Welcome ${profile.username || "user"}. Redirecting...`, "success");
+      setTimeout(() => {
+        window.location.href = destinationByRole(role);
+      }, 900);
+    });
+  }
+
+  async function handleAdminLogin() {
+    const form = document.getElementById("adminLoginForm");
+    if (!form) return;
+
+    setLoginPlaceholders();
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const identity = (document.getElementById("adminEmail")?.value || "").trim();
+      const password = document.getElementById("adminPassword")?.value || "";
+
+      if (!identity || !password) {
+        showAlert("adminLoginAlert", "Enter admin credentials.", "warning");
+        return;
+      }
+
+      const loginRes = await client.apiFetch("/api/auth/login/", {
+        method: "POST",
+        body: JSON.stringify({ username: identity, password }),
+      });
+
+      if (!loginRes.ok) {
+        showAlert("adminLoginAlert", await client.getErrorMessage(loginRes, "Invalid admin credentials."), "danger");
+        return;
+      }
+
+      const tokens = await loginRes.json().catch(() => ({}));
+      client.setTokens(tokens.access || "", tokens.refresh || "");
+
+      const profile = await client.fetchProfile();
+      if (!profile) {
+        client.clearSession();
+        showAlert("adminLoginAlert", "Login succeeded but profile fetch failed.", "danger");
+        return;
+      }
+
+      if (client.resolveRole(profile) !== "ADMIN") {
+        client.clearSession();
+        showAlert("adminLoginAlert", "Admin access denied.", "danger");
+        return;
+      }
+
+      showAlert("adminLoginAlert", `Welcome ${profile.username || "admin"}. Redirecting...`, "success");
+      setTimeout(() => {
+        window.location.href = "admin-dashboard.html";
+      }, 900);
+    });
+  }
+
+  function renderBooks(container, books, emptyEl, maxItems = 6) {
+    if (!container) return;
+    container.innerHTML = "";
+
+    if (!Array.isArray(books) || books.length === 0) {
+      emptyEl?.classList.remove("d-none");
+      return;
     }
 
-    // ---------------- HOME INTEGRATION ----------------
+    emptyEl?.classList.add("d-none");
+    books.slice(0, maxItems).forEach((item) => {
+      const book = item.book || item;
+      const title = book.title || "Untitled";
+      const author = book.author || "Unknown";
+      const year = book.year ? ` (${book.year})` : "";
+      const card = document.createElement("div");
+      card.className = "col-md-6 col-lg-4";
+      card.innerHTML = `
+        <div class="soft-card bg-body p-3 h-100">
+          <div class="fw-semibold">${title}${year}</div>
+          <div class="text-body-secondary small">${author}</div>
+        </div>
+      `;
+      container.appendChild(card);
+    });
+  }
+
+  async function handleHomeData() {
     const searchForm = document.getElementById("homeSearchForm");
     const searchInput = document.getElementById("homeSearchInput");
     const searchResults = document.getElementById("homeSearchResults");
@@ -339,109 +301,58 @@ document.addEventListener("DOMContentLoaded", () => {
     const trendingList = document.getElementById("trendingList");
     const trendingEmpty = document.getElementById("trendingEmpty");
 
-    function clearList(container) {
-      if (container) container.innerHTML = "";
-    }
-
-    function renderBooks(container, books, emptyEl) {
-      if (!container) return;
-      clearList(container);
-      if (!books || books.length === 0) {
-        if (emptyEl) emptyEl.classList.remove("d-none");
+    async function fetchFeed(path, target, emptyEl, maxItems = 6) {
+      const res = await client.apiFetch(path, { method: "GET" });
+      if (!res.ok) {
+        emptyEl?.classList.remove("d-none");
         return;
       }
-      if (emptyEl) emptyEl.classList.add("d-none");
-      books.slice(0, 6).forEach((item) => {
-        const book = item.book || item;
-        const title = book.title || "Untitled";
-        const author = book.author || "Unknown";
-        const year = book.year ? ` (${book.year})` : "";
-        const card = document.createElement("div");
-        card.className = "col-md-6 col-lg-4";
-        card.innerHTML = `
-          <div class="soft-card bg-body p-3 h-100">
-            <div class="fw-semibold">${title}${year}</div>
-            <div class="text-body-secondary small">${author}</div>
-          </div>
-        `;
-        container.appendChild(card);
-      });
+      const data = await res.json().catch(() => ({}));
+      renderBooks(target, data.results || [], emptyEl, maxItems);
     }
 
-    function fetchNewArrivals() {
-      apiFetch("/api/v1/catalog/feeds/new-arrivals/", { method: "GET" })
-        .then((res) => res.ok ? res.json() : Promise.reject())
-        .then((data) => renderBooks(newArrivalsList, data.results || [], newArrivalsEmpty))
-        .catch(() => {
-          if (newArrivalsEmpty) newArrivalsEmpty.classList.remove("d-none");
-        });
-    }
-
-    function fetchTrending() {
-      apiFetch("/api/v1/catalog/feeds/trending/", { method: "GET" })
-        .then((res) => res.ok ? res.json() : Promise.reject())
-        .then((data) => renderBooks(trendingList, data.results || [], trendingEmpty))
-        .catch(() => {
-          if (trendingEmpty) trendingEmpty.classList.remove("d-none");
-        });
-    }
-
-    function searchCatalog(query) {
+    async function runSearch(query) {
+      if (!searchResults) return;
       if (!query) {
-        renderBooks(searchResults, [], searchEmpty);
+        searchResults.innerHTML = "";
+        searchEmpty?.classList.remove("d-none");
         return;
       }
-      const url = `/api/v1/catalog/search/?q=${encodeURIComponent(query)}`;
-      apiFetch(url, { method: "GET" })
-        .then((res) => res.ok ? res.json() : Promise.reject())
-        .then((data) => renderBooks(searchResults, data.results || [], searchEmpty))
-        .catch(() => {
-          if (searchEmpty) searchEmpty.classList.remove("d-none");
-        });
+
+      const res = await client.apiFetch(`/api/v1/catalog/search/?q=${encodeURIComponent(query)}`, { method: "GET" });
+      if (!res.ok) {
+        searchEmpty?.classList.remove("d-none");
+        return;
+      }
+
+      const data = await res.json().catch(() => ({}));
+      renderBooks(searchResults, data.results || [], searchEmpty, 6);
     }
 
     if (searchForm && searchInput && searchResults) {
       searchForm.addEventListener("submit", (e) => {
         e.preventDefault();
-        searchCatalog(searchInput.value.trim());
+        runSearch(searchInput.value.trim());
       });
     }
 
-    if (newArrivalsList) fetchNewArrivals();
-    if (trendingList) fetchTrending();
-
-    // ---------------- COLLECTIONS (SEARCH PAGE) ----------------
-    const collectionsSearchForm = document.getElementById("collectionsSearchForm");
-    const collectionsResults = document.getElementById("collectionsResults");
-    const collectionsResultsEmpty = document.getElementById("collectionsResultsEmpty");
-    const collectionsNewArrivals = document.getElementById("collectionsNewArrivals");
-    const collectionsNewArrivalsEmpty = document.getElementById("collectionsNewArrivalsEmpty");
-
-    function renderCompactBooks(container, books, emptyEl) {
-      if (!container) return;
-      clearList(container);
-      if (!books || books.length === 0) {
-        if (emptyEl) emptyEl.classList.remove("d-none");
-        return;
-      }
-      if (emptyEl) emptyEl.classList.add("d-none");
-      books.slice(0, 5).forEach((item) => {
-        const book = item.book || item;
-        const title = book.title || "Untitled";
-        const author = book.author || "Unknown";
-        const card = document.createElement("div");
-        card.className = "card mb-2";
-        card.innerHTML = `
-          <div class="card-body">
-            <div class="fw-semibold">${title}</div>
-            <div class="text-body-secondary small">${author}</div>
-          </div>
-        `;
-        container.appendChild(card);
-      });
+    if (newArrivalsList) {
+      fetchFeed("/api/v1/catalog/feeds/new-arrivals/", newArrivalsList, newArrivalsEmpty, 6);
     }
+    if (trendingList) {
+      fetchFeed("/api/v1/catalog/feeds/trending/", trendingList, trendingEmpty, 6);
+    }
+  }
 
-    function runCollectionsSearch() {
+  async function handleCollectionsPage() {
+    const form = document.getElementById("collectionsSearchForm");
+    const results = document.getElementById("collectionsResults");
+    const empty = document.getElementById("collectionsResultsEmpty");
+    const arrivals = document.getElementById("collectionsNewArrivals");
+    const arrivalsEmpty = document.getElementById("collectionsNewArrivalsEmpty");
+
+    async function runSearch() {
+      if (!results) return;
       const q = document.getElementById("collectionsQuery")?.value.trim() || "";
       const author = document.getElementById("collectionsAuthor")?.value.trim() || "";
       const year = document.getElementById("collectionsYear")?.value.trim() || "";
@@ -457,28 +368,275 @@ document.addEventListener("DOMContentLoaded", () => {
       if (format) params.set("format", format);
       if (sort) params.set("sort", sort);
 
-      apiFetch(`/api/v1/catalog/search/?${params.toString()}`, { method: "GET" })
-        .then((res) => res.ok ? res.json() : Promise.reject())
-        .then((data) => renderBooks(collectionsResults, data.results || [], collectionsResultsEmpty))
-        .catch(() => {
-          if (collectionsResultsEmpty) collectionsResultsEmpty.classList.remove("d-none");
-        });
+      const res = await client.apiFetch(`/api/v1/catalog/search/?${params.toString()}`, { method: "GET" });
+      if (!res.ok) {
+        empty?.classList.remove("d-none");
+        results.innerHTML = "";
+        return;
+      }
+
+      const data = await res.json().catch(() => ({}));
+      renderBooks(results, data.results || [], empty, 8);
     }
 
-    if (collectionsSearchForm) {
-      collectionsSearchForm.addEventListener("submit", (e) => {
+    if (form) {
+      form.addEventListener("submit", (e) => {
         e.preventDefault();
-        runCollectionsSearch();
+        runSearch();
       });
     }
 
-    if (collectionsNewArrivals) {
-      apiFetch("/api/v1/catalog/feeds/new-arrivals/", { method: "GET" })
-        .then((res) => res.ok ? res.json() : Promise.reject())
-        .then((data) => renderCompactBooks(collectionsNewArrivals, data.results || [], collectionsNewArrivalsEmpty))
-        .catch(() => {
-          if (collectionsNewArrivalsEmpty) collectionsNewArrivalsEmpty.classList.remove("d-none");
-        });
+    if (arrivals) {
+      const res = await client.apiFetch("/api/v1/catalog/feeds/new-arrivals/", { method: "GET" });
+      if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        arrivals.innerHTML = "";
+        const items = (data.results || []).slice(0, 5);
+        if (items.length === 0) {
+          arrivalsEmpty?.classList.remove("d-none");
+        } else {
+          arrivalsEmpty?.classList.add("d-none");
+          items.forEach((item) => {
+            const book = item.book || item;
+            const el = document.createElement("div");
+            el.className = "card mb-2";
+            el.innerHTML = `
+              <div class="card-body py-2">
+                <div class="fw-semibold small">${book.title || "Untitled"}</div>
+                <div class="text-body-secondary small">${book.author || "Unknown"}</div>
+              </div>
+            `;
+            arrivals.appendChild(el);
+          });
+        }
+      } else {
+        arrivalsEmpty?.classList.remove("d-none");
+      }
     }
-  });
-  
+  }
+
+  async function handleEventsPage() {
+    const eventsList = document.getElementById("eventsUpcomingList");
+    const eventsEmpty = document.getElementById("eventsUpcomingEmpty");
+    const newsGrid = document.getElementById("eventsNewsGrid");
+    const newsEmpty = document.getElementById("eventsNewsEmpty");
+    if (!eventsList && !newsGrid) return;
+
+    const res = await client.apiFetch("/api/events-news/", { method: "GET" });
+    if (!res.ok) {
+      eventsEmpty?.classList.remove("d-none");
+      newsEmpty?.classList.remove("d-none");
+      return;
+    }
+
+    const payload = await res.json().catch(() => ({}));
+    const events = Array.isArray(payload.upcomingEvents) ? payload.upcomingEvents : [];
+    const news = Array.isArray(payload.news) ? payload.news : [];
+
+    if (eventsList) {
+      eventsList.innerHTML = "";
+      if (events.length === 0) {
+        eventsEmpty?.classList.remove("d-none");
+      } else {
+        eventsEmpty?.classList.add("d-none");
+        events.forEach((event) => {
+          const item = document.createElement("div");
+          item.className = "list-group-item";
+          item.innerHTML = `
+            <div class="fw-semibold">${event.title || "Untitled Event"}</div>
+            <div class="small text-body-secondary">
+              ${event.date ? new Date(event.date).toLocaleDateString() : "TBA"}${event.location ? ` - ${event.location}` : ""}
+            </div>
+            <div class="small mt-1">${event.summary || ""}</div>
+          `;
+          eventsList.appendChild(item);
+        });
+      }
+    }
+
+    if (newsGrid) {
+      newsGrid.innerHTML = "";
+      if (news.length === 0) {
+        newsEmpty?.classList.remove("d-none");
+      } else {
+        newsEmpty?.classList.add("d-none");
+        news.forEach((item) => {
+          const col = document.createElement("div");
+          col.className = "col-md-6";
+          col.innerHTML = `
+            <article class="card h-100 shadow-sm">
+              <div class="card-body">
+                <h2 class="h6">${item.title || "Untitled News"}</h2>
+                <p class="small text-body-secondary mb-2">${item.publishedAt ? new Date(item.publishedAt).toLocaleDateString() : ""}</p>
+                <p class="mb-0">${item.summary || ""}</p>
+              </div>
+            </article>
+          `;
+          newsGrid.appendChild(col);
+        });
+      }
+    }
+  }
+
+  function renderStudentDashboard(data, profile) {
+    const profileName = document.getElementById("profileName");
+    const profileEmail = document.getElementById("profileEmail");
+    const profileUsername = document.getElementById("profileUsername");
+    const profileRole = document.getElementById("profileRole");
+    const statLoans = document.getElementById("statLoans");
+    const statHolds = document.getElementById("statHolds");
+    const statFines = document.getElementById("statFines");
+    const loansBody = document.getElementById("loansBody");
+    const holdsBody = document.getElementById("holdsBody");
+    const finesBody = document.getElementById("finesBody");
+
+    if (profileName) profileName.textContent = `${profile.first_name || ""} ${profile.last_name || ""}`.trim() || profile.username || "-";
+    if (profileEmail) profileEmail.textContent = profile.email || "-";
+    if (profileUsername) profileUsername.textContent = profile.username || "-";
+    if (profileRole) profileRole.textContent = client.resolveRole(profile);
+
+    const loans = data.loans || [];
+    const holds = data.holds || [];
+    const fines = data.fines?.items || [];
+
+    if (statLoans) statLoans.textContent = String(loans.length);
+    if (statHolds) statHolds.textContent = String(holds.length);
+    if (statFines) statFines.textContent = `${Number(data.fines?.total || 0).toFixed(2)} AED`;
+
+    if (loansBody) {
+      loansBody.innerHTML = "";
+      if (loans.length === 0) {
+        loansBody.innerHTML = `<tr><td colspan="3" class="text-body-secondary">No active loans.</td></tr>`;
+      } else {
+        loans.forEach((loan) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${loan.title || "-"}</td>
+            <td>${loan.due_date ? new Date(loan.due_date).toLocaleDateString() : "-"}</td>
+            <td>${loan.status || "-"}</td>
+          `;
+          loansBody.appendChild(tr);
+        });
+      }
+    }
+
+    if (holdsBody) {
+      holdsBody.innerHTML = "";
+      if (holds.length === 0) {
+        holdsBody.innerHTML = `<tr><td colspan="2" class="text-body-secondary">No holds.</td></tr>`;
+      } else {
+        holds.forEach((hold) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `<td>${hold.title || "-"}</td><td>${hold.status || "-"}</td>`;
+          holdsBody.appendChild(tr);
+        });
+      }
+    }
+
+    if (finesBody) {
+      finesBody.innerHTML = "";
+      if (fines.length === 0) {
+        finesBody.innerHTML = `<tr><td colspan="3" class="text-body-secondary">No unpaid fines.</td></tr>`;
+      } else {
+        fines.forEach((fine) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${fine.reason || "-"}</td>
+            <td>${Number(fine.amount || 0).toFixed(2)} AED</td>
+            <td>${fine.paid ? "Paid" : "Unpaid"}</td>
+          `;
+          finesBody.appendChild(tr);
+        });
+      }
+    }
+  }
+
+  function renderLibrarianDashboard(data, profile) {
+    const profileName = document.getElementById("profileName");
+    const profileEmail = document.getElementById("profileEmail");
+    const profileUsername = document.getElementById("profileUsername");
+    const profileRole = document.getElementById("profileRole");
+    const statLoans = document.getElementById("statLoans");
+    const statHolds = document.getElementById("statHolds");
+    const statFines = document.getElementById("statFines");
+    const librarianPanel = document.getElementById("librarianPanel");
+
+    if (profileName) profileName.textContent = `${profile.first_name || ""} ${profile.last_name || ""}`.trim() || profile.username || "-";
+    if (profileEmail) profileEmail.textContent = profile.email || "-";
+    if (profileUsername) profileUsername.textContent = profile.username || "-";
+    if (profileRole) profileRole.textContent = "LIBRARIAN";
+
+    if (statLoans) statLoans.textContent = String(data.counts?.due_today ?? 0);
+    if (statHolds) statHolds.textContent = String(data.counts?.holds_ready ?? 0);
+    if (statFines) statFines.textContent = String(data.counts?.overdues ?? 0);
+
+    if (librarianPanel) {
+      librarianPanel.classList.remove("d-none");
+      librarianPanel.innerHTML = `
+        <div class="card shadow-sm mt-3">
+          <div class="card-header bg-body fw-semibold">Librarian Metrics</div>
+          <div class="card-body">
+            <div class="row g-3">
+              <div class="col-md-6"><div class="border rounded p-3"><div class="text-body-secondary small">Due Today</div><div class="fs-4 fw-semibold">${data.counts?.due_today ?? 0}</div></div></div>
+              <div class="col-md-6"><div class="border rounded p-3"><div class="text-body-secondary small">Overdues</div><div class="fs-4 fw-semibold">${data.counts?.overdues ?? 0}</div></div></div>
+              <div class="col-md-6"><div class="border rounded p-3"><div class="text-body-secondary small">Holds Ready</div><div class="fs-4 fw-semibold">${data.counts?.holds_ready ?? 0}</div></div></div>
+              <div class="col-md-6"><div class="border rounded p-3"><div class="text-body-secondary small">On Shelf</div><div class="fs-4 fw-semibold">${data.counts?.on_shelf ?? 0}</div></div></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  async function handleUserDashboard() {
+    const container = document.getElementById("userDashboardPage");
+    if (!container) return;
+
+    const profile = await client.fetchProfile();
+    if (!profile) {
+      client.clearSession();
+      window.location.href = "login.html";
+      return;
+    }
+
+    const role = client.resolveRole(profile);
+    if (role === "ADMIN") {
+      window.location.href = "admin-dashboard.html";
+      return;
+    }
+
+    if (role === "LIBRARIAN") {
+      const res = await client.apiFetch("/api/v1/dashboard/librarian/", { method: "GET" });
+      if (!res.ok) {
+        showAlert("userDashAlert", await client.getErrorMessage(res, "Unable to load librarian dashboard."), "danger");
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
+      renderLibrarianDashboard(data, profile);
+      return;
+    }
+
+    const res = await client.apiFetch("/api/v1/dashboard/student/", { method: "GET" });
+    if (!res.ok) {
+      showAlert("userDashAlert", await client.getErrorMessage(res, "Unable to load student dashboard."), "danger");
+      return;
+    }
+
+    const data = await res.json().catch(() => ({}));
+    renderStudentDashboard(data, profile);
+  }
+
+  (async function init() {
+    const access = await applyRouteGuard();
+    if (!access.ok) return;
+
+    bindLogoutButton();
+    await handleSignup();
+    await handleLogin();
+    await handleAdminLogin();
+    await handleHomeData();
+    await handleCollectionsPage();
+    await handleEventsPage();
+    await handleUserDashboard();
+  })();
+});

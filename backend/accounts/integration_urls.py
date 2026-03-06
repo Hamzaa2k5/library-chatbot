@@ -3,6 +3,7 @@ from django.urls import path
 from .integration_views import (
     book_detail_view,
     books_collection_view,
+    events_news_feed_view,
     student_detail_view,
     student_fines_view,
     student_notes_view,
@@ -15,6 +16,8 @@ from .integration_views import (
 )
 
 urlpatterns = [
+    path("events-news/", events_news_feed_view),
+
     path("books/", books_collection_view),
     path("books/<str:book_ref>/", book_detail_view),
 

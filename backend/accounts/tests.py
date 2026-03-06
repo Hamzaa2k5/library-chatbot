@@ -43,6 +43,26 @@ class RegisterEndpointTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
 
+class LoginEndpointTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="login_email_user",
+            email="login.email.user@example.com",
+            password="pass12345",
+        )
+        Profile.objects.get_or_create(user=self.user, defaults={"role": Profile.Role.STUDENT})
+
+    def test_login_accepts_email_identity(self):
+        response = self.client.post(
+            "/api/auth/login/",
+            {"username": "login.email.user@example.com", "password": "pass12345"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn("access", response.data)
+        self.assertIn("refresh", response.data)
+
+
 class AdminUserOpsTests(APITestCase):
     def setUp(self):
         self.admin = User.objects.create_user(
@@ -430,3 +450,11 @@ class ThrottleSecurityTests(APITestCase):
             self.assertEqual(response.status_code, status.HTTP_200_OK)
         blocked = self.client.get("/api/v1/admin/reports/overdues/")
         self.assertEqual(blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+
+class PublicEventsFeedTests(APITestCase):
+    def test_events_news_feed_is_public(self):
+        response = self.client.get("/api/events-news/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn("upcomingEvents", response.data)
+        self.assertIn("news", response.data)

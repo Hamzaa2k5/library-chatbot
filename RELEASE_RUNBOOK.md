@@ -1,0 +1,55 @@
+﻿# Release Runbook
+
+## 1) Pre-release checks
+- `git status` clean
+- `python backend/manage.py test`
+- `python backend/test_api_smoke.py` against running backend
+- `pytest -q e2e` (with backend + frontend servers running)
+- Verify `API_CONTRACT_FREEZE.md` unchanged for this release unless intentionally version-bumped
+
+## 2) Data and migration validation
+- Clean DB path:
+  1. `python backend/manage.py migrate`
+  2. `python backend/scripts/seed_full_demo_data.py`
+  3. Smoke + e2e tests
+- Existing DB path:
+  1. backup database
+  2. `python backend/manage.py migrate`
+  3. run smoke tests and role checks
+
+## 2.1) Demo bootstrap (Milestone 3)
+- Seed command: `python backend/scripts/seed_full_demo_data.py`
+- Default temporary portal login (admin role):
+  - email: `21749892@student.curtin.edu.au`
+  - password: `Apply@2024`
+- Override for alternate demo credentials:
+  - PowerShell: `$env:DEMO_PORTAL_EMAIL='...'; $env:DEMO_PORTAL_PASSWORD='...'; python backend/scripts/seed_full_demo_data.py`
+
+## 3) Staging deploy
+- Deploy backend + frontend to staging domain
+- Validate health/docs:
+  - `/api/health/`
+  - `/api/docs/`
+- Run UAT checklist (`UAT_CHECKLIST.md`)
+
+## 4) Production deploy
+- Confirm env secrets, hosts, CORS, TLS, DB backup, and monitoring alerts configured
+- Deploy with `deploy/docker-compose.prod.yml` (or equivalent infra)
+- Run production smoke checks:
+  - auth login/refresh
+  - admin dashboard core actions
+  - student dashboard retrieval
+
+## 5) Rollback plan
+- Keep previous release image/tag available
+- If release fails:
+  1. switch traffic back to previous tag
+  2. verify `/api/health/`
+  3. run minimal smoke tests
+  4. log incident and patch forward
+
+## 6) Ownership/signoff
+- Backend signoff owner
+- Frontend signoff owner
+- QA signoff owner
+- Release manager final approval
