@@ -32,6 +32,35 @@ class LoginView(TokenObtainPairView):
     permission_classes = [AllowAny]
     throttle_classes = [AuthLoginRateThrottle]
 
+    def post(self, request, *args, **kwargs):
+        username = request.data.get("username", "")
+        
+        try:
+            response = super().post(request, *args, **kwargs)
+            
+            # Log successful login
+            user = User.objects.filter(username=username).first()
+            if user:
+                AuditLog.objects.create(
+                    actor=user,
+                    action=AuditLog.Action.CREATE,
+                    target_model="UserSession",
+                    target_pk=str(user.id),
+                    reason="User login",
+                )
+            
+            return response
+        except Exception:
+            # Log failed login attempt (without exposing sensitive info)
+            AuditLog.objects.create(
+                actor=None,
+                action=AuditLog.Action.CREATE,
+                target_model="UserSession",
+                target_pk="unknown",
+                reason=f"Failed login attempt for username: {username}",
+            )
+            raise
+
 
 class RefreshTokenView(TokenRefreshView):
     """
