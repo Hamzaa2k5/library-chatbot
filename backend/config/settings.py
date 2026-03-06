@@ -287,3 +287,8 @@ HOLD_PICKUP_DAYS = int(os.getenv("HOLD_PICKUP_DAYS", "3"))
 FINE_RATE_PER_DAY = Decimal(os.getenv("FINE_RATE_PER_DAY", "2.00"))          # per day
 FINE_GRACE_DAYS = int(os.getenv("FINE_GRACE_DAYS", "0"))                    # days
 FINE_BLOCK_THRESHOLD = Decimal(os.getenv("FINE_BLOCK_THRESHOLD", "50.00"))  # block limit
+
+# SSO Configuration (for future SSO integration)
+SSO_CLIENT_ID = os.getenv("SSO_CLIENT_ID", "")
+SSO_CLIENT_SECRET = os.getenv("SSO_CLIENT_SECRET", "")
+SSO_ISSUER_URL = os.getenv("SSO_ISSUER_URL", "")
