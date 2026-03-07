@@ -6,6 +6,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from accounts.models import BorrowBlock, Profile, StudentAdminNote, SystemSetting
+from accounts.sso_adapter import SSOAdapter
 from catalog.models import AuditLog, Book, BookCopy
 from circulation.models import Loan
 from fines.models import Fine
@@ -452,9 +453,147 @@ class ThrottleSecurityTests(APITestCase):
         self.assertEqual(blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
 
 
+
+class SSOAdapterTests(APITestCase):
+    def test_sso_adapter_creates_user_and_profile_from_user_data(self):
+        """Test that SSOAdapter.create_or_update_user creates a user and profile correctly."""
+        adapter = SSOAdapter()
+        user_data = {
+            "email": "sso_user@example.com",
+            "username": "sso_user",
+            "first_name": "SSO",
+            "last_name": "User",
+        }
+
+        profile = adapter.create_or_update_user(user_data)
+
+        self.assertIsNotNone(profile)
+        self.assertTrue(hasattr(profile, "user"))
+        user = profile.user
+        self.assertEqual(user.email, "sso_user@example.com")
+        self.assertEqual(user.username, "sso_user")
+        self.assertEqual(user.first_name, "SSO")
+        self.assertEqual(user.last_name, "User")
+        self.assertEqual(profile.role, Profile.Role.STUDENT)
+
+    def test_sso_adapter_updates_existing_user(self):
+        """Test that SSOAdapter.create_or_update_user updates an existing user."""
+        existing_user = User.objects.create_user(
+            username="existing_user",
+            email="existing@example.com",
+            first_name="Old",
+            last_name="Name",
+        )
+        Profile.objects.get_or_create(user=existing_user)
+
+        adapter = SSOAdapter()
+        user_data = {
+            "email": "existing@example.com",
+            "first_name": "Updated",
+            "last_name": "Name",
+        }
+
+        profile = adapter.create_or_update_user(user_data)
+
+        self.assertEqual(profile.user.id, existing_user.id)
+        existing_user.refresh_from_db()
+        self.assertEqual(existing_user.first_name, "Updated")
+        self.assertEqual(existing_user.last_name, "Name")
+
+    def test_sso_adapter_requires_email(self):
+        """Test that SSOAdapter.create_or_update_user raises ValueError without email."""
+        adapter = SSOAdapter()
+        user_data = {"first_name": "No Email", "last_name": "User"}
+
+        with self.assertRaises(ValueError):
+            adapter.create_or_update_user(user_data)
+
+    def test_sso_adapter_handles_duplicate_username(self):
+        """Test that SSOAdapter.create_or_update_user handles duplicate usernames by appending."""
+        User.objects.create_user(username="user", email="first@example.com")
+
+        adapter = SSOAdapter()
+        user_data = {
+            "email": "second@example.com",
+            "username": "user",
+            "first_name": "Second",
+            "last_name": "User",
+        }
+
+        profile = adapter.create_or_update_user(user_data)
+
+        self.assertNotEqual(profile.user.username, "user")
+        self.assertTrue(profile.user.username.startswith("user"))
+        self.assertEqual(profile.user.email, "second@example.com")
+
+
+class LoginAuditLoggingTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="audit_user",
+            password="pass12345",
+            email="audit@example.com",
+        )
+        Profile.objects.get_or_create(user=self.user, defaults={"role": Profile.Role.STUDENT})
+        AuditLog.objects.all().delete()
+
+    def test_successful_login_creates_audit_log(self):
+        """Test that a successful login creates an AuditLog entry."""
+        payload = {"username": "audit_user", "password": "pass12345"}
+        response = self.client.post("/api/auth/login/", payload, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn("access", response.data)
+
+        audit_logs = AuditLog.objects.filter(
+            actor=self.user,
+            action=AuditLog.Action.CREATE,
+            target_model="UserSession",
+        )
+        self.assertEqual(audit_logs.count(), 1)
+        audit_log = audit_logs.first()
+        self.assertEqual(audit_log.target_pk, str(self.user.id))
+        self.assertEqual(audit_log.reason, "User login")
+
+    def test_failed_login_creates_audit_log(self):
+        """Test that a failed login creates an AuditLog entry without exposing secrets."""
+        payload = {"username": "audit_user", "password": "wrongpassword"}
+        response = self.client.post("/api/auth/login/", payload, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        audit_logs = AuditLog.objects.filter(
+            actor__isnull=True,
+            action=AuditLog.Action.CREATE,
+            target_model="UserSession",
+            target_pk="unknown",
+        )
+        self.assertEqual(audit_logs.count(), 1)
+        audit_log = audit_logs.first()
+        self.assertIn("Failed login attempt", audit_log.reason)
+        self.assertIn("audit_user", audit_log.reason)
+        self.assertNotIn("password", audit_log.reason.lower())
+
+    def test_failed_login_with_nonexistent_user_creates_audit_log(self):
+        """Test that a failed login with nonexistent username is logged safely."""
+        payload = {"username": "nonexistent_user", "password": "anypassword"}
+        response = self.client.post("/api/auth/login/", payload, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        audit_logs = AuditLog.objects.filter(
+            actor__isnull=True,
+            action=AuditLog.Action.CREATE,
+            target_model="UserSession",
+        )
+        self.assertEqual(audit_logs.count(), 1)
+        audit_log = audit_logs.first()
+        self.assertIn("nonexistent_user", audit_log.reason)
+
 class PublicEventsFeedTests(APITestCase):
     def test_events_news_feed_is_public(self):
         response = self.client.get("/api/events-news/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIn("upcomingEvents", response.data)
         self.assertIn("news", response.data)
+
