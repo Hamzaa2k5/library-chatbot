@@ -7,6 +7,7 @@ from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from django.contrib.auth.models import User
 from django.core.signing import BadSignature, SignatureExpired, TimestampSigner
@@ -75,6 +76,26 @@ class RefreshTokenView(TokenRefreshView):
     """
     permission_classes = [AllowAny]
     throttle_classes = [AuthRefreshRateThrottle]
+
+
+class LogoutView(APIView):
+    """
+    POST /api/auth/logout
+    Blacklists refresh token to revoke future refresh usage.
+    """
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [AuthRefreshRateThrottle]
+
+    def post(self, request):
+        refresh = (request.data.get("refresh") or "").strip()
+        if not refresh:
+            return Response({"detail": "refresh token is required"}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            token = RefreshToken(refresh)
+            token.blacklist()
+        except TokenError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"detail": "Logged out"}, status=status.HTTP_200_OK)
 
 
 class RegisterView(APIView):

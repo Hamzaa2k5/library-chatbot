@@ -88,7 +88,34 @@ Verify:
 - `/api/docs/`
 - login + refresh tokens
 - SSO login URL + callback flow (`/api/auth/sso/login-url/`, `/api/auth/sso/callback/`)
+- logout + token revocation (`/api/auth/logout/`)
 - admin dashboard APIs (`/api/books`, `/api/students`, `/api/users`, `/api/settings`)
+
+## 8) Background Jobs
+
+Run periodic hold jobs:
+
+```bash
+python scripts/run_background_jobs.py
+```
+
+This loop executes:
+- `manage.py expire_holds`
+- `manage.py dispatch_hold_notifications`
+
+## 9) Backup and Restore
+
+Backup:
+
+```bash
+python scripts/db_backup.py --output-dir backups
+```
+
+Restore:
+
+```bash
+python scripts/db_restore.py --file backups/lexi_backup_YYYYMMDD_HHMMSS.dump --clean
+```
 
 ## Notes
 

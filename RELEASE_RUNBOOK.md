@@ -16,6 +16,13 @@
   2. `python backend/manage.py migrate`
   3. run smoke tests and role checks
 
+## 2.2) Backup and restore drill (required before final release)
+- `python backend/scripts/db_backup.py --output-dir backups`
+- verify backup artifact exists
+- in staging, execute:
+  - `python backend/scripts/db_restore.py --file <backup_file> --clean`
+- run smoke tests after restore
+
 ## 2.1) Demo bootstrap (Milestone 3)
 - Seed command: `python backend/scripts/seed_full_demo_data.py`
 - Default temporary portal login (admin role):
@@ -29,6 +36,8 @@
 - Validate health/docs:
   - `/api/health/`
   - `/api/docs/`
+- Start background jobs worker:
+  - `python backend/scripts/run_background_jobs.py`
 - Run UAT checklist (`UAT_CHECKLIST.md`)
 
 ## 4) Production deploy

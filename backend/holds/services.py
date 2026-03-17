@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
@@ -260,7 +261,7 @@ def _notify_ready(hold):
         "pickup_deadline": hold.pickup_deadline.isoformat() if hold.pickup_deadline else None,
     }
     try:
-        HoldNotification.objects.create(
+        notification = HoldNotification.objects.create(
             hold=hold,
             user=hold.user,
             event_type=HoldNotification.Event.READY,
@@ -268,6 +269,7 @@ def _notify_ready(hold):
         )
     except IntegrityError:
         return None
+    _deliver_notification(notification)
     return payload
 
 
@@ -279,7 +281,7 @@ def _notify_expired(hold):
         "detail": "Hold expired. Next patron will be notified if applicable.",
     }
     try:
-        HoldNotification.objects.create(
+        notification = HoldNotification.objects.create(
             hold=hold,
             user=hold.user,
             event_type=HoldNotification.Event.EXPIRED,
@@ -287,7 +289,63 @@ def _notify_expired(hold):
         )
     except IntegrityError:
         return None
+    _deliver_notification(notification)
     return payload
+
+
+def _deliver_notification(notification):
+    """Best-effort email delivery with stored delivery status for operational visibility."""
+    user_email = (notification.user.email or "").strip()
+    if not user_email:
+        notification.delivery_status = "SKIPPED"
+        notification.delivery_error = "User has no email address."
+        notification.delivered_at = timezone.now()
+        notification.save(update_fields=["delivery_status", "delivery_error", "delivered_at"])
+        return False
+
+    subject = (
+        "LEXI: Hold ready for pickup"
+        if notification.event_type == HoldNotification.Event.READY
+        else "LEXI: Hold expired"
+    )
+    message = (
+        f"Book: {notification.payload.get('book_title', '')}\n"
+        f"Event: {notification.event_type}\n"
+        f"Details: {notification.payload}"
+    )
+    try:
+        send_mail(
+            subject=subject,
+            message=message,
+            from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@lexi.local"),
+            recipient_list=[user_email],
+            fail_silently=False,
+        )
+    except Exception as exc:
+        notification.delivery_status = "FAILED"
+        notification.delivery_error = str(exc)[:500]
+        notification.save(update_fields=["delivery_status", "delivery_error"])
+        return False
+
+    notification.delivery_status = "SENT"
+    notification.delivery_error = ""
+    notification.delivered_at = timezone.now()
+    notification.save(update_fields=["delivery_status", "delivery_error", "delivered_at"])
+    return True
+
+
+def dispatch_pending_notifications(limit=200):
+    qs = HoldNotification.objects.filter(delivered_at__isnull=True).order_by("created_at", "id")[:limit]
+    attempted = 0
+    sent = 0
+    failed = 0
+    for notification in qs:
+        attempted += 1
+        if _deliver_notification(notification):
+            sent += 1
+        else:
+            failed += 1
+    return {"attempted": attempted, "sent": sent, "failed": failed}
 
 
 def _audit_hold_action(hold, actor=None, reason=""):

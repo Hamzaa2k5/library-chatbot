@@ -69,6 +69,56 @@ class LoginEndpointTests(APITestCase):
         self.assertIn("refresh", response.data)
 
 
+class LogoutEndpointTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="logout_user",
+            email="logout.user@example.com",
+            password="pass12345",
+        )
+        Profile.objects.get_or_create(user=self.user, defaults={"role": Profile.Role.STUDENT})
+
+    def test_logout_blacklists_refresh_token(self):
+        login = self.client.post(
+            "/api/auth/login/",
+            {"username": "logout_user", "password": "pass12345"},
+            format="json",
+        )
+        self.assertEqual(login.status_code, status.HTTP_200_OK)
+        refresh = login.data["refresh"]
+        access = login.data["access"]
+
+        logout = self.client.post(
+            "/api/auth/logout/",
+            {"refresh": refresh},
+            format="json",
+            HTTP_AUTHORIZATION=f"Bearer {access}",
+        )
+        self.assertEqual(logout.status_code, status.HTTP_200_OK)
+
+        refresh_again = self.client.post(
+            "/api/auth/refresh/",
+            {"refresh": refresh},
+            format="json",
+        )
+        self.assertEqual(refresh_again.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_logout_requires_refresh(self):
+        login = self.client.post(
+            "/api/auth/login/",
+            {"username": "logout_user", "password": "pass12345"},
+            format="json",
+        )
+        access = login.data["access"]
+        response = self.client.post(
+            "/api/auth/logout/",
+            {},
+            format="json",
+            HTTP_AUTHORIZATION=f"Bearer {access}",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+
 class AdminUserOpsTests(APITestCase):
     def setUp(self):
         self.admin = User.objects.create_user(

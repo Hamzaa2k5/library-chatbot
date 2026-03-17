@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 import time
@@ -10,9 +11,9 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 BACKEND_DIR = REPO_ROOT / "backend"
 
 
-def run(cmd, cwd):
+def run(cmd, cwd, env=None):
     print(f"[release-gate] run: {' '.join(cmd)}")
-    subprocess.run(cmd, cwd=str(cwd), check=True)
+    subprocess.run(cmd, cwd=str(cwd), check=True, env=env)
 
 
 def wait_for_health(url, timeout_seconds=45):
@@ -30,6 +31,14 @@ def wait_for_health(url, timeout_seconds=45):
 
 def main():
     python = sys.executable
+
+    deploy_env = dict(os.environ)
+    deploy_env.setdefault("DJANGO_DEBUG", "False")
+    deploy_env.setdefault("DJANGO_SECRET_KEY", "release-gate-temp-secret")
+    deploy_env.setdefault("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost,testserver")
+    deploy_env.setdefault("DJANGO_CORS_ALLOW_ALL_ORIGINS", "True")
+    deploy_env.setdefault("DJANGO_REQUIRE_POSTGRES", "False")
+    run([python, "manage.py", "check", "--deploy"], BACKEND_DIR, env=deploy_env)
 
     # Freeze guard: no model changes without checked-in migrations.
     run([python, "manage.py", "makemigrations", "--check", "--dry-run"], BACKEND_DIR)

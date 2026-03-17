@@ -13,6 +13,11 @@ Applies to branch baseline: `version/sprint-3`
   - Request: `{ "refresh": string }`
   - 200: `{ "access": string }`
   - 401: invalid/expired refresh token
+- `POST /api/auth/logout/`
+  - Request: `{ "refresh": string }` with valid bearer access token
+  - 200: `{ "detail": "Logged out" }`
+  - 400: missing/invalid refresh token
+  - 401: missing/invalid access token
 - `GET /api/me/`
   - 200: `{ id, username, email, first_name, last_name, role }`
   - 401: missing/invalid bearer token

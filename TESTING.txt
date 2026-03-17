@@ -39,6 +39,7 @@ Expected: "Smoke test OK" with all status codes as 200/201/400/403/409 where exp
 - Trending: GET /api/v1/catalog/feeds/trending/
 - SSO login URL: GET /api/auth/sso/login-url/
 - SSO callback: POST /api/auth/sso/callback/ (requires provider code/state)
+- Logout/revocation: POST /api/auth/logout/ with refresh token payload
 
 4) Frontend Integration (home page + admin dashboard)
 Set frontend/initial-web-page/config.js:
@@ -81,3 +82,5 @@ pytest -q e2e
 Notes
 - If a migration was added (e.g., circulation renewal_count), run python manage.py migrate before smoke tests.
 - E2E suite covers admin dashboard flows, student route guards, and circulation borrow/return API flow using authenticated browser session.
+- Background jobs worker loop for production cron replacement:
+  - `python backend/scripts/run_background_jobs.py`

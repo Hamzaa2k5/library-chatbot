@@ -10,6 +10,7 @@ Auth
 POST /api/auth/register/
 POST /api/auth/login/
 POST /api/auth/refresh/
+POST /api/auth/logout/
 GET  /api/auth/sso/login-url/
 POST /api/auth/sso/callback/
 GET  /api/me/

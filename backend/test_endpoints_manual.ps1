@@ -177,5 +177,31 @@ Write-Host "============================================================" -Foreg
 Write-Host "ALL TESTS COMPLETED" -ForegroundColor Cyan
 Write-Host "============================================================" -ForegroundColor Cyan
 Write-Host ""
-Write-Host "If all tests above show OK, JWT authentication is working." -ForegroundColor Green
+Write-Host "------------------------------------------------------------" -ForegroundColor Cyan
+Write-Host "TEST 6: POST /api/auth/logout/ - Revoke refresh token" -ForegroundColor Cyan
+Write-Host "------------------------------------------------------------" -ForegroundColor Cyan
+Write-Host ""
+Write-Host "Sending logout with refresh token..." -ForegroundColor Yellow
+
+try {
+    $logoutResponse = Invoke-RestMethod -Uri "$API_BASE/auth/logout/" `
+        -Method Post `
+        -Headers @{
+            "Authorization" = "Bearer $ACCESS_TOKEN"
+            "Content-Type" = "application/json"
+        } `
+        -Body (@{
+            refresh = $REFRESH_TOKEN
+        } | ConvertTo-Json) `
+        -ErrorAction Stop
+
+    Write-Host "OK: TEST 6 passed (200 OK)" -ForegroundColor Green
+    Write-Host ""
+} catch {
+    Write-Host "ERROR: TEST 6 failed" -ForegroundColor Red
+    Write-Host "Error: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host ""
+}
+
+Write-Host "If all tests above show OK, JWT authentication + logout revocation is working." -ForegroundColor Green
 Write-Host ""

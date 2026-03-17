@@ -19,13 +19,13 @@ class HoldApiTests(TestCase):
     def setUp(self):
         self.client = APIClient()
         self.user1 = get_user_model().objects.create_user(
-            username="user1", password="pass"
+            username="user1", password="pass", email="user1@example.com"
         )
         self.user2 = get_user_model().objects.create_user(
-            username="user2", password="pass"
+            username="user2", password="pass", email="user2@example.com"
         )
         self.staff = get_user_model().objects.create_user(
-            username="staff", password="pass", is_staff=True
+            username="staff", password="pass", is_staff=True, email="staff@example.com"
         )
 
         self.book = Book.objects.create(title="Dune", author="Frank Herbert")
@@ -162,6 +162,35 @@ class HoldApiTests(TestCase):
             hold=hold, event_type=HoldNotification.Event.EXPIRED
         )
         self.assertEqual(expired_notes.count(), 1)
+
+    @patch("holds.services.send_mail", return_value=1)
+    def test_notification_delivery_status_is_sent(self, _mock_send):
+        self.client.force_authenticate(user=self.user1)
+        self.client.post("/api/v1/holds/", {"book_id": self.book.id}, format="json")
+        process_copy_returned(self.copy)
+
+        notification = HoldNotification.objects.filter(
+            user=self.user1, event_type=HoldNotification.Event.READY
+        ).first()
+        self.assertIsNotNone(notification)
+        self.assertEqual(notification.delivery_status, "SENT")
+        self.assertIsNotNone(notification.delivered_at)
+
+    @patch("holds.services.send_mail", side_effect=RuntimeError("smtp down"))
+    def test_dispatch_hold_notifications_retries_failed(self, _mock_send):
+        self.client.force_authenticate(user=self.user1)
+        self.client.post("/api/v1/holds/", {"book_id": self.book.id}, format="json")
+        process_copy_returned(self.copy)
+
+        notification = HoldNotification.objects.filter(
+            user=self.user1, event_type=HoldNotification.Event.READY
+        ).first()
+        self.assertEqual(notification.delivery_status, "FAILED")
+        self.assertIsNone(notification.delivered_at)
+
+        out = StringIO()
+        call_command("dispatch_hold_notifications", stdout=out)
+        self.assertIn("attempted=", out.getvalue())
 
     def test_permissions(self):
         response = self.client.post("/api/v1/holds/", {"book_id": self.book.id}, format="json")

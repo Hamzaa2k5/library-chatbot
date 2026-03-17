@@ -1,6 +1,8 @@
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.conf import settings
+from django.core.cache import cache
 from django.db.models import Count, Sum
 from django.utils import timezone
 from rest_framework.decorators import api_view, permission_classes
@@ -158,8 +160,8 @@ def admin_dashboard(request):
                 "fines_total_unpaid": float(fines_total),
             },
             "integrations": {
-                "notifications": "stub",
-                "oasis_sync": "stub",
+                "notifications": "enabled" if cache.get("holds_notification_dispatch_last_run") else "pending_worker",
+                "sso": "configured" if bool(getattr(settings, "SSO_CLIENT_ID", "")) else "disabled",
             },
         }
     )
