@@ -156,6 +156,15 @@ else:
         }
     }
 
+REQUIRE_POSTGRES_IN_PROD = _env_bool("DJANGO_REQUIRE_POSTGRES", default=not DEBUG)
+if REQUIRE_POSTGRES_IN_PROD and not DEBUG:
+    db_engine = DATABASES.get("default", {}).get("ENGINE", "")
+    if db_engine != "django.db.backends.postgresql":
+        raise ImproperlyConfigured(
+            "Production mode requires PostgreSQL. Set DATABASE_URL to a postgres:// URL "
+            "or set DJANGO_REQUIRE_POSTGRES=False explicitly for non-prod environments."
+        )
+
 
 # Password validation
 # https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators
@@ -292,3 +301,6 @@ FINE_BLOCK_THRESHOLD = Decimal(os.getenv("FINE_BLOCK_THRESHOLD", "50.00"))  # bl
 SSO_CLIENT_ID = os.getenv("SSO_CLIENT_ID", "")
 SSO_CLIENT_SECRET = os.getenv("SSO_CLIENT_SECRET", "")
 SSO_ISSUER_URL = os.getenv("SSO_ISSUER_URL", "")
+SSO_REDIRECT_URI = os.getenv("SSO_REDIRECT_URI", "")
+SSO_SCOPES = os.getenv("SSO_SCOPES", "openid profile email")
+SSO_AUDIENCE = os.getenv("SSO_AUDIENCE", "")

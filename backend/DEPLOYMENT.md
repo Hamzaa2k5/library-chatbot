@@ -26,6 +26,15 @@ Set required production values in `.env`:
 - `DJANGO_CORS_ALLOWED_ORIGINS=<frontend-domain>`
 - `DJANGO_CSRF_TRUSTED_ORIGINS=<trusted-https-origins>`
 - `DATABASE_URL=postgresql://...`
+- `DJANGO_REQUIRE_POSTGRES=True`
+
+Optional SSO values when enabling OIDC login:
+
+- `SSO_CLIENT_ID=<provider-client-id>`
+- `SSO_CLIENT_SECRET=<provider-client-secret>`
+- `SSO_ISSUER_URL=https://<provider-issuer>`
+- `SSO_REDIRECT_URI=https://<app-domain>/auth/sso/callback`
+- `SSO_SCOPES=openid profile email`
 
 ## 2) Run Security Validation
 
@@ -78,6 +87,7 @@ Verify:
 - `/api/health/`
 - `/api/docs/`
 - login + refresh tokens
+- SSO login URL + callback flow (`/api/auth/sso/login-url/`, `/api/auth/sso/callback/`)
 - admin dashboard APIs (`/api/books`, `/api/students`, `/api/users`, `/api/settings`)
 
 ## Notes

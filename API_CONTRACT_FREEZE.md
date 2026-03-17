@@ -1,8 +1,8 @@
 ﻿# API Contract Freeze (Frontend Integration)
 
-Contract version: `v1.0-m3`
-Frozen on: `2026-03-03`
-Applies to branch baseline: `feature/arham-m3-shrey-integration`
+Contract version: `v1.1-m4`
+Frozen on: `2026-03-17`
+Applies to branch baseline: `version/sprint-3`
 
 ## Auth
 - `POST /api/auth/login/`
@@ -16,6 +16,15 @@ Applies to branch baseline: `feature/arham-m3-shrey-integration`
 - `GET /api/me/`
   - 200: `{ id, username, email, first_name, last_name, role }`
   - 401: missing/invalid bearer token
+- `GET /api/auth/sso/login-url/`
+  - 200: `{ authorize_url, state, expires_in_seconds }`
+  - 503: SSO not configured
+- `POST /api/auth/sso/callback/`
+  - Request: `{ code, state }`
+  - 200: `{ access, refresh, user }` (local JWT tokens + mapped local user)
+  - 400: invalid state/nonce/provider payload
+  - 502: provider exchange/validation failure
+  - 503: SSO not configured
 
 ## Admin Dashboard Contract
 - `GET /api/books/`
@@ -85,3 +94,4 @@ Any breaking field/status change requires:
 1. contract version bump
 2. frontend update PR
 3. coordinated QA sign-off
+4. migration freeze check (`python manage.py makemigrations --check --dry-run`) in CI

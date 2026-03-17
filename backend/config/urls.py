@@ -17,7 +17,7 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path, include
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
-from accounts.views import LoginView, RefreshTokenView, RegisterView, me_view
+from accounts.views import LoginView, RefreshTokenView, RegisterView, SSOCallbackView, SSOLoginURLView, me_view
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -30,6 +30,8 @@ urlpatterns = [
     path('api/auth/login/', LoginView.as_view(), name='login'),
     path('api/auth/refresh/', RefreshTokenView.as_view(), name='refresh'),
     path('api/auth/register/', RegisterView.as_view(), name='register'),
+    path('api/auth/sso/login-url/', SSOLoginURLView.as_view(), name='sso-login-url'),
+    path('api/auth/sso/callback/', SSOCallbackView.as_view(), name='sso-callback'),
     path("api/", include("accounts.integration_urls")),
     
     # User endpoint

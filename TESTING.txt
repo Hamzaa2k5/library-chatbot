@@ -10,6 +10,14 @@ python manage.py test
 
 Expected: all tests pass.
 
+1.1) Release Gate (required before final merge)
+This enforces migration freeze + backend regression + smoke validation:
+
+cd backend
+python scripts/release_gate.py
+
+Expected: script completes with "[release-gate] all checks passed"
+
 2) Integration Smoke Test (live server)
 This verifies the main API paths: auth, catalog, circulation, dashboards, schema/docs.
 
@@ -29,6 +37,8 @@ Expected: "Smoke test OK" with all status codes as 200/201/400/403/409 where exp
 - Search: GET /api/v1/catalog/search/?q=test
 - New arrivals: GET /api/v1/catalog/feeds/new-arrivals/
 - Trending: GET /api/v1/catalog/feeds/trending/
+- SSO login URL: GET /api/auth/sso/login-url/
+- SSO callback: POST /api/auth/sso/callback/ (requires provider code/state)
 
 4) Frontend Integration (home page + admin dashboard)
 Set frontend/initial-web-page/config.js:

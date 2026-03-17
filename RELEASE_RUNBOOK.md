@@ -2,8 +2,7 @@
 
 ## 1) Pre-release checks
 - `git status` clean
-- `python backend/manage.py test`
-- `python backend/test_api_smoke.py` against running backend
+- `python backend/scripts/release_gate.py` (migration freeze + regression + smoke)
 - `pytest -q e2e` (with backend + frontend servers running)
 - Verify `API_CONTRACT_FREEZE.md` unchanged for this release unless intentionally version-bumped
 
@@ -34,9 +33,16 @@
 
 ## 4) Production deploy
 - Confirm env secrets, hosts, CORS, TLS, DB backup, and monitoring alerts configured
+- Confirm `DJANGO_REQUIRE_POSTGRES=True` and `DATABASE_URL` points to PostgreSQL
+- Confirm SSO env is complete when SSO is enabled:
+  - `SSO_CLIENT_ID`
+  - `SSO_CLIENT_SECRET`
+  - `SSO_ISSUER_URL`
+  - `SSO_REDIRECT_URI`
 - Deploy with `deploy/docker-compose.prod.yml` (or equivalent infra)
 - Run production smoke checks:
   - auth login/refresh
+  - auth SSO login-url + callback
   - admin dashboard core actions
   - student dashboard retrieval
 
