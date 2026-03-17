@@ -94,6 +94,16 @@ Search for books about machine learning,search_catalog
 Find books on artificial intelligence,search_catalog
 Look up journals on finance,search_catalog
 
+Search for Clean Code by Robert C. Martin,search_catalog
+Find Design Patterns by Erich Gamma,search_catalog
+Look up The Pragmatic Programmer by Andrew Hunt,search_catalog
+Search for Computer Networks by Tanenbaum,search_catalog
+Find Computer Security by Stallings,search_catalog
+Search for Introduction to Algorithms by Cormen,search_catalog
+Find barcode DBX-OS-001 in the catalog,search_catalog
+Search for book with ISBN 9780262046305,search_catalog
+Find books available at Dubai Main Branch,search_catalog
+
 Renew my book,renewal_request
 Can you renew my borrowed book?,renewal_request
 Extend my loan period,renewal_request
@@ -239,6 +249,59 @@ Can you check availability for me?,check_availability_stock
 Is the book available at Curtin Dubai library?,check_availability_stock
 Is it currently available in the library?,check_availability_stock
 
+Are there copies of Operating Systems Concepts right now?,check_availability_stock
+Do you have Operating Systems Concepts on shelf?,check_availability_stock
+Is Operating Systems Concepts available for pickup today?,check_availability_stock
+Is Operating Systems Concepts available for issue right now?,check_availability_stock
+Is there a shelf copy of Operating Systems Concepts?,check_availability_stock
+Is Operating Systems Concepts currently loaned out?,check_availability_stock
+How many copies of Operating Systems Concepts are left?,check_availability_stock
+Is Database System Concepts available today?,check_availability_stock
+Is there an on-shelf copy of Database System Concepts?,check_availability_stock
+Is Database System Concepts currently checked out?,check_availability_stock
+Can I check out Database System Concepts right away?,check_availability_stock
+Is Database System Concepts ready for pickup?,check_availability_stock
+Is Database System Concepts available at Dubai Main Branch?,check_availability_stock
+Are any copies of Database System Concepts free now?,check_availability_stock
+Can I borrow Computer Networks now?,check_availability_stock
+Is Computer Networks on loan?,check_availability_stock
+Are there any free copies of Computer Networks?,check_availability_stock
+Can I get Computer Networks this afternoon?,check_availability_stock
+Is Computer Networks available at the main branch?,check_availability_stock
+Do you have Design Patterns in stock?,check_availability_stock
+Is Design Patterns available for checkout now?,check_availability_stock
+Is Design Patterns out on loan?,check_availability_stock
+Do you have any Design Patterns copies on shelf?,check_availability_stock
+Is Design Patterns free to borrow today?,check_availability_stock
+Are there available copies of Clean Code right now?,check_availability_stock
+Is Clean Code free to borrow?,check_availability_stock
+Is Clean Code currently loaned to someone?,check_availability_stock
+Is the Clean Code copy checked out or free?,check_availability_stock
+Are any Clean Code copies on hold?,check_availability_stock
+Any Clean Code copies left at the main branch?,check_availability_stock
+Is Clean Code available at Curtin Dubai?,check_availability_stock
+Is Clean Code out of stock?,check_availability_stock
+Is there an ebook of Clean Code available?,check_availability_stock
+Is The Pragmatic Programmer available at Dubai Main Branch?,check_availability_stock
+Can I borrow The Pragmatic Programmer today?,check_availability_stock
+Do you have The Pragmatic Programmer on shelf?,check_availability_stock
+Any available copy of The Pragmatic Programmer now?,check_availability_stock
+Is Computer Security available this morning?,check_availability_stock
+Are there any copies of Computer Security available?,check_availability_stock
+Is Computer Security currently loaned out?,check_availability_stock
+Can I borrow Computer Security immediately?,check_availability_stock
+Do you have Computer Security on the shelf?,check_availability_stock
+Is Introduction to Algorithms on shelf right now?,check_availability_stock
+Is Introduction to Algorithms checked out already?,check_availability_stock
+Any available copy of Introduction to Algorithms I can grab?,check_availability_stock
+Is there a reserved copy of Introduction to Algorithms available?,check_availability_stock
+Is Atomic Habits available for pickup today?,check_availability_stock
+Is Atomic Habits still on shelf?,check_availability_stock
+Can I borrow Atomic Habits right now?,check_availability_stock
+Is Harry Potter available for borrowing today?,check_availability_stock
+Is the book I requested available yet?,check_availability_stock
+Is my requested title ready to collect?,check_availability_stock
+Is this title ready for pickup?,check_availability_stock
 
 I don’t understand,fallback
 Random question,fallback
@@ -273,6 +336,17 @@ What is my current late fee total?,account_status
 Is any borrowed book due today?,account_status
 Show expiry status for my borrowed items,account_status
 Tell me which loans are close to expiry,account_status
+Show my fines for student 21887064,account_status
+How much unpaid fines do I have right now?,account_status
+Do I have an unpaid fine of 15.00 AED?,account_status
+Do I have any active holds on my account?,account_status
+Is my Computer Networks hold still queued?,account_status
+Is my Database System Concepts loan overdue?,account_status
+What is the status of loan transaction 12?,account_status
+Do I have any loans currently marked ACTIVE?,account_status
+Am I blocked from borrowing right now?,account_status
+Show my loan due dates and holds together,account_status
+"List my fines, loans, and holds",account_status
 
 Is Clean Code available in stock?,check_availability_stock
 Do you have available copies of this title right now?,check_availability_stock
@@ -291,6 +365,12 @@ Do you have an updated print for this book?,book_update_request
 Is the newest edition available for borrowing?,book_update_request
 Can I get a later edition than this one?,book_update_request
 Tell me the latest edition you currently hold,book_update_request
+Do you have the latest edition of Introduction to Algorithms?,book_update_request
+Is there a newer edition of Operating Systems Concepts?,book_update_request
+Do you carry the 2024 edition of Clean Code?,book_update_request
+Is there a revised edition of Computer Networks?,book_update_request
+Do you have the newest print of Design Patterns?,book_update_request
+Is there an updated edition of The Pragmatic Programmer?,book_update_request
 
 How do I check book availability in the system?,help_faq
 How can I renew books from my account?,help_faq
@@ -309,5 +389,87 @@ I still do not understand this,fallback
 something random not library related,fallback
 abcxyz,fallback
 what are you saying?,fallback
+how can i check my current loans,help_faq
+how do i see my holds online,help_faq
+how can i find my unpaid fines,help_faq
+how do i renew a loan in the system,help_faq
+how can i search by author,help_faq
+how do i look for a specific edition,help_faq
+how can i check if a title is available,help_faq
+how do i access my library profile,help_faq
+where do i go to see due dates,help_faq
+how do i ask for book recommendations,help_faq
+what steps do i follow to renew a borrowed book,help_faq
+how can i check whether a book is on shelf,help_faq
+where can i see my current fine balance,help_faq
+how do i find books by subject in the catalog,help_faq
+how can i request a newer edition,help_faq
+show my unpaid fines,account_status
+what is my current fine balance,account_status
+list all books on my account,account_status
+show my active holds,account_status
+what loans are due this week,account_status
+is anything overdue on my account,account_status
+how many items do i currently have borrowed,account_status
+show my current borrowing summary,account_status
+what is due back tomorrow,account_status
+do i have any unpaid charges,account_status
+show the fines on my account,account_status
+which items are due soon on my account,account_status
+what books are checked out on my account,account_status
+do i currently have anything on hold,account_status
+show my account fines and overdues,account_status
+suggest beginner books on machine learning,recommendation_request
+what is a good introductory database book,recommendation_request
+recommend an easy book for python,recommendation_request
+what should i read for operating systems,recommendation_request
+can you suggest good ai textbooks,recommendation_request
+best books for learning data analytics,recommendation_request
+recommend something practical on cyber security,recommendation_request
+which book would you suggest for finance,recommendation_request
+top books for business students,recommendation_request
+give me a few reading recommendations on cloud computing,recommendation_request
+recommend a beginner friendly statistics book,recommendation_request
+suggest the best textbook for software engineering,recommendation_request
+do you have the latest edition of clean code,book_update_request
+is there a newer edition of introduction to algorithms,book_update_request
+what is the latest edition of atomic habits,book_update_request
+do you hold the newest edition of database systems,book_update_request
+is the fourth edition of operating systems available,book_update_request
+do you have a revised edition of computer networks,book_update_request
+can i get the newest edition of discrete mathematics,book_update_request
+which is the most recent edition of clean architecture,book_update_request
+do you have the latest edition of software engineering by sommerville,book_update_request
+is there a newer edition of computer organization and design,book_update_request
+is clean code available right now,check_availability_stock
+do you have atomic habits on shelf,check_availability_stock
+can i borrow introduction to algorithms today,check_availability_stock
+is database systems currently available,check_availability_stock
+how many copies of clean architecture are available,check_availability_stock
+is computer networks checked out,check_availability_stock
+do you have operating systems available for loan,check_availability_stock
+is discrete mathematics in stock,check_availability_stock
+is software engineering by sommerville available now,check_availability_stock
+can i get clean code from the library today,check_availability_stock
+can you book a study room,fallback
+what time does the cafeteria open,fallback
+tell me a joke,fallback
+i need something but i dont know what,fallback
+this is confusing can you rephrase,fallback
+that answer does not match my question,fallback
+you misunderstood me,fallback
+try again please,fallback
+i mean something else,fallback
+not that one,fallback
+can you explain that differently,fallback
+what are you talking about,fallback
+i am stuck,fallback
+this page is broken for me,fallback
+nothing here answers my problem,fallback
+i want help with something else,fallback
+that is not what i asked,fallback
+you gave me the wrong thing,fallback
+this is not related to books,fallback
+can you do my assignment,fallback
 
 
