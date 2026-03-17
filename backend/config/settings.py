@@ -322,6 +322,10 @@ SPECTACULAR_SETTINGS = {
     "TITLE": "LEXI API",
     "DESCRIPTION": "Library management system backend API",
     "VERSION": "0.1.0",
+    "ENUM_NAME_OVERRIDES": {
+        "BookCopyStatusEnum": "catalog.models.BookCopy.Status",
+        "HoldStatusEnum": "holds.models.Hold.Status",
+    },
 }
 
 # Holds configuration

@@ -5,6 +5,7 @@ from datetime import timedelta
 from django.db import transaction
 from django.db.models import Count, Q
 from django.utils import timezone
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, OpenApiParameter
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
@@ -265,7 +266,8 @@ class SearchView(APIView):
             OpenApiParameter(name="sort", required=False, type=str),
             OpenApiParameter(name="page", required=False, type=int),
             OpenApiParameter(name="page_size", required=False, type=int),
-        ]
+        ],
+        responses={200: OpenApiTypes.OBJECT},
     )
     def get(self, request):
         backend = get_search_backend()
@@ -294,6 +296,7 @@ class SearchView(APIView):
 class NewArrivalsView(APIView):
     permission_classes = [AllowAny]
 
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
     def get(self, request):
         page = _parse_positive_int(request.query_params.get("page"), 1)
         page_size = _parse_positive_int(request.query_params.get("page_size"), 10, 50)
@@ -319,6 +322,7 @@ class NewArrivalsView(APIView):
 class TrendingView(APIView):
     permission_classes = [AllowAny]
 
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
     def get(self, request):
         page = _parse_positive_int(request.query_params.get("page"), 1)
         page_size = _parse_positive_int(request.query_params.get("page_size"), 10, 50)
@@ -370,6 +374,7 @@ class TrendingView(APIView):
 class ScanView(APIView):
     permission_classes = [AllowAny]
 
+    @extend_schema(responses={200: OpenApiTypes.OBJECT, 400: OpenApiTypes.OBJECT, 404: OpenApiTypes.OBJECT})
     def get(self, request):
         code = (request.query_params.get("code") or "").strip()
         if not code:
@@ -430,6 +435,7 @@ class ScanView(APIView):
 class IsbnLookupView(APIView):
     permission_classes = [AllowAny]
 
+    @extend_schema(responses={200: OpenApiTypes.OBJECT, 400: OpenApiTypes.OBJECT, 404: OpenApiTypes.OBJECT})
     def get(self, request):
         isbn = (request.query_params.get("isbn") or "").strip()
         if not isbn:

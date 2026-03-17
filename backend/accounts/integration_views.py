@@ -5,6 +5,7 @@ import secrets
 from django.contrib.auth.models import User
 from django.db.models import Count, Q, Sum
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
@@ -309,6 +310,7 @@ def _settings_payload(row):
     }
 
 
+@extend_schema(exclude=True)
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated, IsAdminUser])
 def books_collection_view(request):
@@ -350,6 +352,7 @@ def books_collection_view(request):
     return Response(_book_payload(book), status=status.HTTP_201_CREATED)
 
 
+@extend_schema(exclude=True)
 @api_view(["GET", "PATCH", "PUT", "DELETE"])
 @permission_classes([IsAuthenticated, IsAdminUser])
 def book_detail_view(request, book_ref):
@@ -410,6 +413,7 @@ def book_detail_view(request, book_ref):
     return Response(_book_payload(book), status=status.HTTP_200_OK)
 
 
+@extend_schema(exclude=True)
 @api_view(["GET", "PATCH"])
 @permission_classes([IsAuthenticated, IsAdminUser])
 def student_detail_view(request, student_number):
@@ -479,6 +483,7 @@ def student_detail_view(request, student_number):
     return Response(_student_payload(student), status=status.HTTP_200_OK)
 
 
+@extend_schema(exclude=True)
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated, IsAdminUser])
 def student_fines_view(request, student_number):
@@ -530,6 +535,7 @@ def student_fines_view(request, student_number):
     )
 
 
+@extend_schema(exclude=True)
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated, IsAdminUser])
 def student_notes_view(request, student_number):
@@ -575,6 +581,7 @@ def student_notes_view(request, student_number):
     )
 
 
+@extend_schema(exclude=True)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated, IsAdminUser])
 def users_create_view(request):
@@ -656,6 +663,7 @@ def users_create_view(request):
     return Response(payload, status=status.HTTP_201_CREATED)
 
 
+@extend_schema(exclude=True)
 @api_view(["GET", "PATCH"])
 @permission_classes([IsAuthenticated, IsAdminUser])
 def system_settings_view(request):
@@ -716,6 +724,7 @@ def system_settings_view(request):
     )
     return Response(_settings_payload(row), status=status.HTTP_200_OK)
 
+@extend_schema(exclude=True)
 @api_view(["GET"])
 @permission_classes([IsAdminUser])
 def admin_loans(request):
@@ -740,6 +749,7 @@ def admin_loans(request):
         "data": data
     })
 
+@extend_schema(exclude=True)
 @api_view(["GET"])
 @permission_classes([IsAuthenticated, IsAdminUser])
 def student_loans_view(request, student_number):
@@ -765,6 +775,7 @@ def student_loans_view(request, student_number):
 
     return Response(results, status=status.HTTP_200_OK)
 
+@extend_schema(exclude=True)
 @api_view(["GET"])
 @permission_classes([IsAuthenticated, IsAdminUser])
 def student_history_view(request, student_number):
@@ -791,6 +802,7 @@ def student_history_view(request, student_number):
 
     return Response(results, status=status.HTTP_200_OK)
 
+@extend_schema(exclude=True)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated, IsAdminUser])
 def transactions_return_view(request):
@@ -818,6 +830,7 @@ def transactions_return_view(request):
         status=status.HTTP_200_OK,
     )
 
+@extend_schema(exclude=True)
 @api_view(["PATCH"])
 @permission_classes([IsAuthenticated, IsAdminUser])
 def fine_patch_view(request, fine_id: int):
@@ -849,6 +862,7 @@ def fine_patch_view(request, fine_id: int):
     return Response(_fine_payload(fine), status=status.HTTP_200_OK)
 
 
+@extend_schema(exclude=True)
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def events_news_feed_view(request):

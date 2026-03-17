@@ -1,0 +1,162 @@
+﻿import argparse
+import os
+import re
+from pathlib import Path
+from urllib.parse import urlparse
+
+
+REQUIRED_KEYS = [
+    "APP_DOMAIN",
+    "ACME_EMAIL",
+    "POSTGRES_DB",
+    "POSTGRES_USER",
+    "POSTGRES_PASSWORD",
+    "DJANGO_SECRET_KEY",
+    "DJANGO_ALLOWED_HOSTS",
+    "DJANGO_CORS_ALLOWED_ORIGINS",
+    "DJANGO_CSRF_TRUSTED_ORIGINS",
+    "DJANGO_REQUIRE_POSTGRES",
+    "DJANGO_EMAIL_BACKEND",
+    "DJANGO_EMAIL_HOST",
+    "DJANGO_EMAIL_PORT",
+    "DJANGO_DEFAULT_FROM_EMAIL",
+]
+
+PLACEHOLDER_PATTERNS = [
+    re.compile(r"replace", re.IGNORECASE),
+    re.compile(r"example\\.com", re.IGNORECASE),
+    re.compile(r"changeme", re.IGNORECASE),
+    re.compile(r"your[_-]", re.IGNORECASE),
+]
+
+
+
+def parse_env_file(path: Path):
+    values = {}
+    if not path.exists():
+        raise FileNotFoundError(f"Env file not found: {path}")
+
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        values[key] = value
+    return values
+
+
+def is_placeholder(value: str):
+    if not value:
+        return True
+    for pattern in PLACEHOLDER_PATTERNS:
+        if pattern.search(value):
+            return True
+    return False
+
+
+def validate(values):
+    errors = []
+    warnings = []
+
+    for key in REQUIRED_KEYS:
+        if not values.get(key):
+            errors.append(f"Missing required value: {key}")
+
+    for key in ["POSTGRES_PASSWORD", "DJANGO_SECRET_KEY", "DJANGO_EMAIL_HOST", "DJANGO_EMAIL_HOST_PASSWORD", "APP_DOMAIN"]:
+        value = values.get(key, "")
+        if value and is_placeholder(value):
+            errors.append(f"Placeholder value detected: {key}")
+
+    debug_value = values.get("DJANGO_DEBUG", "False").strip().lower()
+    if debug_value in {"1", "true", "yes", "on"}:
+        errors.append("DJANGO_DEBUG must be False in production")
+
+    secret = values.get("DJANGO_SECRET_KEY", "")
+    if secret and len(secret) < 50:
+        errors.append("DJANGO_SECRET_KEY must be at least 50 characters")
+
+    require_postgres = values.get("DJANGO_REQUIRE_POSTGRES", "True").strip().lower()
+    if require_postgres not in {"1", "true", "yes", "on"}:
+        warnings.append("DJANGO_REQUIRE_POSTGRES is not True")
+
+    allowed_hosts = values.get("DJANGO_ALLOWED_HOSTS", "")
+    if "localhost" in allowed_hosts or "127.0.0.1" in allowed_hosts:
+        warnings.append("DJANGO_ALLOWED_HOSTS still contains localhost values")
+
+    app_domain = values.get("APP_DOMAIN", "")
+    if app_domain and "." not in app_domain:
+        errors.append("APP_DOMAIN must be a valid domain")
+
+    cors = values.get("DJANGO_CORS_ALLOWED_ORIGINS", "")
+    csrf = values.get("DJANGO_CSRF_TRUSTED_ORIGINS", "")
+    if cors and not cors.startswith("https://"):
+        errors.append("DJANGO_CORS_ALLOWED_ORIGINS must use https://")
+    if csrf and not csrf.startswith("https://"):
+        errors.append("DJANGO_CSRF_TRUSTED_ORIGINS must use https://")
+
+    port = values.get("DJANGO_EMAIL_PORT", "")
+    if port:
+        try:
+            p = int(port)
+            if p <= 0 or p > 65535:
+                raise ValueError
+        except ValueError:
+            errors.append("DJANGO_EMAIL_PORT must be a valid TCP port")
+
+    email_backend = values.get("DJANGO_EMAIL_BACKEND", "")
+    email_host = values.get("DJANGO_EMAIL_HOST", "")
+    if "smtp" in email_backend.lower() and not email_host:
+        errors.append("SMTP backend requires DJANGO_EMAIL_HOST")
+
+    sso_keys = ["SSO_CLIENT_ID", "SSO_CLIENT_SECRET", "SSO_ISSUER_URL", "SSO_REDIRECT_URI"]
+    any_sso = any(values.get(k) for k in ["SSO_CLIENT_ID", "SSO_CLIENT_SECRET", "SSO_ISSUER_URL"])
+    if any_sso:
+        for key in sso_keys:
+            if not values.get(key):
+                errors.append(f"SSO is partially configured. Missing: {key}")
+        issuer = values.get("SSO_ISSUER_URL", "")
+        if issuer:
+            parsed = urlparse(issuer)
+            if parsed.scheme != "https":
+                errors.append("SSO_ISSUER_URL must use https")
+
+    return errors, warnings
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Validate production environment file")
+    parser.add_argument("--env-file", default="deploy/.env.prod", help="Path to env file")
+    args = parser.parse_args()
+
+    env_file = Path(args.env_file)
+    if not env_file.is_absolute():
+        env_file = Path(__file__).resolve().parents[2] / env_file
+
+    try:
+        values = parse_env_file(env_file)
+    except FileNotFoundError as exc:
+        raise SystemExit(str(exc))
+
+    merged = dict(values)
+    merged.update({k: v for k, v in os.environ.items() if k in merged or k in REQUIRED_KEYS})
+
+    errors, warnings = validate(merged)
+
+    print(f"[prod-env] file: {env_file}")
+    if warnings:
+        for item in warnings:
+            print(f"[prod-env][warn] {item}")
+    if errors:
+        for item in errors:
+            print(f"[prod-env][error] {item}")
+        raise SystemExit(1)
+
+    print("[prod-env] validation passed")
+
+
+if __name__ == "__main__":
+    main()

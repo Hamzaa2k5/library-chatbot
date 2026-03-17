@@ -6,6 +6,8 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
@@ -86,6 +88,10 @@ class LogoutView(APIView):
     permission_classes = [IsAuthenticated]
     throttle_classes = [AuthRefreshRateThrottle]
 
+    @extend_schema(
+        request=OpenApiTypes.OBJECT,
+        responses={200: OpenApiTypes.OBJECT, 400: OpenApiTypes.OBJECT},
+    )
     def post(self, request):
         refresh = (request.data.get("refresh") or "").strip()
         if not refresh:
@@ -105,6 +111,7 @@ class RegisterView(APIView):
     """
     permission_classes = [AllowAny]
     throttle_classes = [AuthRegisterRateThrottle]
+    serializer_class = RegisterSerializer
 
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
@@ -143,6 +150,9 @@ class SSOLoginURLView(APIView):
 
     _state_signer = TimestampSigner(salt="sso-state")
 
+    @extend_schema(
+        responses={200: OpenApiTypes.OBJECT, 502: OpenApiTypes.OBJECT, 503: OpenApiTypes.OBJECT}
+    )
     def get(self, request):
         adapter = SSOAdapter()
         if not adapter.is_configured:
@@ -179,6 +189,14 @@ class SSOCallbackView(APIView):
 
     _state_signer = TimestampSigner(salt="sso-state")
 
+    @extend_schema(
+        request=RegisterSerializer,
+        responses={201: OpenApiTypes.OBJECT, 400: OpenApiTypes.OBJECT},
+    )
+    @extend_schema(
+        request=OpenApiTypes.OBJECT,
+        responses={200: OpenApiTypes.OBJECT, 400: OpenApiTypes.OBJECT, 502: OpenApiTypes.OBJECT},
+    )
     def post(self, request):
         code = (request.data.get("code") or "").strip()
         state = (request.data.get("state") or "").strip()
@@ -244,6 +262,7 @@ class SSOCallbackView(APIView):
         )
 
 
+@extend_schema(responses={200: OpenApiTypes.OBJECT})
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def me_view(request):
@@ -266,6 +285,7 @@ def me_view(request):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
+@extend_schema(responses={200: OpenApiTypes.OBJECT})
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def admin_users_list_view(request):
@@ -290,6 +310,7 @@ def admin_users_list_view(request):
     return Response(serializer.data, status=status.HTTP_200_OK)
 
 
+@extend_schema(request=RoleUpdateSerializer, responses={200: OpenApiTypes.OBJECT})
 @api_view(["PATCH"])
 @permission_classes([IsAuthenticated])
 def admin_user_role_update_view(request, user_id):
@@ -318,6 +339,7 @@ def admin_user_role_update_view(request, user_id):
     return Response({"user_id": target.id, "role": profile.role}, status=status.HTTP_200_OK)
 
 
+@extend_schema(request=OpenApiTypes.OBJECT, responses={200: OpenApiTypes.OBJECT, 201: OpenApiTypes.OBJECT})
 @api_view(["GET", "POST", "DELETE"])
 @permission_classes([IsAuthenticated])
 def admin_user_borrow_block_view(request, user_id):

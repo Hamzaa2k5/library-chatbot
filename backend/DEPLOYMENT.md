@@ -36,6 +36,12 @@ Optional SSO values when enabling OIDC login:
 - `SSO_REDIRECT_URI=https://<app-domain>/auth/sso/callback`
 - `SSO_SCOPES=openid profile email`
 
+Validate deployment env before rollout:
+
+```bash
+python scripts/validate_prod_env.py --env-file ../deploy/.env.prod
+```
+
 ## 2) Run Security Validation
 
 ```bash
@@ -78,6 +84,12 @@ Quick start on a Linux VM with Docker:
 cp deploy/.env.prod.example deploy/.env.prod
 # edit deploy/.env.prod with real domain, ACME email, secrets
 docker compose --env-file deploy/.env.prod -f deploy/docker-compose.prod.yml up -d --build
+```
+
+Production drill (Windows PowerShell):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File deploy/scripts/prod_stack_drill.ps1 -EnvFile deploy/.env.prod
 ```
 
 ## 7) Post-Deploy Smoke

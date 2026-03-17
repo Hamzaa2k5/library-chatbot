@@ -3,6 +3,7 @@
 ## 1) Pre-release checks
 - `git status` clean
 - `python backend/scripts/release_gate.py` (migration freeze + regression + smoke)
+- `python backend/scripts/validate_prod_env.py --env-file deploy/.env.prod`
 - `pytest -q e2e` (with backend + frontend servers running)
 - Verify `API_CONTRACT_FREEZE.md` unchanged for this release unless intentionally version-bumped
 
@@ -22,6 +23,8 @@
 - in staging, execute:
   - `python backend/scripts/db_restore.py --file <backup_file> --clean`
 - run smoke tests after restore
+- dockerized full-stack drill (PowerShell):
+  - `powershell -ExecutionPolicy Bypass -File deploy/scripts/prod_stack_drill.ps1 -EnvFile deploy/.env.prod`
 
 ## 2.1) Demo bootstrap (Milestone 3)
 - Seed command: `python backend/scripts/seed_full_demo_data.py`

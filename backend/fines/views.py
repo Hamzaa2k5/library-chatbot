@@ -3,6 +3,8 @@ from django.db.models import Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
@@ -28,6 +30,7 @@ def _target_user_for_fines(request):
     return request.user
 
 
+@extend_schema(responses={200: OpenApiTypes.OBJECT})
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def fines_list_view(request):
@@ -42,6 +45,7 @@ def fines_list_view(request):
     return Response(FineSerializer(qs, many=True).data, status=status.HTTP_200_OK)
 
 
+@extend_schema(responses={200: OpenApiTypes.OBJECT})
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def fines_status_view(request):
@@ -62,6 +66,7 @@ def fines_status_view(request):
     return Response(FineStatusSerializer(payload).data, status=status.HTTP_200_OK)
 
 
+@extend_schema(request=OpenApiTypes.OBJECT, responses={200: OpenApiTypes.OBJECT, 403: OpenApiTypes.OBJECT})
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def fine_pay_view(request, fine_id: int):
@@ -91,6 +96,7 @@ def fine_pay_view(request, fine_id: int):
     return Response({"detail": "Fine paid"}, status=status.HTTP_200_OK)
 
 
+@extend_schema(request=OpenApiTypes.OBJECT, responses={200: OpenApiTypes.OBJECT, 403: OpenApiTypes.OBJECT})
 @api_view(["POST"])
 @permission_classes([IsAdminOrLibrarian])
 def fine_waive_view(request, fine_id: int):

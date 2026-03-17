@@ -79,6 +79,15 @@ python backend/manage.py runserver 127.0.0.1:8000 --noreload
 python -m http.server 5500 --bind 127.0.0.1 --directory frontend/initial-web-page
 pytest -q e2e
 
+6) Production Readiness Drill
+Validate prod env:
+
+python backend/scripts/validate_prod_env.py --env-file deploy/.env.prod
+
+Run dockerized backup/restore drill:
+
+powershell -ExecutionPolicy Bypass -File deploy/scripts/prod_stack_drill.ps1 -EnvFile deploy/.env.prod
+
 Notes
 - If a migration was added (e.g., circulation renewal_count), run python manage.py migrate before smoke tests.
 - E2E suite covers admin dashboard flows, student route guards, and circulation borrow/return API flow using authenticated browser session.

@@ -1,4 +1,5 @@
 import os
+import secrets
 import subprocess
 import sys
 import time
@@ -34,7 +35,7 @@ def main():
 
     deploy_env = dict(os.environ)
     deploy_env.setdefault("DJANGO_DEBUG", "False")
-    deploy_env.setdefault("DJANGO_SECRET_KEY", "release-gate-temp-secret")
+    deploy_env.setdefault("DJANGO_SECRET_KEY", secrets.token_urlsafe(64))
     deploy_env.setdefault("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost,testserver")
     deploy_env.setdefault("DJANGO_CORS_ALLOW_ALL_ORIGINS", "True")
     deploy_env.setdefault("DJANGO_REQUIRE_POSTGRES", "False")

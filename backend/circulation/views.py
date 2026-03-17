@@ -1,4 +1,6 @@
 from django.contrib.auth import get_user_model
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAdminUser, IsAuthenticated
@@ -65,6 +67,7 @@ def _target_user_for_renew(request):
         return None
 
 
+@extend_schema(request=OpenApiTypes.OBJECT, responses={201: OpenApiTypes.OBJECT, 400: OpenApiTypes.OBJECT})
 @api_view(["POST"])
 @permission_classes([IsAdminUser])
 def borrow_view(request):
@@ -85,6 +88,7 @@ def borrow_view(request):
     return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
+@extend_schema(request=OpenApiTypes.OBJECT, responses={200: OpenApiTypes.OBJECT, 400: OpenApiTypes.OBJECT})
 @api_view(["POST"])
 @permission_classes([IsAdminUser])
 def return_loan_view(request, loan_id):
@@ -99,6 +103,7 @@ def return_loan_view(request, loan_id):
     return Response(payload, status=status.HTTP_200_OK)
 
 
+@extend_schema(request=OpenApiTypes.OBJECT, responses={200: OpenApiTypes.OBJECT, 400: OpenApiTypes.OBJECT})
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def renew_loan_view(request, loan_id):
@@ -122,6 +127,7 @@ def renew_loan_view(request, loan_id):
     return Response(serializer.data, status=status.HTTP_200_OK)
 
 
+@extend_schema(responses={200: OpenApiTypes.OBJECT})
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def my_loans_view(request):
@@ -130,6 +136,7 @@ def my_loans_view(request):
     return Response(serializer.data, status=status.HTTP_200_OK)
 
 
+@extend_schema(responses={200: OpenApiTypes.OBJECT})
 @api_view(["GET"])
 @permission_classes([IsAdminUser])
 def active_blocks_view(request):
@@ -138,6 +145,7 @@ def active_blocks_view(request):
     return Response(serializer.data, status=status.HTTP_200_OK)
 
 
+@extend_schema(request=OpenApiTypes.OBJECT, responses={201: OpenApiTypes.OBJECT, 400: OpenApiTypes.OBJECT})
 @api_view(["POST"])
 @permission_classes([IsAdminUser])
 def apply_block_view(request):
@@ -163,6 +171,7 @@ def apply_block_view(request):
     return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
+@extend_schema(request=OpenApiTypes.OBJECT, responses={200: OpenApiTypes.OBJECT, 400: OpenApiTypes.OBJECT})
 @api_view(["POST"])
 @permission_classes([IsAdminUser])
 def clear_block_view(request):

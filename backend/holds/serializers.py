@@ -1,4 +1,6 @@
 from rest_framework import serializers
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema_field
 
 from catalog.models import Book
 from .models import Hold
@@ -35,6 +37,7 @@ class HoldSerializer(serializers.ModelSerializer):
             "created_at",
         ]
 
+    @extend_schema_field(OpenApiTypes.INT)
     def get_queue_position(self, obj):
         return get_queue_position(obj)
 
@@ -59,6 +62,7 @@ class HoldQueueSerializer(serializers.ModelSerializer):
             "staff_action_by",
         ]
 
+    @extend_schema_field(OpenApiTypes.INT)
     def get_queue_position(self, obj):
         return get_queue_position(obj)
 

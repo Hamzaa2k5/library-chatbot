@@ -14,6 +14,13 @@ services:
       timeout: 5s
       retries: 8
 
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    profiles: ["mailpit"]
+    ports:
+      - "8025:8025"
+
   backend:
     build:
       context: ../backend
@@ -52,6 +59,7 @@ services:
       DJANGO_DEFAULT_FROM_EMAIL: ${DJANGO_DEFAULT_FROM_EMAIL}
     volumes:
       - staticfiles:/app/staticfiles
+      - ../backups:/app/backups
     depends_on:
       db:
         condition: service_healthy

@@ -1,3 +1,5 @@
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 from rest_framework.decorators import api_view, throttle_classes
 from rest_framework.response import Response
 from django.core.cache import cache
@@ -6,6 +8,7 @@ from django.utils import timezone
 
 from .throttles import HealthRateThrottle
 
+@extend_schema(responses={200: OpenApiTypes.OBJECT})
 @api_view(["GET"])
 @throttle_classes([HealthRateThrottle])
 def health_check(request):
