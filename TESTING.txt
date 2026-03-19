@@ -18,6 +18,17 @@ python scripts/release_gate.py
 
 Expected: script completes with "[release-gate] all checks passed"
 
+1.2) ML/chatbot regression (pytest)
+Install ML test/runtime deps once:
+
+pip install -r backend/ml/requirements.txt
+
+Run ML regression suite:
+
+python -m pytest -c backend/ml/pytest.ini backend/ml/tests -q
+
+Expected: all tests pass (intent/entity/chat flow).
+
 2) Integration Smoke Test (live server)
 This verifies the main API paths: auth, catalog, circulation, dashboards, schema/docs.
 
@@ -40,6 +51,9 @@ Expected: "Smoke test OK" with all status codes as 200/201/400/403/409 where exp
 - SSO login URL: GET /api/auth/sso/login-url/
 - SSO callback: POST /api/auth/sso/callback/ (requires provider code/state)
 - Logout/revocation: POST /api/auth/logout/ with refresh token payload
+- Chat intent: POST /api/v1/ml/predict-intent/
+- Chat orchestration: POST /api/v1/ml/chat/ (authenticated)
+- Chat history: GET /api/v1/ml/sessions/{session_id}/history/ (authenticated)
 
 4) Frontend Integration (home page + admin dashboard)
 Set frontend/initial-web-page/config.js:
@@ -93,3 +107,6 @@ Notes
 - E2E suite covers admin dashboard flows, student route guards, and circulation borrow/return API flow using authenticated browser session.
 - Background jobs worker loop for production cron replacement:
   - `python backend/scripts/run_background_jobs.py`
+- Chatbot model runtime can be switched using:
+  - `ML_MODEL_PATH` (artifact path)
+  - `ML_MODEL_VERSION` (response metadata label)

@@ -1,0 +1,166 @@
+from datetime import timedelta
+from unittest.mock import patch
+
+from django.contrib.auth.models import User
+from django.urls import reverse
+from django.utils import timezone
+from rest_framework import status
+from rest_framework.test import APITestCase
+
+from accounts.models import Profile
+from catalog.models import Book, BookCopy
+from circulation.models import Loan
+
+from .models import ChatMessage, ChatSession
+
+
+class ChatbotApiTests(APITestCase):
+    def setUp(self):
+        self.student = User.objects.create_user(
+            username="chat_student",
+            email="chat_student@example.com",
+            password="Apply@2024",
+        )
+        Profile.objects.create(user=self.student, role=Profile.Role.STUDENT)
+
+        self.other_user = User.objects.create_user(
+            username="other_user",
+            email="other_user@example.com",
+            password="Apply@2024",
+        )
+        Profile.objects.create(user=self.other_user, role=Profile.Role.STUDENT)
+
+        self.book = Book.objects.create(
+            title="Atomic Habits",
+            author="James Clear",
+            isbn="9780735211292",
+        )
+        self.copy = BookCopy.objects.create(
+            book=self.book,
+            barcode="CHAT-001",
+            status=BookCopy.Status.ON_SHELF,
+        )
+
+    def test_chat_requires_authentication(self):
+        response = self.client.post(reverse("ml-chat"), {"text": "hello"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    @patch("chatbot.views.predict_intent")
+    def test_chat_session_created_and_context_reused(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        mock_predict.return_value = {
+            "intent": "check_availability_stock",
+            "confidence": 0.93,
+            "fallback_used": False,
+            "model_version": "intent_model_v1",
+        }
+
+        first = self.client.post(
+            reverse("ml-chat"),
+            {"text": 'Do you have "Atomic Habits"?'},
+            format="json",
+        )
+        self.assertEqual(first.status_code, status.HTTP_200_OK)
+        self.assertEqual(first.data["action"]["name"], "check_availability")
+        self.assertTrue(first.data["action_ok"])
+        self.assertEqual(first.data["action_data"]["results"][0]["title"], "Atomic Habits")
+
+        session_id = first.data["session_id"]
+        second = self.client.post(
+            reverse("ml-chat"),
+            {"text": "is it available now?", "session_id": session_id},
+            format="json",
+        )
+        self.assertEqual(second.status_code, status.HTTP_200_OK)
+        self.assertTrue(second.data["action_ok"])
+        self.assertEqual(second.data["entities"]["bookTitle"], "Atomic Habits")
+
+        session = ChatSession.objects.get(id=session_id)
+        self.assertEqual(session.last_intent, "check_availability_stock")
+        self.assertEqual(session.messages.count(), 4)
+
+    @patch("chatbot.views.predict_intent")
+    def test_student_can_renew_own_loan(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        self.copy.status = BookCopy.Status.LOANED
+        self.copy.save(update_fields=["status"])
+        loan = Loan.objects.create(
+            user=self.student,
+            copy=self.copy,
+            due_date=timezone.now() + timedelta(days=7),
+        )
+        mock_predict.return_value = {
+            "intent": "renewal_request",
+            "confidence": 0.97,
+            "fallback_used": False,
+            "model_version": "intent_model_v1",
+        }
+
+        response = self.client.post(
+            reverse("ml-chat"),
+            {"text": f"renew loan id {loan.id}"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["action"]["name"], "renew_loan")
+        self.assertTrue(response.data["action_ok"])
+        self.assertEqual(response.data["intent"], "renewal_request")
+
+    @patch("chatbot.views.predict_intent")
+    def test_chat_history_is_user_scoped(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        mock_predict.return_value = {
+            "intent": "help_faq",
+            "confidence": 0.91,
+            "fallback_used": False,
+            "model_version": "intent_model_v1",
+        }
+        response = self.client.post(reverse("ml-chat"), {"text": "help"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        session_id = response.data["session_id"]
+
+        history = self.client.get(reverse("ml-chat-history", kwargs={"session_id": session_id}))
+        self.assertEqual(history.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(history.data["messages"]), 2)
+
+        self.client.force_authenticate(self.other_user)
+        denied = self.client.get(reverse("ml-chat-history", kwargs={"session_id": session_id}))
+        self.assertEqual(denied.status_code, status.HTTP_404_NOT_FOUND)
+
+
+class PredictIntentApiTests(APITestCase):
+    @patch("chatbot.views.predict_intent")
+    def test_predict_intent_allows_anonymous(self, mock_predict):
+        mock_predict.return_value = {
+            "intent": "help_faq",
+            "confidence": 0.88,
+            "fallback_used": False,
+            "model_version": "intent_model_v1",
+        }
+        response = self.client.post(
+            reverse("ml-predict-intent"),
+            {"text": "how can you help?"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["intent"], "help_faq")
+        self.assertIn("entities", response.data)
+
+    def test_predict_intent_rejects_empty_payload_text(self):
+        response = self.client.post(
+            reverse("ml-predict-intent"),
+            {"text": ""},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_predict_intent_real_model_runtime(self):
+        response = self.client.post(
+            reverse("ml-predict-intent"),
+            {"text": "I want to renew loan id 5"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn("intent", response.data)
+        self.assertIn("confidence", response.data)
+        self.assertIn("model_version", response.data)

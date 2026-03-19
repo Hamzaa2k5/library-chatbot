@@ -111,6 +111,7 @@ INSTALLED_APPS = [
     'holds',
     'fines',
     'dashboard',
+    'chatbot',
 ]
 
 MIDDLEWARE = [
@@ -264,6 +265,8 @@ REST_FRAMEWORK = {
         "auth_refresh": os.getenv("DRF_THROTTLE_AUTH_REFRESH", "30/minute"),
         "admin_reports": os.getenv("DRF_THROTTLE_ADMIN_REPORTS", "60/minute"),
         "admin_audit": os.getenv("DRF_THROTTLE_ADMIN_AUDIT", "30/minute"),
+        "ml_predict": os.getenv("DRF_THROTTLE_ML_PREDICT", "60/minute"),
+        "ml_chat": os.getenv("DRF_THROTTLE_ML_CHAT", "45/minute"),
     },
 }
 

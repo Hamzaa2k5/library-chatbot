@@ -20,6 +20,10 @@ REQUIRED_KEYS = [
     "DJANGO_EMAIL_HOST",
     "DJANGO_EMAIL_PORT",
     "DJANGO_DEFAULT_FROM_EMAIL",
+    "ML_MODEL_VERSION",
+    "ML_MODEL_PATH",
+    "DRF_THROTTLE_ML_PREDICT",
+    "DRF_THROTTLE_ML_CHAT",
 ]
 
 PLACEHOLDER_PATTERNS = [
@@ -66,7 +70,14 @@ def validate(values):
         if not values.get(key):
             errors.append(f"Missing required value: {key}")
 
-    for key in ["POSTGRES_PASSWORD", "DJANGO_SECRET_KEY", "DJANGO_EMAIL_HOST", "DJANGO_EMAIL_HOST_PASSWORD", "APP_DOMAIN"]:
+    for key in [
+        "POSTGRES_PASSWORD",
+        "DJANGO_SECRET_KEY",
+        "DJANGO_EMAIL_HOST",
+        "DJANGO_EMAIL_HOST_PASSWORD",
+        "APP_DOMAIN",
+        "ML_MODEL_PATH",
+    ]:
         value = values.get(key, "")
         if value and is_placeholder(value):
             errors.append(f"Placeholder value detected: {key}")
@@ -111,6 +122,11 @@ def validate(values):
     email_host = values.get("DJANGO_EMAIL_HOST", "")
     if "smtp" in email_backend.lower() and not email_host:
         errors.append("SMTP backend requires DJANGO_EMAIL_HOST")
+
+    for key in ["DRF_THROTTLE_ML_PREDICT", "DRF_THROTTLE_ML_CHAT"]:
+        value = values.get(key, "")
+        if value and "/" not in value:
+            errors.append(f"{key} must use DRF throttle syntax like '60/minute'")
 
     sso_keys = ["SSO_CLIENT_ID", "SSO_CLIENT_SECRET", "SSO_ISSUER_URL", "SSO_REDIRECT_URI"]
     any_sso = any(values.get(k) for k in ["SSO_CLIENT_ID", "SSO_CLIENT_SECRET", "SSO_ISSUER_URL"])

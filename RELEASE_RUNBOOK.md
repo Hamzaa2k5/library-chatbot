@@ -2,6 +2,7 @@
 
 ## 1) Pre-release checks
 - `git status` clean
+- `pip install -r backend/requirements.txt -r backend/ml/requirements.txt`
 - `python backend/scripts/release_gate.py` (migration freeze + regression + smoke)
 - `python backend/scripts/validate_prod_env.py --env-file deploy/.env.prod`
 - `pytest -q e2e` (with backend + frontend servers running)
@@ -51,6 +52,11 @@
   - `SSO_CLIENT_SECRET`
   - `SSO_ISSUER_URL`
   - `SSO_REDIRECT_URI`
+- Confirm chatbot ML env is complete:
+  - `ML_MODEL_PATH`
+  - `ML_MODEL_VERSION`
+  - `DRF_THROTTLE_ML_PREDICT`
+  - `DRF_THROTTLE_ML_CHAT`
 - Deploy with `deploy/docker-compose.prod.yml` (or equivalent infra)
 - Run production smoke checks:
   - auth login/refresh

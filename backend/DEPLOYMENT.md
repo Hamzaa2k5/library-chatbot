@@ -10,6 +10,7 @@ Use Python 3.12+.
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+pip install -r ml/requirements.txt
 ```
 
 Copy env template:
@@ -35,6 +36,13 @@ Optional SSO values when enabling OIDC login:
 - `SSO_ISSUER_URL=https://<provider-issuer>`
 - `SSO_REDIRECT_URI=https://<app-domain>/auth/sso/callback`
 - `SSO_SCOPES=openid profile email`
+
+Chatbot/ML runtime values:
+
+- `ML_MODEL_PATH=backend/ml/models/intent_model_v1.joblib`
+- `ML_MODEL_VERSION=intent_model_v1`
+- `DRF_THROTTLE_ML_PREDICT=60/minute`
+- `DRF_THROTTLE_ML_CHAT=45/minute`
 
 Validate deployment env before rollout:
 
@@ -102,6 +110,7 @@ Verify:
 - SSO login URL + callback flow (`/api/auth/sso/login-url/`, `/api/auth/sso/callback/`)
 - logout + token revocation (`/api/auth/logout/`)
 - admin dashboard APIs (`/api/books`, `/api/students`, `/api/users`, `/api/settings`)
+- chatbot APIs (`/api/v1/ml/predict-intent/`, `/api/v1/ml/chat/`)
 
 ## 8) Background Jobs
 

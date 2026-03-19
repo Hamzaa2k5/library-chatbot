@@ -1,7 +1,7 @@
 ﻿# API Contract Freeze (Frontend Integration)
 
-Contract version: `v1.1-m4`
-Frozen on: `2026-03-17`
+Contract version: `v1.2-m4`
+Frozen on: `2026-03-19`
 Applies to branch baseline: `version/sprint-3`
 
 ## Auth
@@ -85,6 +85,24 @@ Applies to branch baseline: `version/sprint-3`
 - Student dashboard route: `GET /api/v1/dashboard/student/` requires auth.
 - Librarian dashboard route: `GET /api/v1/dashboard/librarian/` requires role `LIBRARIAN` or `ADMIN`.
 - Admin dashboard route: `GET /api/v1/dashboard/admin/` requires role `ADMIN`.
+- Chat endpoint `POST /api/v1/ml/chat/` requires auth and derives role server-side.
+- Chat history endpoint `GET /api/v1/ml/sessions/{session_id}/history/` is user-scoped (owner only).
+
+## Chatbot Contract (Milestone 4)
+- `POST /api/v1/ml/predict-intent/`
+  - Request: `{ "text": string, "session_id"?: uuid }`
+  - 200: `{ intent, confidence, fallback_used, model_version, entities, session_id? }`
+  - 400: invalid/empty payload
+  - 500: model artifact missing/invalid
+- `POST /api/v1/ml/chat/`
+  - Request: `{ "text": string, "session_id"?: uuid }`
+  - 200: `{ session_id, reply, intent, confidence, fallback_used, entities, needs_followup, followup_question, action, action_ok, action_data, user_role }`
+  - 401: missing/invalid auth token
+  - 404: session not found for current user
+  - 500: model artifact missing/invalid
+- `GET /api/v1/ml/sessions/{session_id}/history/`
+  - 200: `{ session_id, last_intent, context, messages[] }`
+  - 404: unknown session or session owned by different user
 
 ## Edge Status Behavior (locked)
 - Unauthorized: `401`

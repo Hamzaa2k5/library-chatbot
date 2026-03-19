@@ -1,0 +1,181 @@
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiExample, extend_schema
+from rest_framework import status
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from ml.src.entities import extract_entities
+from ml.src.predict import predict_intent
+
+from .models import ChatMessage, ChatSession
+from .serializers import ChatMessageSerializer, ChatRequestSerializer, PredictIntentRequestSerializer
+from .services import (
+    action_for_intent,
+    context_from_entities,
+    execute_action,
+    merge_context_entities,
+    reply_for_result,
+    resolve_user_role,
+)
+
+
+def _predict_payload(text):
+    prediction = predict_intent(text)
+    entities = extract_entities(text)
+    return prediction, entities
+
+
+class PredictIntentView(APIView):
+    permission_classes = [AllowAny]
+    throttle_scope = "ml_predict"
+
+    @extend_schema(
+        request=PredictIntentRequestSerializer,
+        responses={200: OpenApiTypes.OBJECT, 400: OpenApiTypes.OBJECT, 500: OpenApiTypes.OBJECT},
+        examples=[
+            OpenApiExample(
+                "PredictIntent",
+                value={"text": "Is Atomic Habits available?"},
+                request_only=True,
+            )
+        ],
+    )
+    def post(self, request):
+        serializer = PredictIntentRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            prediction, entities = _predict_payload(serializer.validated_data["text"])
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except FileNotFoundError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        response = dict(prediction)
+        response["entities"] = entities
+        if serializer.validated_data.get("session_id"):
+            response["session_id"] = str(serializer.validated_data["session_id"])
+        return Response(response, status=status.HTTP_200_OK)
+
+
+class ChatView(APIView):
+    permission_classes = [IsAuthenticated]
+    throttle_scope = "ml_chat"
+
+    @extend_schema(
+        request=ChatRequestSerializer,
+        responses={200: OpenApiTypes.OBJECT, 400: OpenApiTypes.OBJECT, 404: OpenApiTypes.OBJECT, 500: OpenApiTypes.OBJECT},
+        examples=[
+            OpenApiExample(
+                "ChatRequest",
+                value={"text": "renew loan id 12"},
+                request_only=True,
+            )
+        ],
+    )
+    def post(self, request):
+        serializer = ChatRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        requested_session_id = serializer.validated_data.get("session_id")
+        if requested_session_id:
+            session = ChatSession.objects.filter(id=requested_session_id, user=request.user).first()
+            if not session:
+                return Response(
+                    {"detail": "Chat session not found for current user."},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+        else:
+            session = ChatSession.objects.create(user=request.user)
+
+        text = serializer.validated_data["text"]
+        try:
+            prediction, extracted_entities = _predict_payload(text)
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except FileNotFoundError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        entities = merge_context_entities(extracted_entities, session.context or {})
+        action = action_for_intent(prediction["intent"], entities)
+        ok, action_data, action_error = execute_action(request.user, action, entities)
+
+        reply, needs_followup, followup_question = reply_for_result(
+            intent=prediction["intent"],
+            fallback_used=prediction["fallback_used"],
+            action=action,
+            execution_ok=ok,
+            action_data=action_data,
+            action_error=action_error,
+        )
+
+        ChatMessage.objects.create(
+            session=session,
+            role=ChatMessage.Role.USER,
+            text=text,
+            intent=prediction["intent"],
+            confidence=prediction["confidence"],
+            fallback_used=prediction["fallback_used"],
+            payload={"entities": extracted_entities},
+        )
+        ChatMessage.objects.create(
+            session=session,
+            role=ChatMessage.Role.ASSISTANT,
+            text=reply,
+            intent=prediction["intent"],
+            confidence=prediction["confidence"],
+            fallback_used=prediction["fallback_used"],
+            payload={
+                "action": action,
+                "action_ok": ok,
+                "action_data": action_data,
+                "action_error": action_error,
+            },
+        )
+
+        session.context = context_from_entities(session.context or {}, entities)
+        session.last_intent = prediction["intent"]
+        session.save(update_fields=["context", "last_intent", "updated_at"])
+
+        response = {
+            "session_id": str(session.id),
+            "reply": reply,
+            "intent": prediction["intent"],
+            "confidence": prediction["confidence"],
+            "fallback_used": prediction["fallback_used"],
+            "entities": entities,
+            "needs_followup": needs_followup,
+            "followup_question": followup_question or None,
+            "action": action,
+            "action_ok": ok,
+            "action_data": action_data,
+            "user_role": resolve_user_role(request.user),
+        }
+        return Response(response, status=status.HTTP_200_OK)
+
+
+class ChatSessionHistoryView(APIView):
+    permission_classes = [IsAuthenticated]
+    throttle_scope = "ml_chat"
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT, 404: OpenApiTypes.OBJECT})
+    def get(self, request, session_id):
+        session = ChatSession.objects.filter(id=session_id, user=request.user).first()
+        if not session:
+            return Response(
+                {"detail": "Chat session not found for current user."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        messages = ChatMessageSerializer(session.messages.all(), many=True).data
+        return Response(
+            {
+                "session_id": str(session.id),
+                "last_intent": session.last_intent,
+                "context": session.context,
+                "messages": messages,
+            },
+            status=status.HTTP_200_OK,
+        )
+

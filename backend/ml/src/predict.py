@@ -1,20 +1,31 @@
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict
 
 import joblib
 
-MODEL_PATH = Path("backend/ml/models/intent_model_v1.joblib")
-MODEL_VERSION = "intent_model_v1"
+DEFAULT_MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "intent_model_v1.joblib"
+MODEL_VERSION = os.getenv("ML_MODEL_VERSION", "intent_model_v1")
 LOW_CONFIDENCE_THRESHOLD = 0.6
 FALLBACK_INTENT = "fallback"
 
 
+def _resolve_model_path(model_path: Path | None = None) -> Path:
+    if model_path is not None:
+        return model_path
+    override = os.getenv("ML_MODEL_PATH", "").strip()
+    if override:
+        return Path(override)
+    return DEFAULT_MODEL_PATH
+
+
 @lru_cache(maxsize=1)
-def load_model(model_path: Path = MODEL_PATH):
-    if not model_path.exists():
-        raise FileNotFoundError(f"Model not found: {model_path}")
-    return joblib.load(model_path)
+def load_model(model_path: Path | None = None):
+    resolved_model_path = _resolve_model_path(model_path)
+    if not resolved_model_path.exists():
+        raise FileNotFoundError(f"Model not found: {resolved_model_path}")
+    return joblib.load(resolved_model_path)
 
 
 def predict_intent(text: str, threshold: float = LOW_CONFIDENCE_THRESHOLD) -> Dict[str, Any]:

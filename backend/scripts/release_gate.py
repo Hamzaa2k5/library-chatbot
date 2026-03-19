@@ -57,10 +57,17 @@ def main():
             "dashboard",
             "holds",
             "health",
+            "chatbot",
             "-v",
             "1",
         ],
         BACKEND_DIR,
+    )
+
+    # ML gate (pytest-based suite for intent/entity/chat flow regression).
+    run(
+        [python, "-m", "pytest", "-c", "backend/ml/pytest.ini", "backend/ml/tests", "-q"],
+        REPO_ROOT,
     )
 
     # Smoke gate against live app.

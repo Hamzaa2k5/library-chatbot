@@ -59,6 +59,17 @@ GET /api/v1/dashboard/student/
 GET /api/v1/dashboard/librarian/
 GET /api/v1/dashboard/admin/
 
+Chatbot / ML (Milestone 4)
+--------------------------
+POST /api/v1/ml/predict-intent/
+POST /api/v1/ml/chat/
+GET  /api/v1/ml/sessions/{session_id}/history/
+
+Notes:
+- `/api/v1/ml/chat/` requires authenticated JWT and derives role server-side.
+- Chat sessions/history are persisted in DB (`chatbot_chatsession`, `chatbot_chatmessage`).
+- Model version/path are runtime-configurable with `ML_MODEL_VERSION` and `ML_MODEL_PATH`.
+
 Admin Ops (Milestone 3 - Day 1)
 -------------------------------
 GET    /api/v1/admin/users/
