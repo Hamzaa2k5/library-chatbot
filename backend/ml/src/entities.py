@@ -7,6 +7,78 @@ def _find(pattern: str, text: str) -> Optional[str]:
     return match.group(1).strip() if match else None
 
 
+def _clean_book_title(candidate: Optional[str]) -> Optional[str]:
+    if not candidate:
+        return None
+
+    cleaned = candidate.strip(" \t\r\n.,!?;:\"'()[]{}")
+    cleaned = re.sub(r"\s+", " ", cleaned)
+
+    cleaned = re.sub(
+        r"^(?:please|can you|could you|would you|i need|need|i want|want|find|search(?: catalog)?|look up|lookup|show me|do you have)\s+",
+        "",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(
+        r"\s+(?:please|thanks|thank you)$",
+        "",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(
+        r"\s+(?:recommendations?|suggestions?)$",
+        "",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(
+        r"\s+(?:available|availability|in stock|on shelf)$",
+        "",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(
+        r"\s+(?:book|books|textbook|textbooks)$",
+        "",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    cleaned = cleaned.strip(" \t\r\n.,!?;:\"'()[]{}")
+
+    lowered = cleaned.lower()
+    if lowered in {
+        "",
+        "book",
+        "books",
+        "textbook",
+        "textbooks",
+        "catalog",
+        "recommendation",
+        "recommendations",
+    }:
+        return None
+    return cleaned
+
+
+def _extract_book_title(text: str) -> Optional[str]:
+    patterns = [
+        r'"([^"]{2,120})"',
+        r"'([^']{2,120})'",
+        r"\b(?:book|title|textbook)\s+(?:called\s+)?([a-z0-9][a-z0-9\s:&,\-']{2,120})",
+        r"\b(?:find|search(?:\s+catalog)?|look\s*up|lookup)\s+(?:for\s+)?([a-z0-9][a-z0-9\s:&,\-']{2,120})",
+        r"\bdo\s+you\s+have\s+([a-z0-9][a-z0-9\s:&,\-']{2,120})",
+        r"\b(?:need|want)\s+([a-z0-9][a-z0-9\s:&,\-']{2,120})\s+(?:textbook|book)\s+recommendations?\b",
+    ]
+
+    for pattern in patterns:
+        candidate = _find(pattern, text)
+        cleaned = _clean_book_title(candidate)
+        if cleaned:
+            return cleaned
+    return None
+
+
 def extract_entities(text: str) -> Dict[str, object]:
     normalized = str(text or "").strip()
     if not normalized:
@@ -31,14 +103,7 @@ def extract_entities(text: str) -> Dict[str, object]:
     if not amount:
         amount = _find(r"\b([0-9]+(?:\.[0-9]{1,2})?)\s*(?:aed|usd|inr|rm)\b", normalized)
 
-    book_title = _find(r'"([^"]{2,120})"', normalized)
-    if not book_title:
-        book_title = _find(r"'([^']{2,120})'", normalized)
-    if not book_title:
-        book_title = _find(
-            r"\b(?:book|title|textbook)\s+(?:called\s+)?([a-z0-9][a-z0-9\s:\-]{2,120})",
-            normalized,
-        )
+    book_title = _extract_book_title(normalized)
 
     return {
         "studentNumber": student_number,

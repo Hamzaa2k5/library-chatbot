@@ -36,9 +36,19 @@ class ChatbotApiTests(APITestCase):
             author="James Clear",
             isbn="9780735211292",
         )
+        self.organic_book = Book.objects.create(
+            title="Organic Chemistry",
+            author="Paula Yurkanis Bruice",
+            isbn="9780134042282",
+        )
         self.copy = BookCopy.objects.create(
             book=self.book,
             barcode="CHAT-001",
+            status=BookCopy.Status.ON_SHELF,
+        )
+        self.organic_copy = BookCopy.objects.create(
+            book=self.organic_book,
+            barcode="CHAT-ORG-001",
             status=BookCopy.Status.ON_SHELF,
         )
 
@@ -182,6 +192,69 @@ class ChatbotApiTests(APITestCase):
         self.assertEqual(response.data["reply"], "LLM polished response")
         self.assertTrue(response.data["llm_used"])
         self.assertTrue(mock_llm.called)
+
+    @patch("chatbot.views.predict_intent")
+    def test_fallback_phrase_routes_to_availability_lookup(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        mock_predict.return_value = {
+            "intent": "fallback",
+            "confidence": 0.32,
+            "fallback_used": True,
+            "model_version": "intent_model_v1",
+        }
+        response = self.client.post(
+            reverse("ml-chat"),
+            {"text": "Do you have Organic Chemistry by Bruice?"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["intent"], "check_availability_stock")
+        self.assertEqual(response.data["action"]["name"], "check_availability")
+        self.assertTrue(response.data["action_ok"])
+        self.assertTrue(response.data["heuristic_override"])
+        self.assertGreaterEqual(len(response.data["action_data"].get("results", [])), 1)
+
+    @patch("chatbot.views.predict_intent")
+    def test_fallback_phrase_routes_to_catalog_search(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        mock_predict.return_value = {
+            "intent": "fallback",
+            "confidence": 0.30,
+            "fallback_used": True,
+            "model_version": "intent_model_v1",
+        }
+        response = self.client.post(
+            reverse("ml-chat"),
+            {"text": "search catalog for organic chemistry"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["intent"], "search_catalog")
+        self.assertEqual(response.data["action"]["name"], "search_catalog")
+        self.assertTrue(response.data["action_ok"])
+        self.assertTrue(response.data["heuristic_override"])
+        self.assertGreaterEqual(len(response.data["action_data"].get("results", [])), 1)
+
+    @patch("chatbot.views.predict_intent")
+    def test_fallback_phrase_routes_to_recommendation(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        mock_predict.return_value = {
+            "intent": "fallback",
+            "confidence": 0.28,
+            "fallback_used": True,
+            "model_version": "intent_model_v1",
+        }
+        response = self.client.post(
+            reverse("ml-chat"),
+            {"text": "I need organic chemistry textbook recommendations"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["intent"], "recommendation_request")
+        self.assertEqual(response.data["action"]["name"], "recommendation_request")
+        self.assertTrue(response.data["action_ok"])
+        self.assertTrue(response.data["heuristic_override"])
+        self.assertGreaterEqual(len(response.data["action_data"].get("results", [])), 1)
 
 
 class PredictIntentApiTests(APITestCase):

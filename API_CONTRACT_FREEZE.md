@@ -96,7 +96,7 @@ Applies to branch baseline: `version/sprint-3`
   - 500: model artifact missing/invalid
 - `POST /api/v1/ml/chat/`
   - Request: `{ "text": string, "session_id"?: uuid }`
-  - 200: `{ session_id, reply, intent, confidence, fallback_used, entities, needs_followup, followup_question, action, action_ok, action_data, user_role, llm_used }`
+  - 200: `{ session_id, reply, intent, confidence, fallback_used, entities, needs_followup, followup_question, action, action_ok, action_data, user_role, llm_used, heuristic_override }`
   - 401: missing/invalid auth token
   - 404: session not found for current user
   - 500: model artifact missing/invalid
@@ -114,6 +114,10 @@ Supported chatbot intents in this version:
 - `help_faq`
 - `greeting`
 - `fallback`
+
+Hybrid intent routing note:
+- If classifier returns `fallback`, deterministic keyword/entity rules may override to a supported intent.
+- When this happens, `heuristic_override=true` is returned in chat response.
 
 ## Edge Status Behavior (locked)
 - Unauthorized: `401`

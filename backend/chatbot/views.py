@@ -19,6 +19,7 @@ from .services import (
     execute_action,
     merge_context_entities,
     reply_for_result,
+    resolve_intent_with_rules,
     resolve_user_role,
 )
 
@@ -123,6 +124,18 @@ class ChatView(APIView):
             return Response({"detail": str(exc)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
         entities = merge_context_entities(extracted_entities, current_context)
+        effective_intent = resolve_intent_with_rules(
+            text=text,
+            predicted_intent=prediction["intent"],
+            fallback_used=prediction["fallback_used"],
+            entities=entities,
+        )
+        heuristic_override = effective_intent != prediction["intent"]
+        prediction["intent"] = effective_intent
+        if heuristic_override:
+            prediction["fallback_used"] = False
+            prediction["confidence"] = max(float(prediction["confidence"]), 0.55)
+
         action = action_for_intent(prediction["intent"], entities)
         ok, action_data, action_error = execute_action(request.user, action, entities)
 
@@ -197,6 +210,7 @@ class ChatView(APIView):
             "action_data": action_data,
             "user_role": resolve_user_role(request.user),
             "llm_used": llm_used,
+            "heuristic_override": heuristic_override,
         }
         return Response(response, status=status.HTTP_200_OK)
 

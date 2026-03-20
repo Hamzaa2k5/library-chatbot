@@ -71,6 +71,7 @@ Notes:
 - Model version/path are runtime-configurable with `ML_MODEL_VERSION` and `ML_MODEL_PATH`.
 - LLM polish is optional and controlled with `CHATBOT_LLM_*` env vars. The API returns `llm_used=true|false`.
 - Intent coverage includes greeting, search catalog, recommendations, availability, renewal, account status, FAQ, and fallback.
+- Hybrid fallback routing is enabled: if classifier falls back, keyword/entity rules can still route to actionable intents. Response includes `heuristic_override=true|false`.
 
 Admin Ops (Milestone 3 - Day 1)
 -------------------------------

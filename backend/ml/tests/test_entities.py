@@ -19,3 +19,18 @@ def test_extract_none_when_missing():
     assert out["bookId"] is None
     assert out["fineId"] is None
     assert out["amount"] is None
+
+
+def test_extract_book_title_from_natural_search_phrase():
+    out = extract_entities("search catalog for organic chemistry")
+    assert out["bookTitle"] == "organic chemistry"
+
+
+def test_extract_book_title_from_do_you_have_phrase():
+    out = extract_entities("Do you have Organic Chemistry by Bruice?")
+    assert out["bookTitle"] == "Organic Chemistry by Bruice"
+
+
+def test_extract_book_title_from_recommendation_phrase():
+    out = extract_entities("I need organic chemistry textbook recommendations")
+    assert out["bookTitle"] == "organic chemistry"

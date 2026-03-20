@@ -1,3 +1,4 @@
+import re
 from decimal import Decimal
 from typing import Any, Dict, Iterable, List, Tuple
 
@@ -53,6 +54,60 @@ def context_from_entities(
     return updated
 
 
+def resolve_intent_with_rules(
+    *,
+    text: str,
+    predicted_intent: str,
+    fallback_used: bool,
+    entities: Dict[str, Any],
+) -> str:
+    if predicted_intent and predicted_intent != "fallback" and not fallback_used:
+        return predicted_intent
+
+    normalized = str(text or "").strip().lower()
+    if not normalized:
+        return "fallback"
+
+    if re.search(r"\b(hello|hi|hey|good morning|good afternoon|good evening)\b", normalized):
+        if len(normalized.split()) <= 8:
+            return "greeting"
+
+    if re.search(r"\b(renew|extend)\b", normalized):
+        if entities.get("loanId") is not None or "loan" in normalized:
+            return "renewal_request"
+
+    if re.search(
+        r"\b(account status|my loans?|my fines?|what do i owe|due dates?|loan status|fines status)\b",
+        normalized,
+    ):
+        return "account_status"
+
+    if re.search(r"\b(recommend|suggest|recommendations?)\b", normalized):
+        return "recommendation_request"
+
+    has_search_keyword = bool(
+        re.search(r"\b(find|search|lookup|look up|catalog|book)\b", normalized)
+    )
+    has_availability_keyword = bool(
+        re.search(r"\b(available|availability|in stock|on shelf|do you have|have)\b", normalized)
+    )
+
+    if entities.get("bookTitle"):
+        if has_availability_keyword:
+            return "check_availability_stock"
+        if has_search_keyword:
+            return "search_catalog"
+        # If we got a book-like entity but the classifier fell back, prefer catalog search.
+        return "search_catalog"
+
+    if has_search_keyword and has_availability_keyword:
+        return "check_availability_stock"
+    if has_search_keyword:
+        return "search_catalog"
+
+    return "fallback"
+
+
 def action_for_intent(intent: str, entities: Dict[str, Any]) -> Dict[str, Any]:
     if intent == "greeting":
         return {"name": "greeting", "missing": []}
@@ -103,13 +158,32 @@ def _catalog_search(book_title: str) -> List[Dict[str, Any]]:
     if not query:
         return []
 
-    books = (
+    base_qs = (
         Book.objects.filter(
             Q(title__icontains=query) | Q(author__icontains=query) | Q(isbn__icontains=query)
         )
         .distinct()
         .prefetch_related("copies")[:8]
     )
+    books = list(base_qs)
+    if not books:
+        terms = [
+            token
+            for token in re.findall(r"[a-z0-9]+", query.lower())
+            if len(token) >= 3 and token not in {"book", "books", "textbook", "textbooks", "edition", "latest", "by"}
+        ]
+        token_filter = Q()
+        for term in terms:
+            token_filter |= (
+                Q(title__icontains=term) | Q(author__icontains=term) | Q(isbn__icontains=term)
+            )
+        if token_filter:
+            books = list(
+                Book.objects.filter(token_filter)
+                .distinct()
+                .prefetch_related("copies")[:8]
+            )
+
     results: List[Dict[str, Any]] = []
     for book in books:
         total_copies = book.copies.count()
