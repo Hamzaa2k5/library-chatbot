@@ -42,6 +42,18 @@ python backend/test_api_smoke.py
 
 Expected: "Smoke test OK" with all status codes as 200/201/400/403/409 where expected.
 
+2.1) Chatbot UAT (live server)
+With backend server running:
+
+python backend/scripts/uat_chatbot_api.py
+
+Expected: "Chatbot UAT OK"
+Checks:
+- register/login auth flow for chatbot user
+- `/api/v1/ml/predict-intent/`
+- `/api/v1/ml/chat/` multi-turn flow
+- `/api/v1/ml/sessions/{session_id}/history/`
+
 3) Manual API Spot Checks (optional)
 - Health: GET /api/health/
 - Docs: GET /api/docs/

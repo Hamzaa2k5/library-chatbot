@@ -15,6 +15,7 @@ PyJWT==2.10.1
 python-dotenv==1.2.1
 PyYAML==6.0.3
 referencing==0.37.0
+redis==6.4.0
 rpds-py==0.30.0
 scikit-learn==1.7.2
 sqlparse==0.5.5

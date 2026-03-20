@@ -20,6 +20,8 @@ REQUIRED_KEYS = [
     "DJANGO_EMAIL_HOST",
     "DJANGO_EMAIL_PORT",
     "DJANGO_DEFAULT_FROM_EMAIL",
+    "DJANGO_CACHE_URL",
+    "CHATBOT_CONTEXT_CACHE_TTL_SECONDS",
     "ML_MODEL_VERSION",
     "ML_MODEL_PATH",
     "DRF_THROTTLE_ML_PREDICT",
@@ -122,6 +124,22 @@ def validate(values):
     email_host = values.get("DJANGO_EMAIL_HOST", "")
     if "smtp" in email_backend.lower() and not email_host:
         errors.append("SMTP backend requires DJANGO_EMAIL_HOST")
+
+    cache_url = values.get("DJANGO_CACHE_URL", "")
+    if cache_url:
+        if not (cache_url.startswith("redis://") or cache_url.startswith("rediss://")):
+            errors.append("DJANGO_CACHE_URL must use redis:// or rediss://")
+    else:
+        errors.append("Missing required value: DJANGO_CACHE_URL")
+
+    ttl = values.get("CHATBOT_CONTEXT_CACHE_TTL_SECONDS", "")
+    if ttl:
+        try:
+            ttl_val = int(ttl)
+            if ttl_val <= 0:
+                raise ValueError
+        except ValueError:
+            errors.append("CHATBOT_CONTEXT_CACHE_TTL_SECONDS must be a positive integer")
 
     for key in ["DRF_THROTTLE_ML_PREDICT", "DRF_THROTTLE_ML_CHAT"]:
         value = values.get(key, "")

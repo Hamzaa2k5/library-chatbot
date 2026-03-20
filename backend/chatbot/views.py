@@ -1,3 +1,5 @@
+from django.conf import settings
+from django.core.cache import cache
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiExample, extend_schema
 from rest_framework import status
@@ -24,6 +26,27 @@ def _predict_payload(text):
     prediction = predict_intent(text)
     entities = extract_entities(text)
     return prediction, entities
+
+
+def _session_context_cache_key(session_id) -> str:
+    return f"chatbot:session:{session_id}:context"
+
+
+def _get_session_context(session):
+    key = _session_context_cache_key(session.id)
+    cached = cache.get(key)
+    if isinstance(cached, dict):
+        return cached
+    return session.context or {}
+
+
+def _set_session_context(session, context):
+    key = _session_context_cache_key(session.id)
+    cache.set(
+        key,
+        context,
+        timeout=getattr(settings, "CHATBOT_CONTEXT_CACHE_TTL_SECONDS", 604800),
+    )
 
 
 class PredictIntentView(APIView):
@@ -90,6 +113,7 @@ class ChatView(APIView):
             session = ChatSession.objects.create(user=request.user)
 
         text = serializer.validated_data["text"]
+        current_context = _get_session_context(session)
         try:
             prediction, extracted_entities = _predict_payload(text)
         except ValueError as exc:
@@ -97,7 +121,7 @@ class ChatView(APIView):
         except FileNotFoundError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-        entities = merge_context_entities(extracted_entities, session.context or {})
+        entities = merge_context_entities(extracted_entities, current_context)
         action = action_for_intent(prediction["intent"], entities)
         ok, action_data, action_error = execute_action(request.user, action, entities)
 
@@ -134,9 +158,11 @@ class ChatView(APIView):
             },
         )
 
-        session.context = context_from_entities(session.context or {}, entities)
+        updated_context = context_from_entities(current_context, entities)
+        session.context = updated_context
         session.last_intent = prediction["intent"]
         session.save(update_fields=["context", "last_intent", "updated_at"])
+        _set_session_context(session, updated_context)
 
         response = {
             "session_id": str(session.id),
@@ -173,9 +199,8 @@ class ChatSessionHistoryView(APIView):
             {
                 "session_id": str(session.id),
                 "last_intent": session.last_intent,
-                "context": session.context,
+                "context": _get_session_context(session),
                 "messages": messages,
             },
             status=status.HTTP_200_OK,
         )
-

@@ -39,8 +39,10 @@ Optional SSO values when enabling OIDC login:
 
 Chatbot/ML runtime values:
 
-- `ML_MODEL_PATH=backend/ml/models/intent_model_v1.joblib`
+- `ML_MODEL_PATH=/app/ml_artifacts/intent_model_v1.joblib`
 - `ML_MODEL_VERSION=intent_model_v1`
+- `DJANGO_CACHE_URL=redis://redis:6379/1`
+- `CHATBOT_CONTEXT_CACHE_TTL_SECONDS=604800`
 - `DRF_THROTTLE_ML_PREDICT=60/minute`
 - `DRF_THROTTLE_ML_CHAT=45/minute`
 
@@ -111,6 +113,7 @@ Verify:
 - logout + token revocation (`/api/auth/logout/`)
 - admin dashboard APIs (`/api/books`, `/api/students`, `/api/users`, `/api/settings`)
 - chatbot APIs (`/api/v1/ml/predict-intent/`, `/api/v1/ml/chat/`)
+- chatbot UAT script (`python scripts/uat_chatbot_api.py`)
 
 ## 8) Background Jobs
 

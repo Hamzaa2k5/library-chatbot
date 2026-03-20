@@ -7,6 +7,8 @@
 - `python backend/scripts/validate_prod_env.py --env-file deploy/.env.prod`
 - `pytest -q e2e` (with backend + frontend servers running)
 - Verify `API_CONTRACT_FREEZE.md` unchanged for this release unless intentionally version-bumped
+- Verify chatbot live UAT:
+  - `python backend/scripts/uat_chatbot_api.py` (with backend running)
 
 ## 2) Data and migration validation
 - Clean DB path:
@@ -55,6 +57,8 @@
 - Confirm chatbot ML env is complete:
   - `ML_MODEL_PATH`
   - `ML_MODEL_VERSION`
+  - `DJANGO_CACHE_URL`
+  - `CHATBOT_CONTEXT_CACHE_TTL_SECONDS`
   - `DRF_THROTTLE_ML_PREDICT`
   - `DRF_THROTTLE_ML_CHAT`
 - Deploy with `deploy/docker-compose.prod.yml` (or equivalent infra)

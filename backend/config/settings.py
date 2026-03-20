@@ -221,6 +221,27 @@ if not CORS_ALLOW_ALL_ORIGINS and not CORS_ALLOWED_ORIGINS and not DEBUG:
         "Set DJANGO_CORS_ALLOWED_ORIGINS when DJANGO_CORS_ALLOW_ALL_ORIGINS=False."
     )
 
+# Cache (Redis in production, in-memory fallback in development)
+DJANGO_CACHE_URL = os.getenv("DJANGO_CACHE_URL", "").strip()
+if DJANGO_CACHE_URL:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": DJANGO_CACHE_URL,
+        }
+    }
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "lexi-local-cache",
+        }
+    }
+
+CHATBOT_CONTEXT_CACHE_TTL_SECONDS = int(
+    os.getenv("CHATBOT_CONTEXT_CACHE_TTL_SECONDS", "604800")
+)
+
 # Production security controls
 if _env_bool("DJANGO_USE_X_FORWARDED_PROTO", default=not DEBUG):
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

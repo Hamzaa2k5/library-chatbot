@@ -81,6 +81,7 @@ def main():
     try:
         wait_for_health("http://127.0.0.1:8000/api/health/")
         run([python, "test_api_smoke.py"], BACKEND_DIR)
+        run([python, "scripts/uat_chatbot_api.py"], BACKEND_DIR)
     finally:
         if server.poll() is None:
             server.terminate()
