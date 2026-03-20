@@ -1,6 +1,6 @@
 LEXI Backend API Endpoints (Current)
 ====================================
-Frontend Contract Version: v1.3-m4 (frozen 2026-03-20)
+Frontend Contract Version: v1.4-m4 (frozen 2026-03-20)
 
 Base URL (local):
 http://127.0.0.1:8000
@@ -70,8 +70,9 @@ Notes:
 - Chat sessions/history are persisted in DB (`chatbot_chatsession`, `chatbot_chatmessage`).
 - Model version/path are runtime-configurable with `ML_MODEL_VERSION` and `ML_MODEL_PATH`.
 - LLM polish is optional and controlled with `CHATBOT_LLM_*` env vars. The API returns `llm_used=true|false`.
-- Intent coverage includes greeting, search catalog, recommendations, availability, renewal, account status, FAQ, and fallback.
+- Intent coverage includes greeting, search catalog, recommendations, availability, book-info, renewal, account status, FAQ, and fallback.
 - Hybrid fallback routing is enabled: if classifier falls back, keyword/entity rules can still route to actionable intents. Response includes `heuristic_override=true|false`.
+- Response contract also includes `matched_title`, `match_type`, `match_confidence`, and `next_step`.
 
 Admin Ops (Milestone 3 - Day 1)
 -------------------------------

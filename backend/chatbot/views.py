@@ -122,6 +122,7 @@ class ChatView(APIView):
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         except FileNotFoundError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        prediction = dict(prediction)
 
         entities = merge_context_entities(extracted_entities, current_context)
         effective_intent = resolve_intent_with_rules(
@@ -129,6 +130,7 @@ class ChatView(APIView):
             predicted_intent=prediction["intent"],
             fallback_used=prediction["fallback_used"],
             entities=entities,
+            context=current_context,
         )
         heuristic_override = effective_intent != prediction["intent"]
         prediction["intent"] = effective_intent
@@ -137,7 +139,12 @@ class ChatView(APIView):
             prediction["confidence"] = max(float(prediction["confidence"]), 0.55)
 
         action = action_for_intent(prediction["intent"], entities)
-        ok, action_data, action_error = execute_action(request.user, action, entities)
+        ok, action_data, action_error = execute_action(
+            request.user,
+            action,
+            entities,
+            user_text=text,
+        )
 
         reply, needs_followup, followup_question = reply_for_result(
             intent=prediction["intent"],
@@ -191,6 +198,10 @@ class ChatView(APIView):
         )
 
         updated_context = context_from_entities(current_context, entities)
+        if action_data.get("matched_title"):
+            updated_context["lastBookTitle"] = action_data["matched_title"]
+        if action_data.get("matched_book_id") is not None:
+            updated_context["lastBookId"] = action_data["matched_book_id"]
         session.context = updated_context
         session.last_intent = prediction["intent"]
         session.save(update_fields=["context", "last_intent", "updated_at"])
@@ -211,6 +222,10 @@ class ChatView(APIView):
             "user_role": resolve_user_role(request.user),
             "llm_used": llm_used,
             "heuristic_override": heuristic_override,
+            "matched_title": action_data.get("matched_title"),
+            "match_type": action_data.get("match_type"),
+            "match_confidence": action_data.get("match_confidence"),
+            "next_step": (followup_question or "Ask another book-related question."),
         }
         return Response(response, status=status.HTTP_200_OK)
 

@@ -34,3 +34,9 @@ def test_extract_book_title_from_do_you_have_phrase():
 def test_extract_book_title_from_recommendation_phrase():
     out = extract_entities("I need organic chemistry textbook recommendations")
     assert out["bookTitle"] == "organic chemistry"
+
+
+def test_extract_book_title_from_messy_spoken_phrase():
+    out = extract_entities("hey i heard a book named dan browns angles demon something can u find that?")
+    assert out["bookTitle"] is not None
+    assert "angle" in out["bookTitle"].lower() or "demon" in out["bookTitle"].lower()

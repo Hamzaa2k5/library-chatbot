@@ -40,6 +40,13 @@ class ChatbotApiTests(APITestCase):
             title="Organic Chemistry",
             author="Paula Yurkanis Bruice",
             isbn="9780134042282",
+            summary="Covers structure, bonding, mechanisms, and synthesis in organic chemistry.",
+        )
+        self.angels_book = Book.objects.create(
+            title="Angels & Demons",
+            author="Dan Brown",
+            isbn="9780743493468",
+            summary="A thriller where Robert Langdon investigates a conspiracy tied to the Illuminati.",
         )
         self.copy = BookCopy.objects.create(
             book=self.book,
@@ -49,6 +56,11 @@ class ChatbotApiTests(APITestCase):
         self.organic_copy = BookCopy.objects.create(
             book=self.organic_book,
             barcode="CHAT-ORG-001",
+            status=BookCopy.Status.ON_SHELF,
+        )
+        self.angels_copy = BookCopy.objects.create(
+            book=self.angels_book,
+            barcode="CHAT-ANG-001",
             status=BookCopy.Status.ON_SHELF,
         )
 
@@ -255,6 +267,57 @@ class ChatbotApiTests(APITestCase):
         self.assertTrue(response.data["action_ok"])
         self.assertTrue(response.data["heuristic_override"])
         self.assertGreaterEqual(len(response.data["action_data"].get("results", [])), 1)
+        self.assertIn("next_step", response.data)
+
+    @patch("chatbot.views.predict_intent")
+    def test_misspelled_natural_query_resolves_angels_and_demons(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        mock_predict.return_value = {
+            "intent": "fallback",
+            "confidence": 0.27,
+            "fallback_used": True,
+            "model_version": "intent_model_v1",
+        }
+        response = self.client.post(
+            reverse("ml-chat"),
+            {"text": "hey i heard a book named dan browns angles demon something can u find that?"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["intent"], "search_catalog")
+        self.assertTrue(response.data["action_ok"])
+        self.assertEqual(response.data["matched_title"], "Angels & Demons")
+        self.assertIn(response.data["match_type"], {"fuzzy", "contains", "exact"})
+        self.assertTrue(response.data["heuristic_override"])
+
+    @patch("chatbot.views.predict_intent")
+    def test_book_info_followup_uses_session_book_context(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        mock_predict.return_value = {
+            "intent": "fallback",
+            "confidence": 0.31,
+            "fallback_used": True,
+            "model_version": "intent_model_v1",
+        }
+        first = self.client.post(
+            reverse("ml-chat"),
+            {"text": "find angels and demons by dan brown"},
+            format="json",
+        )
+        self.assertEqual(first.status_code, status.HTTP_200_OK)
+        session_id = first.data["session_id"]
+
+        second = self.client.post(
+            reverse("ml-chat"),
+            {"text": "what is it about?", "session_id": session_id},
+            format="json",
+        )
+        self.assertEqual(second.status_code, status.HTTP_200_OK)
+        self.assertEqual(second.data["intent"], "book_info_request")
+        self.assertEqual(second.data["action"]["name"], "book_info_request")
+        self.assertTrue(second.data["action_ok"])
+        self.assertEqual(second.data["matched_title"], "Angels & Demons")
+        self.assertIn("summary", second.data["action_data"]["book"])
 
 
 class PredictIntentApiTests(APITestCase):

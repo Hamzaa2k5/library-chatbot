@@ -1,8 +1,9 @@
 import re
+from difflib import SequenceMatcher
 from decimal import Decimal
-from typing import Any, Dict, Iterable, List, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from django.db.models import Q, Sum
+from django.db.models import Sum
 from django.utils import timezone
 
 from catalog.models import Book, BookCopy
@@ -11,7 +12,55 @@ from circulation.services import renew_loan
 from fines.models import Fine
 
 
-FOLLOWUP_FIELDS = ("studentNumber", "loanId", "bookId", "bookTitle", "fineId", "amount")
+FOLLOWUP_FIELDS = (
+    "studentNumber",
+    "loanId",
+    "bookId",
+    "bookTitle",
+    "fineId",
+    "amount",
+    "lastBookTitle",
+    "lastBookId",
+)
+
+MATCH_STOPWORDS = {
+    "a",
+    "an",
+    "and",
+    "as",
+    "book",
+    "books",
+    "by",
+    "can",
+    "could",
+    "do",
+    "find",
+    "for",
+    "heard",
+    "hey",
+    "i",
+    "in",
+    "is",
+    "it",
+    "me",
+    "my",
+    "named",
+    "of",
+    "on",
+    "please",
+    "search",
+    "something",
+    "textbook",
+    "textbooks",
+    "that",
+    "the",
+    "this",
+    "to",
+    "u",
+    "up",
+    "what",
+    "you",
+}
 
 
 def resolve_user_role(user) -> str:
@@ -38,6 +87,8 @@ def merge_context_entities(
     for key in allowed_keys:
         if merged.get(key) is None and context.get(key) is not None:
             merged[key] = context[key]
+    if merged.get("bookTitle") is None and context.get("lastBookTitle"):
+        merged["bookTitle"] = context["lastBookTitle"]
     return merged
 
 
@@ -51,7 +102,138 @@ def context_from_entities(
         value = entities.get(key)
         if value is not None:
             updated[key] = value
+    if entities.get("bookTitle"):
+        updated["lastBookTitle"] = entities["bookTitle"]
     return updated
+
+
+def _normalize_token(token: str) -> str:
+    cleaned = token.lower().strip()
+    if cleaned.endswith("s") and len(cleaned) > 4:
+        cleaned = cleaned[:-1]
+    return cleaned
+
+
+def _tokenize_for_match(text: str) -> List[str]:
+    raw_tokens = re.findall(r"[a-z0-9]+", (text or "").lower())
+    tokens = []
+    for raw in raw_tokens:
+        token = _normalize_token(raw)
+        if len(token) < 2:
+            continue
+        if token in MATCH_STOPWORDS:
+            continue
+        tokens.append(token)
+    return tokens
+
+
+def _normalize_for_match(text: str) -> str:
+    return " ".join(_tokenize_for_match(text))
+
+
+def _extract_author_hint(text: str) -> Optional[str]:
+    normalized = str(text or "").strip().lower()
+    if not normalized:
+        return None
+
+    by_match = re.search(r"\bby\s+([a-z][a-z\s.'-]{2,80})", normalized)
+    if by_match:
+        candidate = by_match.group(1).strip()
+        candidate = re.split(r"\b(?:please|thanks|thank you|can|could|would|find|search)\b", candidate)[0].strip()
+        return candidate or None
+
+    possessive_match = re.search(r"\b([a-z][a-z]+)\s+([a-z][a-z]+)'?s\b", normalized)
+    if possessive_match:
+        return f"{possessive_match.group(1)} {possessive_match.group(2)}"
+
+    return None
+
+
+def _score_book_candidate(query_text: str, author_hint: Optional[str], book: Book) -> Tuple[float, str]:
+    query_norm = _normalize_for_match(query_text)
+    title_norm = _normalize_for_match(book.title)
+    author_norm = _normalize_for_match(book.author)
+    combined_norm = " ".join(part for part in [title_norm, author_norm] if part)
+
+    if not query_norm:
+        return 0.0, "fuzzy"
+
+    if query_norm == title_norm:
+        return 0.99, "exact"
+    if query_norm and title_norm and (query_norm in title_norm or title_norm in query_norm):
+        base = 0.92 if query_norm in title_norm else 0.9
+        return base, "contains"
+
+    query_tokens = set(_tokenize_for_match(query_text))
+    candidate_tokens = set(_tokenize_for_match(f"{book.title} {book.author}"))
+    overlap = 0.0
+    if query_tokens and candidate_tokens:
+        overlap = len(query_tokens & candidate_tokens) / max(len(query_tokens), 1)
+
+    seq_title = SequenceMatcher(None, query_norm, title_norm).ratio() if title_norm else 0.0
+    seq_combined = SequenceMatcher(None, query_norm, combined_norm).ratio() if combined_norm else 0.0
+    score = max(overlap, seq_title, seq_combined * 0.95)
+    if author_hint:
+        author_hint_norm = _normalize_for_match(author_hint)
+        if author_hint_norm and author_hint_norm in author_norm:
+            score += 0.12
+    score = min(score, 0.98)
+    return score, "fuzzy"
+
+
+def _resolve_book_candidates(user_text: str, explicit_book_title: Optional[str] = None) -> List[Dict[str, Any]]:
+    query_text = str(explicit_book_title or user_text or "").strip()
+    if not query_text:
+        return []
+
+    author_hint = _extract_author_hint(user_text)
+    books = list(Book.objects.all().prefetch_related("copies"))
+    ranked: List[Dict[str, Any]] = []
+    for book in books:
+        score, match_type = _score_book_candidate(query_text, author_hint, book)
+        if score < 0.34:
+            continue
+        ranked.append(
+            {
+                "book": book,
+                "score": round(score, 3),
+                "match_type": match_type,
+            }
+        )
+
+    ranked.sort(key=lambda item: item["score"], reverse=True)
+    return ranked[:8]
+
+
+def _serialize_book_search_item(match_item: Dict[str, Any]) -> Dict[str, Any]:
+    book: Book = match_item["book"]
+    return {
+        "id": book.id,
+        "title": book.title,
+        "author": book.author,
+        "isbn": book.isbn,
+        "available_copies": book.copies.filter(status=BookCopy.Status.ON_SHELF).count(),
+        "total_copies": book.copies.count(),
+        "match_type": match_item["match_type"],
+        "match_confidence": match_item["score"],
+    }
+
+
+def _serialize_book_details(match_item: Dict[str, Any]) -> Dict[str, Any]:
+    book: Book = match_item["book"]
+    summary = (book.summary or "").strip() or "No summary available yet."
+    return {
+        "id": book.id,
+        "title": book.title,
+        "author": book.author,
+        "isbn": book.isbn,
+        "year": book.year,
+        "summary": summary[:500],
+        "available_copies": book.copies.filter(status=BookCopy.Status.ON_SHELF).count(),
+        "total_copies": book.copies.count(),
+        "match_type": match_item["match_type"],
+        "match_confidence": match_item["score"],
+    }
 
 
 def resolve_intent_with_rules(
@@ -60,6 +242,7 @@ def resolve_intent_with_rules(
     predicted_intent: str,
     fallback_used: bool,
     entities: Dict[str, Any],
+    context: Optional[Dict[str, Any]] = None,
 ) -> str:
     if predicted_intent and predicted_intent != "fallback" and not fallback_used:
         return predicted_intent
@@ -71,6 +254,16 @@ def resolve_intent_with_rules(
     if re.search(r"\b(hello|hi|hey|good morning|good afternoon|good evening)\b", normalized):
         if len(normalized.split()) <= 8:
             return "greeting"
+
+    about_query = bool(
+        re.search(r"\b(what\s+is|what's|whats|tell me|summary|about)\b", normalized)
+        and re.search(r"\b(about|summary)\b", normalized)
+    )
+    if about_query:
+        if entities.get("bookTitle") or (context or {}).get("lastBookTitle"):
+            return "book_info_request"
+        if re.search(r"\b(it|that|this)\b", normalized) and (context or {}).get("lastBookTitle"):
+            return "book_info_request"
 
     if re.search(r"\b(renew|extend)\b", normalized):
         if entities.get("loanId") is not None or "loan" in normalized:
@@ -119,6 +312,10 @@ def action_for_intent(intent: str, entities: Dict[str, Any]) -> Dict[str, Any]:
     if intent == "recommendation_request":
         return {"name": "recommendation_request", "missing": []}
 
+    if intent == "book_info_request":
+        missing = [] if entities.get("bookTitle") else ["bookTitle"]
+        return {"name": "book_info_request", "missing": missing}
+
     if intent == "check_availability_stock":
         missing = [] if entities.get("bookTitle") else ["bookTitle"]
         return {"name": "check_availability", "missing": missing}
@@ -153,52 +350,59 @@ def _policy_error_message(code: str) -> str:
     return details.get(code, "Request failed due to policy restrictions.")
 
 
-def _catalog_search(book_title: str) -> List[Dict[str, Any]]:
-    query = (book_title or "").strip()
+def _catalog_search(*, book_title: str, user_text: str) -> Dict[str, Any]:
+    query = (book_title or user_text or "").strip()
     if not query:
-        return []
+        return {"results": []}
 
-    base_qs = (
-        Book.objects.filter(
-            Q(title__icontains=query) | Q(author__icontains=query) | Q(isbn__icontains=query)
-        )
-        .distinct()
-        .prefetch_related("copies")[:8]
-    )
-    books = list(base_qs)
-    if not books:
-        terms = [
-            token
-            for token in re.findall(r"[a-z0-9]+", query.lower())
-            if len(token) >= 3 and token not in {"book", "books", "textbook", "textbooks", "edition", "latest", "by"}
-        ]
-        token_filter = Q()
-        for term in terms:
-            token_filter |= (
-                Q(title__icontains=term) | Q(author__icontains=term) | Q(isbn__icontains=term)
-            )
-        if token_filter:
-            books = list(
-                Book.objects.filter(token_filter)
-                .distinct()
-                .prefetch_related("copies")[:8]
-            )
+    matches = _resolve_book_candidates(user_text=user_text, explicit_book_title=book_title)
+    if not matches:
+        return {"results": []}
 
-    results: List[Dict[str, Any]] = []
-    for book in books:
-        total_copies = book.copies.count()
-        on_shelf = book.copies.filter(status=BookCopy.Status.ON_SHELF).count()
-        results.append(
+    top_score = matches[0]["score"]
+    floor = max(0.45, top_score - 0.18)
+    matches = [item for item in matches if item["score"] >= floor][:5]
+
+    top = matches[0]
+    return {
+        "results": [_serialize_book_search_item(item) for item in matches],
+        "matched_title": top["book"].title,
+        "matched_book_id": top["book"].id,
+        "match_type": top["match_type"],
+        "match_confidence": top["score"],
+    }
+
+
+def _book_info(*, user_text: str, book_title: str) -> Tuple[bool, Dict[str, Any], str]:
+    matches = _resolve_book_candidates(user_text=user_text, explicit_book_title=book_title)
+    if not matches:
+        return False, {"error_code": "book_not_found"}, "I could not find a matching book title."
+
+    if len(matches) > 1 and (matches[0]["score"] - matches[1]["score"]) < 0.08:
+        options = [item["book"].title for item in matches[:3]]
+        return (
+            False,
             {
-                "id": book.id,
-                "title": book.title,
-                "author": book.author,
-                "isbn": book.isbn,
-                "available_copies": on_shelf,
-                "total_copies": total_copies,
-            }
+                "error_code": "ambiguous_match",
+                "candidates": options,
+                "next_step": "Please choose one of the suggested titles.",
+            },
+            "I found multiple close matches.",
         )
-    return results
+
+    top = matches[0]
+    details = _serialize_book_details(top)
+    return (
+        True,
+        {
+            "book": details,
+            "matched_title": details["title"],
+            "matched_book_id": details["id"],
+            "match_type": details["match_type"],
+            "match_confidence": details["match_confidence"],
+        },
+        "",
+    )
 
 
 def _account_status(user) -> Dict[str, Any]:
@@ -224,7 +428,13 @@ def _account_status(user) -> Dict[str, Any]:
     }
 
 
-def execute_action(user, action: Dict[str, Any], entities: Dict[str, Any]) -> Tuple[bool, Dict[str, Any], str]:
+def execute_action(
+    user,
+    action: Dict[str, Any],
+    entities: Dict[str, Any],
+    *,
+    user_text: str = "",
+) -> Tuple[bool, Dict[str, Any], str]:
     name = action["name"]
 
     if name == "greeting":
@@ -237,8 +447,11 @@ def execute_action(user, action: Dict[str, Any], entities: Dict[str, Any]) -> Tu
         return False, {"missing": action["missing"]}, "missing_fields"
 
     if name in {"check_availability", "latest_edition_lookup", "search_catalog"}:
-        results = _catalog_search(str(entities.get("bookTitle") or ""))
-        return True, {"results": results}, ""
+        payload = _catalog_search(
+            book_title=str(entities.get("bookTitle") or ""),
+            user_text=user_text,
+        )
+        return True, payload, ""
 
     if name == "recommendation_request":
         suggestions_qs = (
@@ -257,6 +470,12 @@ def execute_action(user, action: Dict[str, Any], entities: Dict[str, Any]) -> Tu
                 }
             )
         return True, {"results": suggestions}, ""
+
+    if name == "book_info_request":
+        return _book_info(
+            user_text=user_text,
+            book_title=str(entities.get("bookTitle") or ""),
+        )
 
     if name == "renew_loan":
         try:
@@ -301,6 +520,14 @@ def reply_for_result(
         )
 
     if not execution_ok:
+        if action_data.get("error_code") == "ambiguous_match":
+            options = action_data.get("candidates", [])
+            if options:
+                return (
+                    "I found multiple close matches.",
+                    True,
+                    f"Did you mean: {', '.join(options)}?",
+                )
         return (
             action_error or "I understood your request, but the action failed.",
             True,
@@ -326,6 +553,17 @@ def reply_for_result(
         count = len(action_data.get("results", []))
         return (
             f"I have {count} recommendation(s) ready for you.",
+            False,
+            "",
+        )
+    if name == "book_info_request":
+        book_payload = action_data.get("book") or {}
+        summary = str(book_payload.get("summary") or "").strip()
+        if len(summary) > 260:
+            summary = summary[:257] + "..."
+        title = book_payload.get("title") or "the matched title"
+        return (
+            f"{title}: {summary}",
             False,
             "",
         )

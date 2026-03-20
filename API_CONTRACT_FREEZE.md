@@ -1,6 +1,6 @@
 ﻿# API Contract Freeze (Frontend Integration)
 
-Contract version: `v1.3-m4`
+Contract version: `v1.4-m4`
 Frozen on: `2026-03-20`
 Applies to branch baseline: `version/sprint-3`
 
@@ -96,7 +96,7 @@ Applies to branch baseline: `version/sprint-3`
   - 500: model artifact missing/invalid
 - `POST /api/v1/ml/chat/`
   - Request: `{ "text": string, "session_id"?: uuid }`
-  - 200: `{ session_id, reply, intent, confidence, fallback_used, entities, needs_followup, followup_question, action, action_ok, action_data, user_role, llm_used, heuristic_override }`
+  - 200: `{ session_id, reply, intent, confidence, fallback_used, entities, needs_followup, followup_question, action, action_ok, action_data, user_role, llm_used, heuristic_override, matched_title, match_type, match_confidence, next_step }`
   - 401: missing/invalid auth token
   - 404: session not found for current user
   - 500: model artifact missing/invalid
@@ -113,6 +113,7 @@ Supported chatbot intents in this version:
 - `book_update_request`
 - `help_faq`
 - `greeting`
+- `book_info_request`
 - `fallback`
 
 Hybrid intent routing note:
