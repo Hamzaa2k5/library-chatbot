@@ -61,6 +61,13 @@
   - `CHATBOT_CONTEXT_CACHE_TTL_SECONDS`
   - `DRF_THROTTLE_ML_PREDICT`
   - `DRF_THROTTLE_ML_CHAT`
+- Confirm optional LLM env is complete when enabled:
+  - `CHATBOT_LLM_ENABLED`
+  - `CHATBOT_LLM_MODEL`
+  - `CHATBOT_LLM_TIMEOUT_SECONDS`
+  - `CHATBOT_LLM_MAX_OUTPUT_TOKENS`
+  - `OPENAI_API_KEY`
+  - `OPENAI_BASE_URL`
 - Deploy with `deploy/docker-compose.prod.yml` (or equivalent infra)
 - Run production smoke checks:
   - auth login/refresh

@@ -1,7 +1,7 @@
 ﻿# API Contract Freeze (Frontend Integration)
 
-Contract version: `v1.2-m4`
-Frozen on: `2026-03-19`
+Contract version: `v1.3-m4`
+Frozen on: `2026-03-20`
 Applies to branch baseline: `version/sprint-3`
 
 ## Auth
@@ -96,13 +96,24 @@ Applies to branch baseline: `version/sprint-3`
   - 500: model artifact missing/invalid
 - `POST /api/v1/ml/chat/`
   - Request: `{ "text": string, "session_id"?: uuid }`
-  - 200: `{ session_id, reply, intent, confidence, fallback_used, entities, needs_followup, followup_question, action, action_ok, action_data, user_role }`
+  - 200: `{ session_id, reply, intent, confidence, fallback_used, entities, needs_followup, followup_question, action, action_ok, action_data, user_role, llm_used }`
   - 401: missing/invalid auth token
   - 404: session not found for current user
   - 500: model artifact missing/invalid
 - `GET /api/v1/ml/sessions/{session_id}/history/`
   - 200: `{ session_id, last_intent, context, messages[] }`
   - 404: unknown session or session owned by different user
+
+Supported chatbot intents in this version:
+- `check_availability_stock`
+- `search_catalog`
+- `recommendation_request`
+- `renewal_request`
+- `account_status`
+- `book_update_request`
+- `help_faq`
+- `greeting`
+- `fallback`
 
 ## Edge Status Behavior (locked)
 - Unauthorized: `401`

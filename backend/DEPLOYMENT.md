@@ -46,6 +46,15 @@ Chatbot/ML runtime values:
 - `DRF_THROTTLE_ML_PREDICT=60/minute`
 - `DRF_THROTTLE_ML_CHAT=45/minute`
 
+Optional LLM response layer:
+
+- `CHATBOT_LLM_ENABLED=False`
+- `CHATBOT_LLM_MODEL=gpt-5-mini`
+- `CHATBOT_LLM_TIMEOUT_SECONDS=8`
+- `CHATBOT_LLM_MAX_OUTPUT_TOKENS=220`
+- `OPENAI_API_KEY=<set when CHATBOT_LLM_ENABLED=True>`
+- `OPENAI_BASE_URL=https://api.openai.com`
+
 Validate deployment env before rollout:
 
 ```bash

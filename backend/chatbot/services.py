@@ -54,6 +54,16 @@ def context_from_entities(
 
 
 def action_for_intent(intent: str, entities: Dict[str, Any]) -> Dict[str, Any]:
+    if intent == "greeting":
+        return {"name": "greeting", "missing": []}
+
+    if intent == "search_catalog":
+        missing = [] if entities.get("bookTitle") else ["bookTitle"]
+        return {"name": "search_catalog", "missing": missing}
+
+    if intent == "recommendation_request":
+        return {"name": "recommendation_request", "missing": []}
+
     if intent == "check_availability_stock":
         missing = [] if entities.get("bookTitle") else ["bookTitle"]
         return {"name": "check_availability", "missing": missing}
@@ -143,15 +153,36 @@ def _account_status(user) -> Dict[str, Any]:
 def execute_action(user, action: Dict[str, Any], entities: Dict[str, Any]) -> Tuple[bool, Dict[str, Any], str]:
     name = action["name"]
 
+    if name == "greeting":
+        return True, {"greeting": "hello"}, ""
+
     if name == "help_faq":
         return True, {"help_topics": ["availability", "renewal", "account_status"]}, ""
 
     if action.get("missing"):
         return False, {"missing": action["missing"]}, "missing_fields"
 
-    if name in {"check_availability", "latest_edition_lookup"}:
+    if name in {"check_availability", "latest_edition_lookup", "search_catalog"}:
         results = _catalog_search(str(entities.get("bookTitle") or ""))
         return True, {"results": results}, ""
+
+    if name == "recommendation_request":
+        suggestions_qs = (
+            Book.objects.all()
+            .prefetch_related("copies")
+            .order_by("-updated_at", "-created_at")[:6]
+        )
+        suggestions = []
+        for book in suggestions_qs:
+            suggestions.append(
+                {
+                    "id": book.id,
+                    "title": book.title,
+                    "author": book.author,
+                    "available_copies": book.copies.filter(status=BookCopy.Status.ON_SHELF).count(),
+                }
+            )
+        return True, {"results": suggestions}, ""
 
     if name == "renew_loan":
         try:
@@ -210,6 +241,26 @@ def reply_for_result(
             False,
             "",
         )
+    if name == "search_catalog":
+        count = len(action_data.get("results", []))
+        return (
+            f"I found {count} catalog match(es) for your search.",
+            False,
+            "",
+        )
+    if name == "recommendation_request":
+        count = len(action_data.get("results", []))
+        return (
+            f"I have {count} recommendation(s) ready for you.",
+            False,
+            "",
+        )
+    if name == "greeting":
+        return (
+            "Hi. I can help with search, availability, renewals, account status, and recommendations.",
+            False,
+            "",
+        )
     if name == "renew_loan":
         due = action_data.get("due_date", "")
         return (
@@ -237,4 +288,3 @@ def reply_for_result(
         False,
         "",
     )
-

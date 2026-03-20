@@ -53,6 +53,7 @@ Checks:
 - `/api/v1/ml/predict-intent/`
 - `/api/v1/ml/chat/` multi-turn flow
 - `/api/v1/ml/sessions/{session_id}/history/`
+- LLM compatibility contract field: `llm_used`
 
 3) Manual API Spot Checks (optional)
 - Health: GET /api/health/
@@ -122,3 +123,8 @@ Notes
 - Chatbot model runtime can be switched using:
   - `ML_MODEL_PATH` (artifact path)
   - `ML_MODEL_VERSION` (response metadata label)
+- Optional LLM polish layer:
+  - `CHATBOT_LLM_ENABLED`
+  - `CHATBOT_LLM_MODEL`
+  - `OPENAI_API_KEY`
+  - `OPENAI_BASE_URL`

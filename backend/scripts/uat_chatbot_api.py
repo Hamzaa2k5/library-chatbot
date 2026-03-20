@@ -81,6 +81,8 @@ def main():
     session_id = chat_1.get("session_id")
     if status != 200 or not session_id:
         raise SystemExit(f"Chat first turn failed: {status} {chat_1}")
+    if "llm_used" not in chat_1:
+        raise SystemExit("Chat response missing llm_used field.")
 
     print("5) Chat endpoint (second turn with same session)...")
     status, chat_2 = _post(
@@ -92,12 +94,32 @@ def main():
     if status != 200:
         raise SystemExit(f"Chat second turn failed: {status} {chat_2}")
 
-    print("6) Session history endpoint...")
+    print("6) Greeting flow...")
+    status, greet = _post(
+        "/api/v1/ml/chat/",
+        {"text": "hello there", "session_id": session_id},
+        token=access,
+    )
+    print("   status:", status, "intent:", greet.get("intent"))
+    if status != 200:
+        raise SystemExit(f"Greeting flow failed: {status} {greet}")
+
+    print("7) Recommendation flow...")
+    status, rec = _post(
+        "/api/v1/ml/chat/",
+        {"text": "recommend me some books", "session_id": session_id},
+        token=access,
+    )
+    print("   status:", status, "intent:", rec.get("intent"))
+    if status != 200:
+        raise SystemExit(f"Recommendation flow failed: {status} {rec}")
+
+    print("8) Session history endpoint...")
     status, history = _get(f"/api/v1/ml/sessions/{session_id}/history/", token=access)
     print("   status:", status, "message_count:", len(history.get("messages", [])))
     if status != 200:
         raise SystemExit(f"History failed: {status} {history}")
-    if len(history.get("messages", [])) < 4:
+    if len(history.get("messages", [])) < 8:
         raise SystemExit("History returned fewer messages than expected.")
 
     print("Chatbot UAT OK")
@@ -105,4 +127,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 from ml.src.entities import extract_entities
 from ml.src.predict import predict_intent
 
+from .llm import generate_llm_reply, llm_enabled
 from .models import ChatMessage, ChatSession
 from .serializers import ChatMessageSerializer, ChatRequestSerializer, PredictIntentRequestSerializer
 from .services import (
@@ -134,6 +135,24 @@ class ChatView(APIView):
             action_error=action_error,
         )
 
+        llm_used = False
+        if llm_enabled():
+            history_messages = session.messages.order_by("created_at", "id")[:]
+            llm_reply = generate_llm_reply(
+                user_text=text,
+                base_reply=reply,
+                predicted_intent=prediction["intent"],
+                entities=entities,
+                action=action,
+                action_ok=ok,
+                action_data=action_data,
+                action_error=action_error,
+                history_messages=history_messages,
+            )
+            if llm_reply:
+                reply = llm_reply
+                llm_used = True
+
         ChatMessage.objects.create(
             session=session,
             role=ChatMessage.Role.USER,
@@ -177,6 +196,7 @@ class ChatView(APIView):
             "action_ok": ok,
             "action_data": action_data,
             "user_role": resolve_user_role(request.user),
+            "llm_used": llm_used,
         }
         return Response(response, status=status.HTTP_200_OK)
 

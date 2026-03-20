@@ -26,6 +26,11 @@ REQUIRED_KEYS = [
     "ML_MODEL_PATH",
     "DRF_THROTTLE_ML_PREDICT",
     "DRF_THROTTLE_ML_CHAT",
+    "CHATBOT_LLM_ENABLED",
+    "CHATBOT_LLM_MODEL",
+    "CHATBOT_LLM_TIMEOUT_SECONDS",
+    "CHATBOT_LLM_MAX_OUTPUT_TOKENS",
+    "OPENAI_BASE_URL",
 ]
 
 PLACEHOLDER_PATTERNS = [
@@ -140,6 +145,36 @@ def validate(values):
                 raise ValueError
         except ValueError:
             errors.append("CHATBOT_CONTEXT_CACHE_TTL_SECONDS must be a positive integer")
+
+    llm_enabled = values.get("CHATBOT_LLM_ENABLED", "False").strip().lower() in {"1", "true", "yes", "on"}
+    llm_timeout = values.get("CHATBOT_LLM_TIMEOUT_SECONDS", "")
+    if llm_timeout:
+        try:
+            timeout_val = float(llm_timeout)
+            if timeout_val <= 0:
+                raise ValueError
+        except ValueError:
+            errors.append("CHATBOT_LLM_TIMEOUT_SECONDS must be a positive number")
+
+    llm_max_tokens = values.get("CHATBOT_LLM_MAX_OUTPUT_TOKENS", "")
+    if llm_max_tokens:
+        try:
+            tok_val = int(llm_max_tokens)
+            if tok_val <= 0:
+                raise ValueError
+        except ValueError:
+            errors.append("CHATBOT_LLM_MAX_OUTPUT_TOKENS must be a positive integer")
+
+    openai_base_url = values.get("OPENAI_BASE_URL", "")
+    if openai_base_url and not openai_base_url.startswith("https://"):
+        errors.append("OPENAI_BASE_URL must use https://")
+
+    if llm_enabled:
+        openai_api_key = values.get("OPENAI_API_KEY", "")
+        if not openai_api_key:
+            errors.append("CHATBOT_LLM_ENABLED=True requires OPENAI_API_KEY")
+        elif is_placeholder(openai_api_key):
+            errors.append("Placeholder value detected: OPENAI_API_KEY")
 
     for key in ["DRF_THROTTLE_ML_PREDICT", "DRF_THROTTLE_ML_CHAT"]:
         value = values.get(key, "")

@@ -241,6 +241,12 @@ else:
 CHATBOT_CONTEXT_CACHE_TTL_SECONDS = int(
     os.getenv("CHATBOT_CONTEXT_CACHE_TTL_SECONDS", "604800")
 )
+CHATBOT_LLM_ENABLED = _env_bool("CHATBOT_LLM_ENABLED", default=False)
+CHATBOT_LLM_MODEL = os.getenv("CHATBOT_LLM_MODEL", "gpt-5-mini")
+CHATBOT_LLM_TIMEOUT_SECONDS = float(os.getenv("CHATBOT_LLM_TIMEOUT_SECONDS", "8"))
+CHATBOT_LLM_MAX_OUTPUT_TOKENS = int(os.getenv("CHATBOT_LLM_MAX_OUTPUT_TOKENS", "220"))
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
+OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL", "https://api.openai.com")
 
 # Production security controls
 if _env_bool("DJANGO_USE_X_FORWARDED_PROTO", default=not DEBUG):

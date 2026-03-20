@@ -6,6 +6,7 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
+from django.test import override_settings
 
 from accounts.models import Profile
 from catalog.models import Book, BookCopy
@@ -74,6 +75,7 @@ class ChatbotApiTests(APITestCase):
         self.assertEqual(second.status_code, status.HTTP_200_OK)
         self.assertTrue(second.data["action_ok"])
         self.assertEqual(second.data["entities"]["bookTitle"], "Atomic Habits")
+        self.assertIn("llm_used", second.data)
 
         session = ChatSession.objects.get(id=session_id)
         self.assertEqual(session.last_intent, "check_availability_stock")
@@ -126,6 +128,60 @@ class ChatbotApiTests(APITestCase):
         self.client.force_authenticate(self.other_user)
         denied = self.client.get(reverse("ml-chat-history", kwargs={"session_id": session_id}))
         self.assertEqual(denied.status_code, status.HTTP_404_NOT_FOUND)
+
+    @patch("chatbot.views.predict_intent")
+    def test_search_catalog_intent_executes_lookup(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        mock_predict.return_value = {
+            "intent": "search_catalog",
+            "confidence": 0.9,
+            "fallback_used": False,
+            "model_version": "intent_model_v1",
+        }
+        response = self.client.post(
+            reverse("ml-chat"),
+            {"text": 'find "Atomic Habits"'},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["action"]["name"], "search_catalog")
+        self.assertTrue(response.data["action_ok"])
+
+    @patch("chatbot.views.predict_intent")
+    def test_recommendation_intent_returns_suggestions(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        mock_predict.return_value = {
+            "intent": "recommendation_request",
+            "confidence": 0.9,
+            "fallback_used": False,
+            "model_version": "intent_model_v1",
+        }
+        response = self.client.post(
+            reverse("ml-chat"),
+            {"text": "recommend me a book"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["action"]["name"], "recommendation_request")
+        self.assertTrue(response.data["action_ok"])
+        self.assertIn("results", response.data["action_data"])
+
+    @patch("chatbot.views.generate_llm_reply", return_value="LLM polished response")
+    @patch("chatbot.views.predict_intent")
+    @override_settings(CHATBOT_LLM_ENABLED=True, OPENAI_API_KEY="test-key")
+    def test_llm_reply_can_override_base_reply(self, mock_predict, mock_llm):
+        self.client.force_authenticate(self.student)
+        mock_predict.return_value = {
+            "intent": "help_faq",
+            "confidence": 0.95,
+            "fallback_used": False,
+            "model_version": "intent_model_v1",
+        }
+        response = self.client.post(reverse("ml-chat"), {"text": "help"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["reply"], "LLM polished response")
+        self.assertTrue(response.data["llm_used"])
+        self.assertTrue(mock_llm.called)
 
 
 class PredictIntentApiTests(APITestCase):
