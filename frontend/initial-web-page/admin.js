@@ -603,3 +603,68 @@
       showAlert("secondary", "Refreshed (demo). Backend can refetch data here.");
     });
   })();
+
+
+  /* =========================
+   CHATBOT LOGIC (FRONTEND ONLY)
+   ========================= */
+
+// Elements
+const chatbotToggle = document.getElementById("chatbotToggle");
+const chatbotBox = document.getElementById("chatbotBox");
+const closeChatbot = document.getElementById("closeChatbot");
+
+const chatInput = document.getElementById("chatInput");
+const sendChat = document.getElementById("sendChat");
+const chatMessages = document.getElementById("chatMessages");
+
+// Open / Close
+chatbotToggle.onclick = () => {
+  chatbotBox.classList.toggle("d-none");
+};
+
+closeChatbot.onclick = () => {
+  chatbotBox.classList.add("d-none");
+};
+
+// Send message
+sendChat.onclick = sendMessage;
+
+chatInput.addEventListener("keypress", function (e) {
+  if (e.key === "Enter") {
+    sendMessage();
+  }
+});
+
+function sendMessage() {
+  const msg = chatInput.value.trim();
+  if (!msg) return;
+
+  addMessage(msg, "user");
+  chatInput.value = "";
+
+  // IMPORTANT: Backend team will replace this
+  fakeBotResponse(msg);
+}
+
+// Show message
+function addMessage(text, sender) {
+  const div = document.createElement("div");
+  div.className = `mb-2 ${sender === "user" ? "text-end" : "text-start"}`;
+
+  div.innerHTML = `
+    <span class="badge ${sender === "user" ? "bg-primary" : "bg-secondary"}">
+      ${text}
+    </span>
+  `;
+
+  chatMessages.appendChild(div);
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+// TEMP BOT (backend will replace this)
+function fakeBotResponse(msg) {
+  setTimeout(() => {
+    addMessage("AI response will come from backend 🤖", "bot");
+  }, 500);
+}
