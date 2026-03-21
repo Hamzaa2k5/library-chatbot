@@ -29,6 +29,11 @@ ENV/
 .env.local
 backend/.env
 backend/db.sqlite3
+deploy/.env.prod
+
+# Local deployment/runtime artifacts
+backups/
+ml_artifacts/
 
 # IDE
 .vscode/
