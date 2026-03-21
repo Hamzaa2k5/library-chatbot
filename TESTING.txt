@@ -55,6 +55,18 @@ Checks:
 - `/api/v1/ml/sessions/{session_id}/history/`
 - LLM compatibility contract field: `llm_used`
 
+2.2) Chatbot benchmark (offline APIClient)
+Runs technical chatbot benchmark with retrieval metrics and writes reports:
+
+python backend/scripts/eval_chatbot_benchmark.py
+
+Expected:
+- prints summary with intent accuracy/pass rate/fallback rate
+- prints retrieval top-1 and top-3 accuracy
+- writes:
+  - `backend/chatbot/eval/benchmark_latest.json`
+  - `backend/chatbot/eval/BENCHMARK_REPORT.md`
+
 3) Manual API Spot Checks (optional)
 - Health: GET /api/health/
 - Docs: GET /api/docs/

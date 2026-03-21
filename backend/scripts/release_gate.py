@@ -69,6 +69,8 @@ def main():
         [python, "-m", "pytest", "-c", "backend/ml/pytest.ini", "backend/ml/tests", "-q"],
         REPO_ROOT,
     )
+    # Chatbot quality benchmark (intent/retrieval/fallback trends + report artifact).
+    run([python, "scripts/eval_chatbot_benchmark.py"], BACKEND_DIR)
 
     # Smoke gate against live app.
     run([python, "manage.py", "migrate"], BACKEND_DIR)

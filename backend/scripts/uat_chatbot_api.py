@@ -114,6 +114,26 @@ def main():
     if status != 200:
         raise SystemExit(f"Recommendation flow failed: {status} {rec}")
 
+    print("7b) Latest arrivals flow...")
+    status, latest = _post(
+        "/api/v1/ml/chat/",
+        {"text": "what are the latest arrivals", "session_id": session_id},
+        token=access,
+    )
+    print("   status:", status, "intent:", latest.get("intent"))
+    if status != 200 or latest.get("intent") != "recommendation_request":
+        raise SystemExit(f"Latest arrivals flow failed: {status} {latest}")
+
+    print("7c) Vague follow-up flow...")
+    status, followup = _post(
+        "/api/v1/ml/chat/",
+        {"text": "show me", "session_id": session_id},
+        token=access,
+    )
+    print("   status:", status, "intent:", followup.get("intent"))
+    if status != 200 or followup.get("intent") == "fallback":
+        raise SystemExit(f"Follow-up flow failed: {status} {followup}")
+
     print("8) Session history endpoint...")
     status, history = _get(f"/api/v1/ml/sessions/{session_id}/history/", token=access)
     print("   status:", status, "message_count:", len(history.get("messages", [])))
