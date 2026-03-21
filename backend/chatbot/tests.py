@@ -310,6 +310,25 @@ class ChatbotApiTests(APITestCase):
         self.assertGreaterEqual(len(response.data["action_data"].get("results", [])), 1)
 
     @patch("chatbot.views.predict_intent")
+    def test_topic_followup_with_what_else_routes_to_recommendation(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        mock_predict.return_value = {
+            "intent": "fallback",
+            "confidence": 0.29,
+            "fallback_used": True,
+            "model_version": "intent_model_v1",
+        }
+        response = self.client.post(
+            reverse("ml-chat"),
+            {"text": "what else do u got for software engineering"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["intent"], "recommendation_request")
+        self.assertEqual(response.data["action"]["name"], "recommendation_request")
+        self.assertTrue(response.data["action_ok"])
+
+    @patch("chatbot.views.predict_intent")
     def test_show_me_followup_reuses_prior_recommendation_context(self, mock_predict):
         self.client.force_authenticate(self.student)
         mock_predict.return_value = {
@@ -482,6 +501,33 @@ class ChatbotApiTests(APITestCase):
         self.assertEqual(response.data["action"]["name"], "help_faq")
         self.assertTrue(response.data["action_ok"])
         self.assertIn("opening hours", response.data["reply"].lower())
+
+    @patch("chatbot.views.predict_intent")
+    def test_topic_availability_query_does_not_crash_on_low_confidence_match(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        mock_predict.return_value = {
+            "intent": "fallback",
+            "confidence": 0.21,
+            "fallback_used": True,
+            "model_version": "intent_model_v1",
+        }
+        first = self.client.post(
+            reverse("ml-chat"),
+            {"text": "Do you have Organic Chemistry by Bruice?"},
+            format="json",
+        )
+        self.assertEqual(first.status_code, status.HTTP_200_OK)
+        session_id = first.data["session_id"]
+
+        second = self.client.post(
+            reverse("ml-chat"),
+            {"text": "what book is available on psychology", "session_id": session_id},
+            format="json",
+        )
+        self.assertEqual(second.status_code, status.HTTP_200_OK)
+        self.assertEqual(second.data["intent"], "recommendation_request")
+        self.assertTrue(second.data["action_ok"])
+        self.assertIn("action_data", second.data)
 
 
 class PredictIntentApiTests(APITestCase):

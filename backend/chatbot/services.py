@@ -29,17 +29,23 @@ MATCH_STOPWORDS = {
     "an",
     "and",
     "as",
+    "available",
+    "availability",
     "book",
     "books",
     "by",
     "can",
     "could",
     "do",
+    "else",
     "find",
     "for",
+    "got",
+    "have",
     "heard",
     "hey",
     "i",
+    "in-stock",
     "in",
     "is",
     "it",
@@ -50,8 +56,10 @@ MATCH_STOPWORDS = {
     "on",
     "please",
     "search",
+    "shelf",
     "show",
     "something",
+    "stock",
     "textbook",
     "textbooks",
     "that",
@@ -80,6 +88,28 @@ def resolve_user_role(user) -> str:
     return "STUDENT"
 
 
+def _sanitize_book_title_entity(value: Any) -> Optional[str]:
+    candidate = str(value or "").strip()
+    if not candidate:
+        return None
+    normalized = candidate.lower()
+    if len(candidate) > 100:
+        return None
+    if re.match(r"^(is|are|do|can|what|which|show|find|search)\b", normalized):
+        return None
+    noisy_prompt_tokens = bool(
+        re.search(
+            r"\b(available|availability|in stock|on shelf|recommend|recommendation|"
+            r"search|lookup|catalog|book|books|title|latest|new arrivals?)\b",
+            normalized,
+        )
+    )
+    meaningful_tokens = _tokenize_for_match(candidate)
+    if noisy_prompt_tokens and len(meaningful_tokens) <= 2:
+        return None
+    return candidate
+
+
 def merge_context_entities(
     entities: Dict[str, Any],
     context: Dict[str, Any],
@@ -100,6 +130,7 @@ def merge_context_entities(
         and allow_book_title_followup
     ):
         merged["bookTitle"] = context["lastBookTitle"]
+    merged["bookTitle"] = _sanitize_book_title_entity(merged.get("bookTitle"))
     return merged
 
 
@@ -368,6 +399,10 @@ def resolve_intent_with_rules(
     if not normalized:
         return "fallback"
     context = context or {}
+    topic_pattern = (
+        r"(science|chemistry|physics|biology|math|mathematics|history|literature|ai|machine learning|"
+        r"programming|software engineering|computer science|cybersecurity|network|database|security|psychology)"
+    )
 
     # Courtesy and out-of-domain operational asks should override model drift.
     if re.search(r"\b(thanks|thank you|thx|ty|appreciate it)\b", normalized):
@@ -381,15 +416,27 @@ def resolve_intent_with_rules(
         return "help_faq"
     prior_intent = str(context.get("lastIntent") or "").strip()
     has_last_title = bool(context.get("lastBookTitle"))
-    vague_followup = bool(re.search(r"\b(show me|show more|list (them|more)|give me more|more like this)\b", normalized))
+    vague_followup = bool(
+        re.search(
+            r"\b(show me|show more|list (them|more)|give me more|more like this|what else|anything else)\b",
+            normalized,
+        )
+    )
     if vague_followup:
-        if prior_intent in {"recommendation_request", "search_catalog", "check_availability_stock"}:
+        if re.search(rf"\b{topic_pattern}\b", normalized):
+            return "recommendation_request"
+        if prior_intent == "recommendation_request":
             return prior_intent
+        if prior_intent in {"search_catalog", "check_availability_stock"}:
+            return "search_catalog"
         if has_last_title:
             return "book_info_request"
         return "recommendation_request"
 
     if re.search(r"\b(latest|new)\s+(arrivals?|books?)\b", normalized):
+        return "recommendation_request"
+
+    if re.search(r"\b(what else|anything else)\b", normalized) and re.search(rf"\b{topic_pattern}\b", normalized):
         return "recommendation_request"
 
     has_search_keyword = bool(
@@ -398,9 +445,11 @@ def resolve_intent_with_rules(
     has_availability_keyword = bool(
         re.search(r"\b(available|availability|in stock|on shelf|do you have|have)\b", normalized)
     )
+    if has_availability_keyword and not entities.get("bookTitle") and re.search(rf"\b{topic_pattern}\b", normalized):
+        return "recommendation_request"
 
     if re.search(
-        r"\b(science|chemistry|physics|biology|math|mathematics|history|literature|ai|machine learning|programming|cybersecurity|network|database|security)\b.*\b(book|books|textbook|textbooks)\b",
+        rf"\b{topic_pattern}\b.*\b(book|books|textbook|textbooks)\b",
         normalized,
     ):
         return "recommendation_request"
@@ -414,10 +463,7 @@ def resolve_intent_with_rules(
         len(short_tokens) <= 6
         and not has_search_keyword
         and not has_availability_keyword
-        and re.search(
-            r"\b(science|chemistry|physics|biology|math|mathematics|history|literature|ai|machine learning|programming|cybersecurity|network|database|security)\b",
-            normalized,
-        )
+        and re.search(rf"\b{topic_pattern}\b", normalized)
     )
     if topic_only:
         return "recommendation_request"
@@ -544,6 +590,8 @@ def _catalog_search(*, book_title: str, user_text: str) -> Dict[str, Any]:
         )
         suggestions = []
         for item in soft_matches[:3]:
+            if float(item.get("score") or 0.0) < 0.46:
+                continue
             suggestions.append(
                 {
                     "title": item["book"].title,
@@ -551,11 +599,40 @@ def _catalog_search(*, book_title: str, user_text: str) -> Dict[str, Any]:
                     "match_confidence": item["score"],
                 }
             )
-        return {"results": [], "suggestions": suggestions, "query": query}
+        return {
+            "results": [],
+            "suggestions": suggestions,
+            "query": query,
+            "low_confidence": True if not suggestions else False,
+        }
 
-    top_score = matches[0]["score"]
+    top_score = float(matches[0]["score"])
+    explicit_title_present = bool((book_title or "").strip())
+    if not explicit_title_present and top_score < 0.55:
+        suggestions = []
+        for item in matches[:3]:
+            if float(item.get("score") or 0.0) < 0.50:
+                continue
+            suggestions.append(
+                {
+                    "title": item["book"].title,
+                    "author": item["book"].author,
+                    "match_confidence": item["score"],
+                }
+            )
+        return {
+            "results": [],
+            "suggestions": suggestions,
+            "query": query,
+            "low_confidence": True,
+        }
+
     floor = max(0.45, top_score - 0.18)
-    matches = [item for item in matches if item["score"] >= floor][:5]
+    filtered = [item for item in matches if item["score"] >= floor][:5]
+    if not filtered:
+        # Keep at least one candidate to avoid hard failures on broad topic queries.
+        filtered = matches[:3]
+    matches = filtered
 
     top = matches[0]
     return {
@@ -784,6 +861,22 @@ def reply_for_result(
     if name in {"check_availability", "latest_edition_lookup"}:
         results = action_data.get("results", [])
         count = len(results)
+        if count == 0:
+            query = str(action_data.get("query") or "").strip()
+            suggestions = [item["title"] for item in action_data.get("suggestions", []) if item.get("title")]
+            if suggestions:
+                return (
+                    "I could not find an exact availability match.",
+                    True,
+                    f"Did you mean: {', '.join(suggestions)}?",
+                )
+            if action_data.get("low_confidence"):
+                label = f" for '{query}'" if query else ""
+                return (
+                    f"I could not find a strong title match{label}.",
+                    True,
+                    "Try an exact book title, or ask for recommendations on that topic.",
+                )
         preview = _preview_availability(results)
         preview_text = f" Top matches: {'; '.join(preview)}." if preview else ""
         return (
