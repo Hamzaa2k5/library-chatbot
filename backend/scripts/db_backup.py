@@ -1,7 +1,7 @@
 import argparse
 import os
 import subprocess
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -31,7 +31,7 @@ def main():
     cfg = parse_database_url(db_url)
     out_dir = Path(args.output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    ts = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
+    ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
     output = out_dir / f"lexi_backup_{ts}.dump"
 
     env = os.environ.copy()

@@ -1,6 +1,6 @@
 {
   "model_version": "v1",
-  "trained_at_utc": "2026-03-17T04:16:40.789771+00:00",
+  "trained_at_utc": "2026-03-21T10:37:34.412788+00:00",
   "train_rows": 361,
   "val_rows": 91,
   "train_intent_counts": {

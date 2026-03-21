@@ -16,7 +16,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . /app
 
-RUN chmod +x /app/scripts/start-prod.sh
+RUN sed -i 's/\r$//' /app/scripts/start-prod.sh \
+    && chmod +x /app/scripts/start-prod.sh
 
 EXPOSE 8000
 

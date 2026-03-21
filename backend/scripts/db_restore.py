@@ -18,6 +18,81 @@ def parse_database_url(url):
     }
 
 
+def build_pg_restore_command(cfg, backup_file, clean=False, to_stdout=False):
+    cmd = ["pg_restore", "--no-owner"]
+    if not to_stdout:
+        cmd.extend(
+            [
+                "-h",
+                cfg["host"],
+                "-p",
+                cfg["port"],
+                "-U",
+                cfg["user"],
+                "-d",
+                cfg["dbname"],
+            ]
+        )
+    if clean:
+        cmd.append("--clean")
+    if to_stdout:
+        cmd.extend(["-f", "-"])
+    cmd.append(str(backup_file))
+    return cmd
+
+
+def run_filtered_restore(cfg, env, backup_file, clean=False):
+    pg_restore_cmd = build_pg_restore_command(cfg, backup_file, clean=clean, to_stdout=True)
+    psql_cmd = [
+        "psql",
+        "-h",
+        cfg["host"],
+        "-p",
+        cfg["port"],
+        "-U",
+        cfg["user"],
+        "-d",
+        cfg["dbname"],
+        "-v",
+        "ON_ERROR_STOP=1",
+    ]
+
+    pg_proc = subprocess.Popen(
+        pg_restore_cmd,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    psql_proc = subprocess.Popen(
+        psql_cmd,
+        env=env,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+
+    assert pg_proc.stdout is not None
+    assert psql_proc.stdin is not None
+
+    for line in pg_proc.stdout:
+        if line.strip() == "SET transaction_timeout = 0;":
+            continue
+        psql_proc.stdin.write(line)
+    psql_proc.stdin.close()
+    psql_proc.stdin = None
+
+    pg_stderr = pg_proc.stderr.read() if pg_proc.stderr is not None else ""
+    pg_rc = pg_proc.wait()
+    _, psql_stderr = psql_proc.communicate()
+
+    if pg_rc != 0:
+        raise subprocess.CalledProcessError(pg_rc, pg_restore_cmd, stderr=pg_stderr)
+    if psql_proc.returncode != 0:
+        raise subprocess.CalledProcessError(psql_proc.returncode, psql_cmd, stderr=psql_stderr)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Restore PostgreSQL backup using pg_restore.")
     parser.add_argument("--file", required=True, help="Path to .dump file")
@@ -36,24 +111,28 @@ def main():
     env = os.environ.copy()
     env["PGPASSWORD"] = cfg["password"]
 
-    cmd = [
-        "pg_restore",
-        "-h",
-        cfg["host"],
-        "-p",
-        cfg["port"],
-        "-U",
-        cfg["user"],
-        "-d",
-        cfg["dbname"],
-        "--no-owner",
-    ]
-    if args.clean:
-        cmd.append("--clean")
-    cmd.append(str(backup_file))
+    cmd = build_pg_restore_command(cfg, backup_file, clean=args.clean, to_stdout=False)
+    first_attempt = subprocess.run(cmd, env=env, capture_output=True, text=True)
+    if first_attempt.returncode == 0:
+        print(f"Restore completed from: {backup_file}")
+        return
 
-    subprocess.run(cmd, env=env, check=True)
-    print(f"Restore completed from: {backup_file}")
+    err = (first_attempt.stderr or "").strip()
+    if "unrecognized configuration parameter \"transaction_timeout\"" in err:
+        print(
+            "Restore compatibility mode: retrying with filtered SQL stream "
+            "(stripping unsupported transaction_timeout setting)."
+        )
+        run_filtered_restore(cfg, env, backup_file, clean=args.clean)
+        print(f"Restore completed from: {backup_file}")
+        return
+
+    raise subprocess.CalledProcessError(
+        first_attempt.returncode,
+        cmd,
+        output=first_attempt.stdout,
+        stderr=first_attempt.stderr,
+    )
 
 
 if __name__ == "__main__":

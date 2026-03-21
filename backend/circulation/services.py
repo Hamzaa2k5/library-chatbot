@@ -68,7 +68,7 @@ def _unpaid_fines_total(user):
 @transaction.atomic
 def issue_loan(*, copy_id, patron, actor):
     copy = (
-        BookCopy.objects.select_for_update()
+        BookCopy.objects.select_for_update(of=("self",))
         .select_related("book", "book__loan_rule")
         .filter(id=copy_id)
         .first()
@@ -105,7 +105,7 @@ def issue_loan(*, copy_id, patron, actor):
 @transaction.atomic
 def renew_loan(*, loan_id, patron, actor=None):
     loan = (
-        Loan.objects.select_for_update()
+        Loan.objects.select_for_update(of=("self",))
         .select_related("copy", "copy__book", "copy__book__loan_rule")
         .filter(id=loan_id)
         .first()
