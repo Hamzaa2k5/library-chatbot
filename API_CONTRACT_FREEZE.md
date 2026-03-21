@@ -1,7 +1,7 @@
 ﻿# API Contract Freeze (Frontend Integration)
 
-Contract version: `v1.4-m4`
-Frozen on: `2026-03-20`
+Contract version: `v1.5-m4`
+Frozen on: `2026-03-21`
 Applies to branch baseline: `version/sprint-3`
 
 ## Auth
@@ -96,7 +96,7 @@ Applies to branch baseline: `version/sprint-3`
   - 500: model artifact missing/invalid
 - `POST /api/v1/ml/chat/`
   - Request: `{ "text": string, "session_id"?: uuid }`
-  - 200: `{ session_id, reply, intent, confidence, fallback_used, entities, needs_followup, followup_question, action, action_ok, action_data, user_role, llm_used, heuristic_override, matched_title, match_type, match_confidence, next_step }`
+  - 200: `{ session_id, reply, intent, confidence, fallback_used, entities, needs_followup, followup_question, action, action_ok, action_data, tool_call, user_role, llm_used, heuristic_override, matched_title, match_type, match_confidence, next_step }`
   - 401: missing/invalid auth token
   - 404: session not found for current user
   - 500: model artifact missing/invalid
@@ -119,6 +119,21 @@ Supported chatbot intents in this version:
 Hybrid intent routing note:
 - If classifier returns `fallback`, deterministic keyword/entity rules may override to a supported intent.
 - When this happens, `heuristic_override=true` is returned in chat response.
+
+Tool-first orchestration note:
+- All chatbot actions are mapped through function-tool definitions with strict JSON schemas (`strict=true`).
+- Tool schemas enforce `additionalProperties=false`.
+- Action turns enforce tool-choice policy (`required_action_tool`) and fall back to `clarify_request` when schema validation fails.
+
+Grounded answer contract note:
+- `action_data` now includes grounded evidence and confidence markers:
+  - `grounded` (bool)
+  - `evidence[]` (catalog/account evidence rows used for response grounding)
+  - `evidence_count` (int)
+  - `confidence_level` (`high|medium|low`)
+  - `confidence_score` (float|null)
+  - `abstain` (bool)
+- On low-confidence or missing evidence paths, chatbot asks a clarifying question instead of fabricating unsupported answers.
 
 ## Edge Status Behavior (locked)
 - Unauthorized: `401`

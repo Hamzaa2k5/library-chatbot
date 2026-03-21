@@ -83,6 +83,9 @@ def main():
         raise SystemExit(f"Chat first turn failed: {status} {chat_1}")
     if "llm_used" not in chat_1:
         raise SystemExit("Chat response missing llm_used field.")
+    tool_1 = chat_1.get("tool_call") or {}
+    if not isinstance(tool_1, dict) or not tool_1.get("strict"):
+        raise SystemExit("Chat response missing strict tool_call contract.")
 
     print("5) Chat endpoint (second turn with same session)...")
     status, chat_2 = _post(
@@ -93,6 +96,8 @@ def main():
     print("   status:", status, "followup:", chat_2.get("needs_followup"))
     if status != 200:
         raise SystemExit(f"Chat second turn failed: {status} {chat_2}")
+    if "tool_call" not in chat_2:
+        raise SystemExit("Chat response missing tool_call metadata.")
 
     print("6) Greeting flow...")
     status, greet = _post(
@@ -113,6 +118,11 @@ def main():
     print("   status:", status, "intent:", rec.get("intent"))
     if status != 200:
         raise SystemExit(f"Recommendation flow failed: {status} {rec}")
+    rec_action_data = rec.get("action_data") or {}
+    if not rec_action_data.get("grounded"):
+        raise SystemExit("Recommendation response is not marked grounded.")
+    if len(rec_action_data.get("evidence") or []) == 0:
+        raise SystemExit("Recommendation response missing evidence entries.")
 
     print("7b) Latest arrivals flow...")
     status, latest = _post(

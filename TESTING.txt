@@ -56,16 +56,25 @@ Checks:
 - LLM compatibility contract field: `llm_used`
 
 2.2) Chatbot benchmark (offline APIClient)
-Runs technical chatbot benchmark with retrieval metrics and writes reports:
+Runs production-style chatbot benchmark with 200+ graded cases, retrieval metrics, and trace grading:
 
 python backend/scripts/eval_chatbot_benchmark.py
 
 Expected:
-- prints summary with intent accuracy/pass rate/fallback rate
-- prints retrieval top-1 and top-3 accuracy
+- enforces thresholds:
+  - total cases >= 200
+  - pass rate >= configured minimum
+  - intent accuracy >= configured minimum
+  - 5xx count <= configured maximum
+- prints summary with intent accuracy/pass rate/fallback rate/server error count
+- prints retrieval top-1/top-3/top-5 accuracy
 - writes:
   - `backend/chatbot/eval/benchmark_latest.json`
   - `backend/chatbot/eval/BENCHMARK_REPORT.md`
+- includes trace-grade details per case for failure localization:
+  - fail reasons (`intent_mismatch`, `missing_grounded_evidence`, `http_5xx`, etc.)
+  - tool-call metadata (`tool_name`, `tool_policy`, `tool_validation_errors`)
+  - grounded evidence count and abstain markers
 
 3) Manual API Spot Checks (optional)
 - Health: GET /api/health/
