@@ -270,6 +270,101 @@ class ChatbotApiTests(APITestCase):
         self.assertIn("next_step", response.data)
 
     @patch("chatbot.views.predict_intent")
+    def test_latest_arrivals_phrase_routes_to_recommendation(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        mock_predict.return_value = {
+            "intent": "help_faq",
+            "confidence": 0.78,
+            "fallback_used": False,
+            "model_version": "intent_model_v1",
+        }
+        response = self.client.post(
+            reverse("ml-chat"),
+            {"text": "what are the latest arrivals?"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["intent"], "recommendation_request")
+        self.assertEqual(response.data["action"]["name"], "recommendation_request")
+        self.assertTrue(response.data["action_ok"])
+        self.assertGreaterEqual(len(response.data["action_data"].get("results", [])), 1)
+
+    @patch("chatbot.views.predict_intent")
+    def test_topic_only_prompt_routes_to_recommendation(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        mock_predict.return_value = {
+            "intent": "fallback",
+            "confidence": 0.34,
+            "fallback_used": True,
+            "model_version": "intent_model_v1",
+        }
+        response = self.client.post(
+            reverse("ml-chat"),
+            {"text": "science books"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["intent"], "recommendation_request")
+        self.assertEqual(response.data["action"]["name"], "recommendation_request")
+        self.assertTrue(response.data["action_ok"])
+        self.assertGreaterEqual(len(response.data["action_data"].get("results", [])), 1)
+
+    @patch("chatbot.views.predict_intent")
+    def test_show_me_followup_reuses_prior_recommendation_context(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        mock_predict.return_value = {
+            "intent": "recommendation_request",
+            "confidence": 0.86,
+            "fallback_used": False,
+            "model_version": "intent_model_v1",
+        }
+        first = self.client.post(
+            reverse("ml-chat"),
+            {"text": "recommend me books on cybersecurity"},
+            format="json",
+        )
+        self.assertEqual(first.status_code, status.HTTP_200_OK)
+        self.assertEqual(first.data["intent"], "recommendation_request")
+        self.assertTrue(first.data["action_ok"])
+        session_id = first.data["session_id"]
+
+        # Even if the model drifts away, vague follow-up should stay in recommendation flow.
+        mock_predict.return_value = {
+            "intent": "help_faq",
+            "confidence": 0.82,
+            "fallback_used": False,
+            "model_version": "intent_model_v1",
+        }
+        second = self.client.post(
+            reverse("ml-chat"),
+            {"text": "show me", "session_id": session_id},
+            format="json",
+        )
+        self.assertEqual(second.status_code, status.HTTP_200_OK)
+        self.assertEqual(second.data["intent"], "recommendation_request")
+        self.assertTrue(second.data["action_ok"])
+        self.assertGreaterEqual(len(second.data["action_data"].get("results", [])), 1)
+
+    @patch("chatbot.views.predict_intent")
+    def test_semantic_query_can_resolve_book_without_explicit_title_pattern(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        mock_predict.return_value = {
+            "intent": "fallback",
+            "confidence": 0.33,
+            "fallback_used": True,
+            "model_version": "intent_model_v1",
+        }
+        response = self.client.post(
+            reverse("ml-chat"),
+            {"text": "illuminati conspiracy thriller"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["intent"], "search_catalog")
+        self.assertTrue(response.data["action_ok"])
+        self.assertEqual(response.data["matched_title"], "Angels & Demons")
+
+    @patch("chatbot.views.predict_intent")
     def test_misspelled_natural_query_resolves_angels_and_demons(self, mock_predict):
         self.client.force_authenticate(self.student)
         mock_predict.return_value = {

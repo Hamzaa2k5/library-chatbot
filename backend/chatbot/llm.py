@@ -62,6 +62,56 @@ def _extract_output_text(response_body: Dict[str, Any]) -> str:
     return ""
 
 
+def _grounding_facts(action_data: Dict[str, Any], *, limit: int = 5) -> List[str]:
+    facts: List[str] = []
+    results = action_data.get("results", [])
+    if isinstance(results, list):
+        for item in results[:limit]:
+            if not isinstance(item, dict):
+                continue
+            title = str(item.get("title") or "").strip()
+            author = str(item.get("author") or "").strip()
+            available = item.get("available_copies")
+            if title and author and available is not None:
+                facts.append(f"{title} by {author} ({available} available)")
+            elif title and author:
+                facts.append(f"{title} by {author}")
+            elif title:
+                facts.append(title)
+
+    matched_title = str(action_data.get("matched_title") or "").strip()
+    if matched_title and matched_title not in facts:
+        facts.insert(0, matched_title)
+
+    if action_data.get("error_code"):
+        facts.append(f"error_code={action_data.get('error_code')}")
+    return facts[:limit]
+
+
+def _sanitize_generated_reply(
+    generated: str,
+    *,
+    base_reply: str,
+    action_ok: bool,
+    action_data: Dict[str, Any],
+) -> Optional[str]:
+    text = str(generated or "").strip()
+    if not text:
+        return None
+    # Keep responses concise and predictable for UI rendering.
+    if len(text) > 1200:
+        text = text[:1197].rstrip() + "..."
+
+    if action_ok:
+        facts = _grounding_facts(action_data, limit=3)
+        if facts and not any(fact.lower() in text.lower() for fact in facts):
+            text = f"{text} Top matches: {', '.join(facts)}."
+    else:
+        # For failed actions, preserve deterministic policy-safe fallback wording.
+        text = base_reply
+    return text
+
+
 def generate_llm_reply(
     *,
     user_text: str,
@@ -85,9 +135,10 @@ def generate_llm_reply(
     endpoint = f"{base_url.rstrip('/')}/v1/responses"
 
     system_prompt = (
-        "You are a library assistant. Use only the structured backend result provided. "
-        "Do not invent policies, fines, due dates, or availability. Keep the answer practical, clear, and concise. "
-        "If the action failed or fields are missing, ask one precise follow-up question."
+        "You are a technical library assistant. Use only the structured backend result provided. "
+        "Do not invent policies, fines, due dates, inventory counts, or account state. "
+        "When results exist, mention concrete titles from tool output. "
+        "Keep replies concise and operational. If action failed or data is missing, ask one precise follow-up question."
     )
 
     payload_context = {
@@ -99,6 +150,7 @@ def generate_llm_reply(
         "action_data": _compact_action_data(action_data),
         "action_error": action_error,
         "base_reply": base_reply,
+        "grounding_facts": _grounding_facts(action_data),
         "conversation_tail": _conversation_tail(history_messages),
     }
 
@@ -147,5 +199,9 @@ def generate_llm_reply(
     generated = _extract_output_text(body)
     if not generated:
         return None
-    return generated
-
+    return _sanitize_generated_reply(
+        generated,
+        base_reply=base_reply,
+        action_ok=action_ok,
+        action_data=action_data,
+    )

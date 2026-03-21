@@ -10,6 +10,7 @@ from catalog.models import Book, BookCopy
 from circulation.models import Loan
 from circulation.services import renew_loan
 from fines.models import Fine
+from .retrieval import rank_books_semantic
 
 
 FOLLOWUP_FIELDS = (
@@ -226,10 +227,36 @@ def _resolve_book_candidates(
         return []
 
     author_hint = _extract_author_hint(user_text)
-    books = list(Book.objects.all().prefetch_related("copies"))
+    books = list(Book.objects.all().prefetch_related("copies", "subjects"))
+    semantic_ranked = rank_books_semantic(
+        query_text=query_text,
+        books=books,
+        top_k=max(24, len(books)),
+        min_score=0.05,
+    )
+    semantic_by_id: Dict[int, float] = {
+        int(item["book"].id): float(item["semantic_score"]) for item in semantic_ranked
+    }
+
     ranked: List[Dict[str, Any]] = []
     for book in books:
-        score, match_type = _score_book_candidate(query_text, author_hint, book)
+        lexical_score, lexical_match_type = _score_book_candidate(query_text, author_hint, book)
+        semantic_score = float(semantic_by_id.get(int(book.id), 0.0))
+
+        if lexical_score > 0 and semantic_score > 0:
+            score = min(0.99, (0.56 * lexical_score) + (0.44 * semantic_score) + 0.04)
+        elif semantic_score > 0:
+            score = semantic_score * 0.97
+        else:
+            score = lexical_score
+
+        if author_hint and semantic_score >= 0.52:
+            score = min(0.99, score + 0.03)
+
+        match_type = lexical_match_type
+        if semantic_score > lexical_score and semantic_score >= 0.45:
+            match_type = "semantic"
+
         if score < min_score:
             continue
         ranked.append(
@@ -237,6 +264,8 @@ def _resolve_book_candidates(
                 "book": book,
                 "score": round(score, 3),
                 "match_type": match_type,
+                "lexical_score": round(lexical_score, 3),
+                "semantic_score": round(semantic_score, 3),
             }
         )
 
@@ -249,11 +278,32 @@ def infer_book_title_from_text(text: str) -> Optional[str]:
     if not normalized:
         return None
 
-    # Avoid forcing a title inference for clearly non-catalog prompts.
     catalog_signals = bool(
         re.search(r"\b(book|title|find|search|lookup|look up|available|about|named|called|by)\b", normalized)
     )
     if not catalog_signals:
+        # Conservative semantic-only inference for descriptive prompts
+        # (e.g. "illuminati conspiracy thriller"), while avoiding
+        # operational/chat-only utterances.
+        if re.search(
+            r"\b(thanks|thank you|thx|ty|hello|hi|hey|open|close|hours?|time|renew|loan|fines?|account|status|help)\b",
+            normalized,
+        ):
+            return None
+        content_tokens = re.findall(r"[a-z0-9]+", normalized)
+        if len(content_tokens) < 2:
+            return None
+        ranked_semantic = _resolve_book_candidates(
+            user_text=text,
+            explicit_book_title=None,
+            min_score=0.56,
+        )
+        if not ranked_semantic:
+            return None
+        top = ranked_semantic[0]
+        second_score = ranked_semantic[1]["score"] if len(ranked_semantic) > 1 else 0.0
+        if top["score"] >= 0.62 and (top["score"] - second_score) >= 0.06:
+            return top["book"].title
         return None
 
     ranked = _resolve_book_candidates(
@@ -282,6 +332,8 @@ def _serialize_book_search_item(match_item: Dict[str, Any]) -> Dict[str, Any]:
         "total_copies": book.copies.count(),
         "match_type": match_item["match_type"],
         "match_confidence": match_item["score"],
+        "semantic_score": match_item.get("semantic_score"),
+        "lexical_score": match_item.get("lexical_score"),
     }
 
 
@@ -299,6 +351,8 @@ def _serialize_book_details(match_item: Dict[str, Any]) -> Dict[str, Any]:
         "total_copies": book.copies.count(),
         "match_type": match_item["match_type"],
         "match_confidence": match_item["score"],
+        "semantic_score": match_item.get("semantic_score"),
+        "lexical_score": match_item.get("lexical_score"),
     }
 
 
@@ -313,6 +367,7 @@ def resolve_intent_with_rules(
     normalized = str(text or "").strip().lower()
     if not normalized:
         return "fallback"
+    context = context or {}
 
     # Courtesy and out-of-domain operational asks should override model drift.
     if re.search(r"\b(thanks|thank you|thx|ty|appreciate it)\b", normalized):
@@ -324,9 +379,48 @@ def resolve_intent_with_rules(
     )
     if asks_hours and asks_library_ops:
         return "help_faq"
+    prior_intent = str(context.get("lastIntent") or "").strip()
+    has_last_title = bool(context.get("lastBookTitle"))
+    vague_followup = bool(re.search(r"\b(show me|show more|list (them|more)|give me more|more like this)\b", normalized))
+    if vague_followup:
+        if prior_intent in {"recommendation_request", "search_catalog", "check_availability_stock"}:
+            return prior_intent
+        if has_last_title:
+            return "book_info_request"
+        return "recommendation_request"
 
-    if predicted_intent and predicted_intent != "fallback" and not fallback_used:
-        return predicted_intent
+    if re.search(r"\b(latest|new)\s+(arrivals?|books?)\b", normalized):
+        return "recommendation_request"
+
+    has_search_keyword = bool(
+        re.search(r"\b(find|search|lookup|look up|catalog|book)\b", normalized)
+    )
+    has_availability_keyword = bool(
+        re.search(r"\b(available|availability|in stock|on shelf|do you have|have)\b", normalized)
+    )
+
+    if re.search(
+        r"\b(science|chemistry|physics|biology|math|mathematics|history|literature|ai|machine learning|programming|cybersecurity|network|database|security)\b.*\b(book|books|textbook|textbooks)\b",
+        normalized,
+    ):
+        return "recommendation_request"
+
+    if re.search(r"\b(recommend|suggest|recommendations?)\b", normalized):
+        return "recommendation_request"
+
+    # Topic-only short prompts should map to recommendations, not fallback.
+    short_tokens = [token for token in re.findall(r"[a-z0-9]+", normalized) if token not in {"book", "books"}]
+    topic_only = bool(
+        len(short_tokens) <= 6
+        and not has_search_keyword
+        and not has_availability_keyword
+        and re.search(
+            r"\b(science|chemistry|physics|biology|math|mathematics|history|literature|ai|machine learning|programming|cybersecurity|network|database|security)\b",
+            normalized,
+        )
+    )
+    if topic_only:
+        return "recommendation_request"
 
     if re.search(r"\b(hello|hi|hey|good morning|good afternoon|good evening)\b", normalized):
         if len(normalized.split()) <= 8:
@@ -337,9 +431,9 @@ def resolve_intent_with_rules(
         and re.search(r"\b(about|summary)\b", normalized)
     )
     if about_query:
-        if entities.get("bookTitle") or (context or {}).get("lastBookTitle"):
+        if entities.get("bookTitle") or has_last_title:
             return "book_info_request"
-        if re.search(r"\b(it|that|this)\b", normalized) and (context or {}).get("lastBookTitle"):
+        if re.search(r"\b(it|that|this)\b", normalized) and has_last_title:
             return "book_info_request"
 
     if re.search(r"\b(renew|extend)\b", normalized):
@@ -352,15 +446,9 @@ def resolve_intent_with_rules(
     ):
         return "account_status"
 
-    if re.search(r"\b(recommend|suggest|recommendations?)\b", normalized):
-        return "recommendation_request"
-
-    has_search_keyword = bool(
-        re.search(r"\b(find|search|lookup|look up|catalog|book)\b", normalized)
-    )
-    has_availability_keyword = bool(
-        re.search(r"\b(available|availability|in stock|on shelf|do you have|have)\b", normalized)
-    )
+    # Keep model output unless we had stronger deterministic heuristics above.
+    if predicted_intent and predicted_intent != "fallback" and not fallback_used:
+        return predicted_intent
 
     if entities.get("bookTitle"):
         if has_availability_keyword:
@@ -417,6 +505,18 @@ def action_for_intent(intent: str, entities: Dict[str, Any]) -> Dict[str, Any]:
     return {"name": "fallback", "missing": ["clarification"]}
 
 
+def _is_vague_recommendation_prompt(text: str) -> bool:
+    normalized = str(text or "").strip().lower()
+    if not normalized:
+        return True
+    return bool(
+        re.search(
+            r"\b(show me|show more|list (them|more)|give me more|more|anything else|what else)\b",
+            normalized,
+        )
+    )
+
+
 def _policy_error_message(code: str) -> str:
     details = {
         "loan_not_found": "Loan not found for your account.",
@@ -433,7 +533,7 @@ def _policy_error_message(code: str) -> str:
 def _catalog_search(*, book_title: str, user_text: str) -> Dict[str, Any]:
     query = (book_title or user_text or "").strip()
     if not query:
-        return {"results": []}
+        return {"results": [], "query": query}
 
     matches = _resolve_book_candidates(user_text=user_text, explicit_book_title=book_title)
     if not matches:
@@ -451,7 +551,7 @@ def _catalog_search(*, book_title: str, user_text: str) -> Dict[str, Any]:
                     "match_confidence": item["score"],
                 }
             )
-        return {"results": [], "suggestions": suggestions}
+        return {"results": [], "suggestions": suggestions, "query": query}
 
     top_score = matches[0]["score"]
     floor = max(0.45, top_score - 0.18)
@@ -464,6 +564,7 @@ def _catalog_search(*, book_title: str, user_text: str) -> Dict[str, Any]:
         "matched_book_id": top["book"].id,
         "match_type": top["match_type"],
         "match_confidence": top["score"],
+        "query": query,
     }
 
 
@@ -528,6 +629,7 @@ def execute_action(
     entities: Dict[str, Any],
     *,
     user_text: str = "",
+    context: Optional[Dict[str, Any]] = None,
 ) -> Tuple[bool, Dict[str, Any], str]:
     name = action["name"]
 
@@ -551,8 +653,15 @@ def execute_action(
         return True, payload, ""
 
     if name == "recommendation_request":
+        context = context or {}
+        query_for_recommendation = str(user_text or "").strip()
+        if _is_vague_recommendation_prompt(query_for_recommendation):
+            prior_query = str(context.get("lastRecommendationQuery") or "").strip()
+            if prior_query:
+                query_for_recommendation = prior_query
+
         suggestions_qs = Book.objects.all().prefetch_related("copies")
-        ranked = _resolve_book_candidates(user_text=user_text, explicit_book_title=None)
+        ranked = _resolve_book_candidates(user_text=query_for_recommendation, explicit_book_title=None)
         suggestions = []
         if ranked:
             for item in ranked[:6]:
@@ -580,7 +689,7 @@ def execute_action(
                         "match_confidence": None,
                     }
                 )
-        return True, {"results": suggestions}, ""
+        return True, {"results": suggestions, "query_used": query_for_recommendation}, ""
 
     if name == "book_info_request":
         return _book_info(
@@ -604,6 +713,32 @@ def execute_action(
         return True, _account_status(user), ""
 
     return False, {"error_code": "unsupported_intent"}, "I could not map that request to an action."
+
+
+def _preview_titles(results: List[Dict[str, Any]], *, limit: int = 3) -> List[str]:
+    preview: List[str] = []
+    for item in results[:limit]:
+        title = str(item.get("title") or "").strip()
+        author = str(item.get("author") or "").strip()
+        if title and author:
+            preview.append(f"{title} by {author}")
+        elif title:
+            preview.append(title)
+    return preview
+
+
+def _preview_availability(results: List[Dict[str, Any]], *, limit: int = 3) -> List[str]:
+    preview: List[str] = []
+    for item in results[:limit]:
+        title = str(item.get("title") or "").strip()
+        available = item.get("available_copies")
+        if not title:
+            continue
+        if available is None:
+            preview.append(title)
+        else:
+            preview.append(f"{title} ({available} available)")
+    return preview
 
 
 def reply_for_result(
@@ -647,14 +782,18 @@ def reply_for_result(
 
     name = action["name"]
     if name in {"check_availability", "latest_edition_lookup"}:
-        count = len(action_data.get("results", []))
+        results = action_data.get("results", [])
+        count = len(results)
+        preview = _preview_availability(results)
+        preview_text = f" Top matches: {'; '.join(preview)}." if preview else ""
         return (
-            f"Found {count} matching title(s).",
+            f"Found {count} matching title(s).{preview_text}",
             False,
             "",
         )
     if name == "search_catalog":
-        count = len(action_data.get("results", []))
+        results = action_data.get("results", [])
+        count = len(results)
         if count == 0 and action_data.get("suggestions"):
             options = [item["title"] for item in action_data["suggestions"] if item.get("title")]
             if options:
@@ -663,15 +802,20 @@ def reply_for_result(
                     True,
                     f"Did you mean: {', '.join(options)}?",
                 )
+        preview = _preview_titles(results)
+        preview_text = f" Top matches: {'; '.join(preview)}." if preview else ""
         return (
-            f"I found {count} catalog match(es) for your search.",
+            f"I found {count} catalog match(es) for your search.{preview_text}",
             False,
             "",
         )
     if name == "recommendation_request":
-        count = len(action_data.get("results", []))
+        results = action_data.get("results", [])
+        count = len(results)
+        preview = _preview_titles(results)
+        preview_text = f" Try these: {'; '.join(preview)}." if preview else ""
         return (
-            f"I have {count} recommendation(s) ready for you.",
+            f"I have {count} recommendation(s) ready for you.{preview_text}",
             False,
             "",
         )

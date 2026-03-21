@@ -153,6 +153,7 @@ class ChatView(APIView):
             action,
             entities,
             user_text=text,
+            context=current_context,
         )
 
         reply, needs_followup, followup_question = reply_for_result(
@@ -207,10 +208,16 @@ class ChatView(APIView):
         )
 
         updated_context = context_from_entities(current_context, entities)
+        updated_context["lastIntent"] = prediction["intent"]
+        updated_context["lastActionName"] = action.get("name")
         if action_data.get("matched_title"):
             updated_context["lastBookTitle"] = action_data["matched_title"]
         if action_data.get("matched_book_id") is not None:
             updated_context["lastBookId"] = action_data["matched_book_id"]
+        if prediction["intent"] == "recommendation_request":
+            query_used = str(action_data.get("query_used") or text).strip()
+            if query_used:
+                updated_context["lastRecommendationQuery"] = query_used
         session.context = updated_context
         session.last_intent = prediction["intent"]
         session.save(update_fields=["context", "last_intent", "updated_at"])
