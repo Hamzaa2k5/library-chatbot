@@ -49,6 +49,7 @@ MATCH_STOPWORDS = {
     "on",
     "please",
     "search",
+    "show",
     "something",
     "textbook",
     "textbooks",
@@ -81,13 +82,22 @@ def resolve_user_role(user) -> str:
 def merge_context_entities(
     entities: Dict[str, Any],
     context: Dict[str, Any],
+    *,
+    user_text: str = "",
     allowed_keys: Iterable[str] = FOLLOWUP_FIELDS,
 ) -> Dict[str, Any]:
     merged = dict(entities)
+    allow_book_title_followup = _should_use_context_book_title(user_text)
     for key in allowed_keys:
+        if key == "bookTitle" and not allow_book_title_followup:
+            continue
         if merged.get(key) is None and context.get(key) is not None:
             merged[key] = context[key]
-    if merged.get("bookTitle") is None and context.get("lastBookTitle"):
+    if (
+        merged.get("bookTitle") is None
+        and context.get("lastBookTitle")
+        and allow_book_title_followup
+    ):
         merged["bookTitle"] = context["lastBookTitle"]
     return merged
 
@@ -131,6 +141,22 @@ def _normalize_for_match(text: str) -> str:
     return " ".join(_tokenize_for_match(text))
 
 
+def _should_use_context_book_title(text: str) -> bool:
+    normalized = str(text or "").strip().lower()
+    if not normalized:
+        return False
+    # Explicit title/author mentions should not be replaced with context.
+    if re.search(r"[\"']|(?:\bby\b|\bnamed\b|\bcalled\b)", normalized):
+        return False
+    # Follow-up style pronouns indicate "same book as before".
+    if re.search(r"\b(it|that|this|that one|this one|that book|this book)\b", normalized):
+        return True
+    # If user asks for a fresh search/find query, avoid context carry-over.
+    if re.search(r"\b(search|find|lookup|look up|catalog)\b", normalized):
+        return False
+    return False
+
+
 def _extract_author_hint(text: str) -> Optional[str]:
     normalized = str(text or "").strip().lower()
     if not normalized:
@@ -153,6 +179,8 @@ def _score_book_candidate(query_text: str, author_hint: Optional[str], book: Boo
     query_norm = _normalize_for_match(query_text)
     title_norm = _normalize_for_match(book.title)
     author_norm = _normalize_for_match(book.author)
+    genre_norm = _normalize_for_match(getattr(book, "genre", ""))
+    summary_norm = _normalize_for_match((getattr(book, "summary", "") or "")[:240])
     combined_norm = " ".join(part for part in [title_norm, author_norm] if part)
 
     if not query_norm:
@@ -165,7 +193,9 @@ def _score_book_candidate(query_text: str, author_hint: Optional[str], book: Boo
         return base, "contains"
 
     query_tokens = set(_tokenize_for_match(query_text))
-    candidate_tokens = set(_tokenize_for_match(f"{book.title} {book.author}"))
+    candidate_tokens = set(
+        _tokenize_for_match(f"{book.title} {book.author} {genre_norm} {summary_norm}")
+    )
     overlap = 0.0
     if query_tokens and candidate_tokens:
         overlap = len(query_tokens & candidate_tokens) / max(len(query_tokens), 1)
@@ -177,11 +207,20 @@ def _score_book_candidate(query_text: str, author_hint: Optional[str], book: Boo
         author_hint_norm = _normalize_for_match(author_hint)
         if author_hint_norm and author_hint_norm in author_norm:
             score += 0.12
+    if query_tokens and candidate_tokens:
+        coverage = len(query_tokens & candidate_tokens) / max(len(query_tokens), 1)
+        if coverage >= 0.65:
+            score += 0.06
     score = min(score, 0.98)
     return score, "fuzzy"
 
 
-def _resolve_book_candidates(user_text: str, explicit_book_title: Optional[str] = None) -> List[Dict[str, Any]]:
+def _resolve_book_candidates(
+    user_text: str,
+    explicit_book_title: Optional[str] = None,
+    *,
+    min_score: float = 0.40,
+) -> List[Dict[str, Any]]:
     query_text = str(explicit_book_title or user_text or "").strip()
     if not query_text:
         return []
@@ -191,7 +230,7 @@ def _resolve_book_candidates(user_text: str, explicit_book_title: Optional[str] 
     ranked: List[Dict[str, Any]] = []
     for book in books:
         score, match_type = _score_book_candidate(query_text, author_hint, book)
-        if score < 0.34:
+        if score < min_score:
             continue
         ranked.append(
             {
@@ -203,6 +242,33 @@ def _resolve_book_candidates(user_text: str, explicit_book_title: Optional[str] 
 
     ranked.sort(key=lambda item: item["score"], reverse=True)
     return ranked[:8]
+
+
+def infer_book_title_from_text(text: str) -> Optional[str]:
+    normalized = str(text or "").strip().lower()
+    if not normalized:
+        return None
+
+    # Avoid forcing a title inference for clearly non-catalog prompts.
+    catalog_signals = bool(
+        re.search(r"\b(book|title|find|search|lookup|look up|available|about|named|called|by)\b", normalized)
+    )
+    if not catalog_signals:
+        return None
+
+    ranked = _resolve_book_candidates(
+        user_text=text,
+        explicit_book_title=None,
+        min_score=0.52,
+    )
+    if not ranked:
+        return None
+
+    top = ranked[0]
+    second_score = ranked[1]["score"] if len(ranked) > 1 else 0.0
+    if (top["score"] - second_score) < 0.07:
+        return None
+    return top["book"].title
 
 
 def _serialize_book_search_item(match_item: Dict[str, Any]) -> Dict[str, Any]:
@@ -244,12 +310,23 @@ def resolve_intent_with_rules(
     entities: Dict[str, Any],
     context: Optional[Dict[str, Any]] = None,
 ) -> str:
-    if predicted_intent and predicted_intent != "fallback" and not fallback_used:
-        return predicted_intent
-
     normalized = str(text or "").strip().lower()
     if not normalized:
         return "fallback"
+
+    # Courtesy and out-of-domain operational asks should override model drift.
+    if re.search(r"\b(thanks|thank you|thx|ty|appreciate it)\b", normalized):
+        return "courtesy_reply"
+
+    asks_hours = bool(re.search(r"\b(open|close|closing|hours?|timings?|time)\b", normalized))
+    asks_library_ops = bool(
+        re.search(r"\b(library|today|tomorrow|weekend|sunday|saturday|friday)\b", normalized)
+    )
+    if asks_hours and asks_library_ops:
+        return "help_faq"
+
+    if predicted_intent and predicted_intent != "fallback" and not fallback_used:
+        return predicted_intent
 
     if re.search(r"\b(hello|hi|hey|good morning|good afternoon|good evening)\b", normalized):
         if len(normalized.split()) <= 8:
@@ -302,6 +379,9 @@ def resolve_intent_with_rules(
 
 
 def action_for_intent(intent: str, entities: Dict[str, Any]) -> Dict[str, Any]:
+    if intent == "courtesy_reply":
+        return {"name": "courtesy_reply", "missing": []}
+
     if intent == "greeting":
         return {"name": "greeting", "missing": []}
 
@@ -357,7 +437,21 @@ def _catalog_search(*, book_title: str, user_text: str) -> Dict[str, Any]:
 
     matches = _resolve_book_candidates(user_text=user_text, explicit_book_title=book_title)
     if not matches:
-        return {"results": []}
+        soft_matches = _resolve_book_candidates(
+            user_text=user_text,
+            explicit_book_title=book_title,
+            min_score=0.24,
+        )
+        suggestions = []
+        for item in soft_matches[:3]:
+            suggestions.append(
+                {
+                    "title": item["book"].title,
+                    "author": item["book"].author,
+                    "match_confidence": item["score"],
+                }
+            )
+        return {"results": [], "suggestions": suggestions}
 
     top_score = matches[0]["score"]
     floor = max(0.45, top_score - 0.18)
@@ -443,6 +537,9 @@ def execute_action(
     if name == "help_faq":
         return True, {"help_topics": ["availability", "renewal", "account_status"]}, ""
 
+    if name == "courtesy_reply":
+        return True, {"courtesy": "acknowledged"}, ""
+
     if action.get("missing"):
         return False, {"missing": action["missing"]}, "missing_fields"
 
@@ -454,21 +551,35 @@ def execute_action(
         return True, payload, ""
 
     if name == "recommendation_request":
-        suggestions_qs = (
-            Book.objects.all()
-            .prefetch_related("copies")
-            .order_by("-updated_at", "-created_at")[:6]
-        )
+        suggestions_qs = Book.objects.all().prefetch_related("copies")
+        ranked = _resolve_book_candidates(user_text=user_text, explicit_book_title=None)
         suggestions = []
-        for book in suggestions_qs:
-            suggestions.append(
-                {
-                    "id": book.id,
-                    "title": book.title,
-                    "author": book.author,
-                    "available_copies": book.copies.filter(status=BookCopy.Status.ON_SHELF).count(),
-                }
-            )
+        if ranked:
+            for item in ranked[:6]:
+                book = item["book"]
+                suggestions.append(
+                    {
+                        "id": book.id,
+                        "title": book.title,
+                        "author": book.author,
+                        "available_copies": book.copies.filter(status=BookCopy.Status.ON_SHELF).count(),
+                        "match_type": item["match_type"],
+                        "match_confidence": item["score"],
+                    }
+                )
+        else:
+            suggestions_qs = suggestions_qs.order_by("-updated_at", "-created_at")[:6]
+            for book in suggestions_qs:
+                suggestions.append(
+                    {
+                        "id": book.id,
+                        "title": book.title,
+                        "author": book.author,
+                        "available_copies": book.copies.filter(status=BookCopy.Status.ON_SHELF).count(),
+                        "match_type": "latest",
+                        "match_confidence": None,
+                    }
+                )
         return True, {"results": suggestions}, ""
 
     if name == "book_info_request":
@@ -544,6 +655,14 @@ def reply_for_result(
         )
     if name == "search_catalog":
         count = len(action_data.get("results", []))
+        if count == 0 and action_data.get("suggestions"):
+            options = [item["title"] for item in action_data["suggestions"] if item.get("title")]
+            if options:
+                return (
+                    "I did not find an exact title match.",
+                    True,
+                    f"Did you mean: {', '.join(options)}?",
+                )
         return (
             f"I found {count} catalog match(es) for your search.",
             False,
@@ -573,6 +692,12 @@ def reply_for_result(
             False,
             "",
         )
+    if name == "courtesy_reply":
+        return (
+            "You are welcome. Ask me for availability, renewals, account status, or recommendations.",
+            False,
+            "",
+        )
     if name == "renew_loan":
         due = action_data.get("due_date", "")
         return (
@@ -590,7 +715,7 @@ def reply_for_result(
         )
     if name == "help_faq":
         return (
-            "I can help with title availability, loan renewal, and account status checks.",
+            "I can help with title availability, loan renewal, and account status checks. For opening hours, please check the library portal notice board.",
             False,
             "",
         )

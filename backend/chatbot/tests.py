@@ -319,6 +319,75 @@ class ChatbotApiTests(APITestCase):
         self.assertEqual(second.data["matched_title"], "Angels & Demons")
         self.assertIn("summary", second.data["action_data"]["book"])
 
+    @patch("chatbot.views.predict_intent")
+    def test_context_book_title_not_forced_when_new_title_is_provided(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        mock_predict.return_value = {
+            "intent": "fallback",
+            "confidence": 0.29,
+            "fallback_used": True,
+            "model_version": "intent_model_v1",
+        }
+
+        first = self.client.post(
+            reverse("ml-chat"),
+            {"text": "find organic chemistry"},
+            format="json",
+        )
+        self.assertEqual(first.status_code, status.HTTP_200_OK)
+        self.assertEqual(first.data["matched_title"], "Organic Chemistry")
+        session_id = first.data["session_id"]
+
+        second = self.client.post(
+            reverse("ml-chat"),
+            {"text": "is angels and demons available right now?", "session_id": session_id},
+            format="json",
+        )
+        self.assertEqual(second.status_code, status.HTTP_200_OK)
+        self.assertEqual(second.data["intent"], "check_availability_stock")
+        self.assertTrue(second.data["action_ok"])
+        self.assertEqual(second.data["matched_title"], "Angels & Demons")
+
+    @patch("chatbot.views.predict_intent")
+    def test_thanks_routes_to_courtesy_reply(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        mock_predict.return_value = {
+            "intent": "search_catalog",
+            "confidence": 0.61,
+            "fallback_used": False,
+            "model_version": "intent_model_v1",
+        }
+        response = self.client.post(
+            reverse("ml-chat"),
+            {"text": "thanks!"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["intent"], "courtesy_reply")
+        self.assertEqual(response.data["action"]["name"], "courtesy_reply")
+        self.assertTrue(response.data["action_ok"])
+        self.assertIn("welcome", response.data["reply"].lower())
+
+    @patch("chatbot.views.predict_intent")
+    def test_library_hours_question_routes_to_help(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        mock_predict.return_value = {
+            "intent": "search_catalog",
+            "confidence": 0.56,
+            "fallback_used": False,
+            "model_version": "intent_model_v1",
+        }
+        response = self.client.post(
+            reverse("ml-chat"),
+            {"text": "what time does the library close today?"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["intent"], "help_faq")
+        self.assertEqual(response.data["action"]["name"], "help_faq")
+        self.assertTrue(response.data["action_ok"])
+        self.assertIn("opening hours", response.data["reply"].lower())
+
 
 class PredictIntentApiTests(APITestCase):
     @patch("chatbot.views.predict_intent")

@@ -17,6 +17,7 @@ from .services import (
     action_for_intent,
     context_from_entities,
     execute_action,
+    infer_book_title_from_text,
     merge_context_entities,
     reply_for_result,
     resolve_intent_with_rules,
@@ -124,7 +125,15 @@ class ChatView(APIView):
             return Response({"detail": str(exc)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
         prediction = dict(prediction)
 
-        entities = merge_context_entities(extracted_entities, current_context)
+        entities = merge_context_entities(
+            extracted_entities,
+            current_context,
+            user_text=text,
+        )
+        if not entities.get("bookTitle"):
+            inferred_title = infer_book_title_from_text(text)
+            if inferred_title:
+                entities["bookTitle"] = inferred_title
         effective_intent = resolve_intent_with_rules(
             text=text,
             predicted_intent=prediction["intent"],
