@@ -14,7 +14,6 @@ from .llm import generate_llm_reply, llm_enabled
 from .models import ChatMessage, ChatSession
 from .serializers import ChatMessageSerializer, ChatRequestSerializer, PredictIntentRequestSerializer
 from .services import (
-    action_for_intent,
     context_from_entities,
     execute_action,
     infer_book_title_from_text,
@@ -23,6 +22,7 @@ from .services import (
     resolve_intent_with_rules,
     resolve_user_role,
 )
+from .tooling import plan_tool_call
 
 
 def _predict_payload(text):
@@ -147,7 +147,27 @@ class ChatView(APIView):
             prediction["fallback_used"] = False
             prediction["confidence"] = max(float(prediction["confidence"]), 0.55)
 
-        action = action_for_intent(prediction["intent"], entities)
+        tool_call = plan_tool_call(
+            intent=prediction["intent"],
+            entities=entities,
+            text=text,
+            context=current_context,
+        )
+        # Keep canonical entities aligned with validated tool arguments.
+        call_args = tool_call.get("arguments") or {}
+        if isinstance(call_args.get("book_title"), str) and call_args["book_title"].strip():
+            entities["bookTitle"] = call_args["book_title"].strip()
+        if isinstance(call_args.get("loan_id"), int):
+            entities["loanId"] = call_args["loan_id"]
+        action = {
+            "name": tool_call["name"],
+            "missing": list(tool_call.get("missing") or []),
+            "arguments": dict(call_args),
+            "policy": tool_call.get("policy"),
+            "strict": bool(tool_call.get("strict", True)),
+            "validation_errors": list(tool_call.get("validation_errors") or []),
+            "policy_notes": list(tool_call.get("policy_notes") or []),
+        }
         ok, action_data, action_error = execute_action(
             request.user,
             action,
@@ -201,6 +221,7 @@ class ChatView(APIView):
             fallback_used=prediction["fallback_used"],
             payload={
                 "action": action,
+                "tool_call": tool_call,
                 "action_ok": ok,
                 "action_data": action_data,
                 "action_error": action_error,
@@ -235,6 +256,7 @@ class ChatView(APIView):
             "action": action,
             "action_ok": ok,
             "action_data": action_data,
+            "tool_call": tool_call,
             "user_role": resolve_user_role(request.user),
             "llm_used": llm_used,
             "heuristic_override": heuristic_override,

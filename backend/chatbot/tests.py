@@ -13,6 +13,7 @@ from catalog.models import Book, BookCopy
 from circulation.models import Loan
 
 from .models import ChatMessage, ChatSession
+from .tooling import plan_tool_call, validate_tool_call
 
 
 class ChatbotApiTests(APITestCase):
@@ -401,7 +402,7 @@ class ChatbotApiTests(APITestCase):
         self.assertEqual(response.data["intent"], "search_catalog")
         self.assertTrue(response.data["action_ok"])
         self.assertEqual(response.data["matched_title"], "Angels & Demons")
-        self.assertIn(response.data["match_type"], {"fuzzy", "contains", "exact"})
+        self.assertIn(response.data["match_type"], {"fuzzy", "contains", "exact", "hybrid", "semantic"})
         self.assertTrue(response.data["heuristic_override"])
 
     @patch("chatbot.views.predict_intent")
@@ -566,3 +567,29 @@ class PredictIntentApiTests(APITestCase):
         self.assertIn("intent", response.data)
         self.assertIn("confidence", response.data)
         self.assertIn("model_version", response.data)
+
+
+class ToolSchemaTests(APITestCase):
+    def test_tool_schema_rejects_unexpected_fields(self):
+        errors = validate_tool_call(
+            "renew_loan",
+            {"loan_id": 12, "extra": "not-allowed"},
+        )
+        self.assertTrue(errors)
+        self.assertIn("Unexpected field: extra", errors)
+
+    def test_tool_schema_requires_loan_id(self):
+        errors = validate_tool_call("renew_loan", {})
+        self.assertTrue(errors)
+        self.assertIn("Missing required field: loan_id", errors)
+
+    def test_policy_enforces_action_tool_on_action_intent(self):
+        call = plan_tool_call(
+            intent="check_availability_stock",
+            entities={"bookTitle": "Atomic Habits"},
+            text="is atomic habits available?",
+            context={},
+        )
+        self.assertEqual(call["name"], "check_availability")
+        self.assertTrue(call["strict"])
+        self.assertEqual(call["policy"], "required_action_tool")

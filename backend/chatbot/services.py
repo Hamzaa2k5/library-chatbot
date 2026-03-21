@@ -1,7 +1,7 @@
 import re
 from difflib import SequenceMatcher
 from decimal import Decimal
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from django.db.models import Sum
 from django.utils import timezone
@@ -23,6 +23,28 @@ FOLLOWUP_FIELDS = (
     "lastBookTitle",
     "lastBookId",
 )
+
+TOPIC_HINTS = {
+    "science",
+    "chemistry",
+    "organic chemistry",
+    "physics",
+    "biology",
+    "math",
+    "mathematics",
+    "history",
+    "literature",
+    "ai",
+    "machine learning",
+    "programming",
+    "software engineering",
+    "computer science",
+    "cybersecurity",
+    "network",
+    "database",
+    "security",
+    "psychology",
+}
 
 MATCH_STOPWORDS = {
     "a",
@@ -173,6 +195,74 @@ def _normalize_for_match(text: str) -> str:
     return " ".join(_tokenize_for_match(text))
 
 
+def _extract_topic_phrase(text: str) -> Optional[str]:
+    normalized = str(text or "").strip().lower()
+    if not normalized:
+        return None
+    long_topics = sorted([topic for topic in TOPIC_HINTS if " " in topic], key=len, reverse=True)
+    for topic in long_topics:
+        if topic in normalized:
+            return topic
+    tokens = _tokenize_for_match(normalized)
+    for token in tokens:
+        if token in TOPIC_HINTS:
+            return token
+    phrase_match = re.search(r"\b(?:on|for|about)\s+([a-z0-9][a-z0-9\s&-]{2,80})", normalized)
+    if phrase_match:
+        phrase = phrase_match.group(1)
+        phrase = re.split(r"\b(?:available|availability|book|books|recommend|recommendation)\b", phrase)[0].strip(" ?.,")
+        if phrase:
+            return phrase
+    return None
+
+
+def rewrite_query_for_retrieval(
+    *,
+    text: str,
+    context: Optional[Dict[str, Any]] = None,
+    intent_hint: str = "",
+) -> Dict[str, Any]:
+    context = context or {}
+    original = str(text or "").strip()
+    normalized = original.lower()
+    if not original:
+        prior = str(context.get("lastRecommendationQuery") or "").strip()
+        if prior:
+            return {"query": prior, "rewritten": True, "strategy": "empty_reused_last_recommendation_query"}
+        return {"query": "", "rewritten": False, "strategy": "empty"}
+
+    # Vague follow-up should inherit recommendation context when available.
+    if re.search(r"\b(show me|show more|list (them|more)|give me more|what else|anything else)\b", normalized):
+        prior = str(context.get("lastRecommendationQuery") or "").strip()
+        if prior:
+            topic = _extract_topic_phrase(original)
+            if topic:
+                return {
+                    "query": f"books on {topic}",
+                    "rewritten": True,
+                    "strategy": "followup_topic_refresh",
+                }
+            return {"query": prior, "rewritten": True, "strategy": "followup_reuse_last_recommendation_query"}
+
+    if re.search(r"\b(what else|anything else)\b", normalized):
+        topic = _extract_topic_phrase(original)
+        if topic:
+            return {"query": f"books on {topic}", "rewritten": True, "strategy": "what_else_topic"}
+
+    # Resolve pronoun follow-up from context.
+    last_title = str(context.get("lastBookTitle") or "").strip()
+    if last_title and re.search(r"\b(it|that|this|that one|this one|that book|this book)\b", normalized):
+        rewritten = re.sub(r"\b(it|that|this|that one|this one|that book|this book)\b", last_title, original, flags=re.IGNORECASE)
+        return {"query": rewritten, "rewritten": True, "strategy": "pronoun_to_last_title"}
+
+    if intent_hint in {"recommendation_request", "search_catalog", "check_availability_stock"}:
+        topic = _extract_topic_phrase(original)
+        if topic and re.search(r"\b(available|availability|in stock|on shelf)\b", normalized):
+            return {"query": f"{topic} books", "rewritten": True, "strategy": "availability_topic_to_catalog_topic"}
+
+    return {"query": original, "rewritten": False, "strategy": "identity"}
+
+
 def _should_use_context_book_title(text: str) -> bool:
     normalized = str(text or "").strip().lower()
     if not normalized:
@@ -265,28 +355,34 @@ def _resolve_book_candidates(
         top_k=max(24, len(books)),
         min_score=0.05,
     )
-    semantic_by_id: Dict[int, float] = {
-        int(item["book"].id): float(item["semantic_score"]) for item in semantic_ranked
+    retrieval_by_id: Dict[int, Dict[str, Any]] = {
+        int(item["book"].id): item for item in semantic_ranked
     }
 
     ranked: List[Dict[str, Any]] = []
     for book in books:
         lexical_score, lexical_match_type = _score_book_candidate(query_text, author_hint, book)
-        semantic_score = float(semantic_by_id.get(int(book.id), 0.0))
+        retrieval_meta = retrieval_by_id.get(int(book.id), {})
+        semantic_score = float(retrieval_meta.get("semantic_score", 0.0))
+        bm25_score = float(retrieval_meta.get("bm25_score", 0.0))
+        rerank_score = float(retrieval_meta.get("rerank_score", 0.0))
+        fusion_score = float(retrieval_meta.get("fusion_score", 0.0))
 
         if lexical_score > 0 and semantic_score > 0:
-            score = min(0.99, (0.56 * lexical_score) + (0.44 * semantic_score) + 0.04)
+            score = min(0.99, (0.40 * lexical_score) + (0.45 * semantic_score) + (0.15 * rerank_score))
         elif semantic_score > 0:
-            score = semantic_score * 0.97
+            score = (0.80 * semantic_score) + (0.12 * rerank_score) + (0.08 * fusion_score)
         else:
             score = lexical_score
 
-        if author_hint and semantic_score >= 0.52:
+        if author_hint and (semantic_score >= 0.52 or lexical_score >= 0.62):
             score = min(0.99, score + 0.03)
 
         match_type = lexical_match_type
         if semantic_score > lexical_score and semantic_score >= 0.45:
             match_type = "semantic"
+        if bm25_score >= 1.1 and lexical_score >= 0.5:
+            match_type = "hybrid"
 
         if score < min_score:
             continue
@@ -297,6 +393,10 @@ def _resolve_book_candidates(
                 "match_type": match_type,
                 "lexical_score": round(lexical_score, 3),
                 "semantic_score": round(semantic_score, 3),
+                "bm25_score": round(bm25_score, 3),
+                "rerank_score": round(rerank_score, 3),
+                "fusion_score": round(fusion_score, 3),
+                "rerank_source": retrieval_meta.get("rerank_source", "heuristic"),
             }
         )
 
@@ -365,6 +465,10 @@ def _serialize_book_search_item(match_item: Dict[str, Any]) -> Dict[str, Any]:
         "match_confidence": match_item["score"],
         "semantic_score": match_item.get("semantic_score"),
         "lexical_score": match_item.get("lexical_score"),
+        "bm25_score": match_item.get("bm25_score"),
+        "rerank_score": match_item.get("rerank_score"),
+        "fusion_score": match_item.get("fusion_score"),
+        "rerank_source": match_item.get("rerank_source"),
     }
 
 
@@ -384,6 +488,10 @@ def _serialize_book_details(match_item: Dict[str, Any]) -> Dict[str, Any]:
         "match_confidence": match_item["score"],
         "semantic_score": match_item.get("semantic_score"),
         "lexical_score": match_item.get("lexical_score"),
+        "bm25_score": match_item.get("bm25_score"),
+        "rerank_score": match_item.get("rerank_score"),
+        "fusion_score": match_item.get("fusion_score"),
+        "rerank_source": match_item.get("rerank_source"),
     }
 
 
@@ -576,15 +684,120 @@ def _policy_error_message(code: str) -> str:
     return details.get(code, "Request failed due to policy restrictions.")
 
 
-def _catalog_search(*, book_title: str, user_text: str) -> Dict[str, Any]:
-    query = (book_title or user_text or "").strip()
-    if not query:
-        return {"results": [], "query": query}
+def _dedupe_result_rows(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    seen: Set[Tuple[str, str]] = set()
+    deduped: List[Dict[str, Any]] = []
+    for row in rows:
+        key = (str(row.get("title") or "").strip().lower(), str(row.get("author") or "").strip().lower())
+        if key in seen:
+            continue
+        seen.add(key)
+        deduped.append(row)
+    return deduped
 
-    matches = _resolve_book_candidates(user_text=user_text, explicit_book_title=book_title)
+
+def _build_evidence_entries(*, action_name: str, action_data: Dict[str, Any]) -> List[Dict[str, Any]]:
+    evidence: List[Dict[str, Any]] = []
+    results = action_data.get("results") or []
+    if isinstance(results, list):
+        for item in results[:8]:
+            if not isinstance(item, dict):
+                continue
+            evidence.append(
+                {
+                    "source": "catalog",
+                    "action": action_name,
+                    "book_id": item.get("id"),
+                    "title": item.get("title"),
+                    "author": item.get("author"),
+                    "availability": item.get("available_copies"),
+                    "match_confidence": item.get("match_confidence"),
+                    "semantic_score": item.get("semantic_score"),
+                    "bm25_score": item.get("bm25_score"),
+                    "rerank_score": item.get("rerank_score"),
+                    "rerank_source": item.get("rerank_source"),
+                }
+            )
+
+    book_payload = action_data.get("book") or {}
+    if isinstance(book_payload, dict) and book_payload.get("title"):
+        evidence.insert(
+            0,
+            {
+                "source": "catalog",
+                "action": action_name,
+                "book_id": book_payload.get("id"),
+                "title": book_payload.get("title"),
+                "author": book_payload.get("author"),
+                "availability": book_payload.get("available_copies"),
+                "match_confidence": book_payload.get("match_confidence"),
+                "semantic_score": book_payload.get("semantic_score"),
+                "bm25_score": book_payload.get("bm25_score"),
+                "rerank_score": book_payload.get("rerank_score"),
+                "rerank_source": book_payload.get("rerank_source"),
+            },
+        )
+    return evidence[:8]
+
+
+def _apply_grounded_contract(*, action_name: str, action_data: Dict[str, Any]) -> Dict[str, Any]:
+    payload = dict(action_data or {})
+    evidence = _build_evidence_entries(action_name=action_name, action_data=payload)
+    top_conf = float(payload.get("match_confidence") or 0.0)
+    if not top_conf and evidence:
+        for item in evidence:
+            try:
+                top_conf = max(top_conf, float(item.get("match_confidence") or 0.0))
+            except (TypeError, ValueError):
+                continue
+
+    confidence_level = "low"
+    if top_conf >= 0.78:
+        confidence_level = "high"
+    elif top_conf >= 0.56:
+        confidence_level = "medium"
+
+    payload["grounded"] = True
+    payload["evidence"] = evidence
+    payload["evidence_count"] = len(evidence)
+    payload["confidence_level"] = confidence_level
+    payload["confidence_score"] = round(top_conf, 3) if top_conf else None
+
+    retrieval_actions = {"search_catalog", "check_availability", "latest_edition_lookup", "recommendation_request", "book_info_request"}
+    if action_name in retrieval_actions and not evidence:
+        payload["abstain"] = True
+        payload["next_step"] = "Please provide an exact title or a clearer topic."
+    elif action_name in retrieval_actions and confidence_level == "low" and not payload.get("results"):
+        payload["abstain"] = True
+        payload["next_step"] = "Please provide an exact title or ask for recommendations on a topic."
+    else:
+        payload["abstain"] = False
+    return payload
+
+
+def _catalog_search(
+    *,
+    book_title: str,
+    user_text: str,
+    context: Optional[Dict[str, Any]] = None,
+    intent_hint: str = "",
+) -> Dict[str, Any]:
+    rewrite = rewrite_query_for_retrieval(text=user_text, context=context, intent_hint=intent_hint)
+    effective_user_text = str(rewrite.get("query") or user_text or "").strip()
+    query = (book_title or effective_user_text or "").strip()
+    if not query:
+        return {
+            "results": [],
+            "query": query,
+            "rewritten_query": rewrite.get("query"),
+            "rewrite_strategy": rewrite.get("strategy"),
+            "query_rewritten": bool(rewrite.get("rewritten")),
+        }
+
+    matches = _resolve_book_candidates(user_text=effective_user_text, explicit_book_title=book_title)
     if not matches:
         soft_matches = _resolve_book_candidates(
-            user_text=user_text,
+            user_text=effective_user_text,
             explicit_book_title=book_title,
             min_score=0.24,
         )
@@ -604,6 +817,9 @@ def _catalog_search(*, book_title: str, user_text: str) -> Dict[str, Any]:
             "suggestions": suggestions,
             "query": query,
             "low_confidence": True if not suggestions else False,
+            "rewritten_query": rewrite.get("query"),
+            "rewrite_strategy": rewrite.get("strategy"),
+            "query_rewritten": bool(rewrite.get("rewritten")),
         }
 
     top_score = float(matches[0]["score"])
@@ -625,6 +841,9 @@ def _catalog_search(*, book_title: str, user_text: str) -> Dict[str, Any]:
             "suggestions": suggestions,
             "query": query,
             "low_confidence": True,
+            "rewritten_query": rewrite.get("query"),
+            "rewrite_strategy": rewrite.get("strategy"),
+            "query_rewritten": bool(rewrite.get("rewritten")),
         }
 
     floor = max(0.45, top_score - 0.18)
@@ -635,13 +854,17 @@ def _catalog_search(*, book_title: str, user_text: str) -> Dict[str, Any]:
     matches = filtered
 
     top = matches[0]
+    rows = _dedupe_result_rows([_serialize_book_search_item(item) for item in matches])
     return {
-        "results": [_serialize_book_search_item(item) for item in matches],
+        "results": rows,
         "matched_title": top["book"].title,
         "matched_book_id": top["book"].id,
         "match_type": top["match_type"],
         "match_confidence": top["score"],
         "query": query,
+        "rewritten_query": rewrite.get("query"),
+        "rewrite_strategy": rewrite.get("strategy"),
+        "query_rewritten": bool(rewrite.get("rewritten")),
     }
 
 
@@ -709,40 +932,82 @@ def execute_action(
     context: Optional[Dict[str, Any]] = None,
 ) -> Tuple[bool, Dict[str, Any], str]:
     name = action["name"]
+    action_args = action.get("arguments") or {}
+    context = context or {}
 
     if name == "greeting":
-        return True, {"greeting": "hello"}, ""
+        payload = _apply_grounded_contract(action_name=name, action_data={"greeting": "hello"})
+        return True, payload, ""
 
     if name == "help_faq":
-        return True, {"help_topics": ["availability", "renewal", "account_status"]}, ""
-
-    if name == "courtesy_reply":
-        return True, {"courtesy": "acknowledged"}, ""
-
-    if action.get("missing"):
-        return False, {"missing": action["missing"]}, "missing_fields"
-
-    if name in {"check_availability", "latest_edition_lookup", "search_catalog"}:
-        payload = _catalog_search(
-            book_title=str(entities.get("bookTitle") or ""),
-            user_text=user_text,
+        payload = _apply_grounded_contract(
+            action_name=name,
+            action_data={"help_topics": ["availability", "renewal", "account_status"]},
         )
         return True, payload, ""
 
+    if name == "courtesy_reply":
+        payload = _apply_grounded_contract(action_name=name, action_data={"courtesy": "acknowledged"})
+        return True, payload, ""
+
+    if name == "clarify_request":
+        missing = action.get("missing") or action_args.get("missing") or []
+        reason = str(action_args.get("reason") or "missing_fields").strip()
+        payload = _apply_grounded_contract(
+            action_name=name,
+            action_data={
+                "missing": missing,
+                "reason": reason,
+                "abstain": True,
+                "next_step": "Please provide the missing detail and try again.",
+            },
+        )
+        return False, payload, reason
+
+    if action.get("missing"):
+        payload = _apply_grounded_contract(
+            action_name=name,
+            action_data={"missing": action["missing"], "abstain": True},
+        )
+        return False, payload, "missing_fields"
+
+    if name in {"check_availability", "latest_edition_lookup", "search_catalog"}:
+        title_from_tool = str(action_args.get("book_title") or "").strip()
+        query_from_tool = str(action_args.get("query") or "").strip()
+        payload = _catalog_search(
+            book_title=title_from_tool or str(entities.get("bookTitle") or ""),
+            user_text=query_from_tool or user_text,
+            context=context,
+            intent_hint="check_availability_stock" if name == "check_availability" else "search_catalog",
+        )
+        grounded = _apply_grounded_contract(action_name=name, action_data=payload)
+        return True, grounded, ""
+
     if name == "recommendation_request":
-        context = context or {}
-        query_for_recommendation = str(user_text or "").strip()
+        query_for_recommendation = str(action_args.get("query") or user_text or "").strip()
         if _is_vague_recommendation_prompt(query_for_recommendation):
             prior_query = str(context.get("lastRecommendationQuery") or "").strip()
             if prior_query:
                 query_for_recommendation = prior_query
 
+        rewrite = rewrite_query_for_retrieval(
+            text=query_for_recommendation,
+            context=context,
+            intent_hint="recommendation_request",
+        )
+        query_for_recommendation = str(rewrite.get("query") or query_for_recommendation).strip()
+
         suggestions_qs = Book.objects.all().prefetch_related("copies")
         ranked = _resolve_book_candidates(user_text=query_for_recommendation, explicit_book_title=None)
         suggestions = []
+        seen: Set[Tuple[str, str]] = set()
         if ranked:
             for item in ranked[:6]:
                 book = item["book"]
+                key = (str(book.title).strip().lower(), str(book.author).strip().lower())
+                if key in seen:
+                    continue
+                seen.add(key)
                 suggestions.append(
                     {
                         "id": book.id,
@@ -751,11 +1016,21 @@ def execute_action(
                         "available_copies": book.copies.filter(status=BookCopy.Status.ON_SHELF).count(),
                         "match_type": item["match_type"],
                         "match_confidence": item["score"],
+                        "semantic_score": item.get("semantic_score"),
+                        "bm25_score": item.get("bm25_score"),
+                        "rerank_score": item.get("rerank_score"),
+                        "rerank_source": item.get("rerank_source"),
                     }
                 )
+                if len(suggestions) >= 6:
+                    break
         else:
             suggestions_qs = suggestions_qs.order_by("-updated_at", "-created_at")[:6]
             for book in suggestions_qs:
+                key = (str(book.title).strip().lower(), str(book.author).strip().lower())
+                if key in seen:
+                    continue
+                seen.add(key)
                 suggestions.append(
                     {
                         "id": book.id,
@@ -766,30 +1041,53 @@ def execute_action(
                         "match_confidence": None,
                     }
                 )
-        return True, {"results": suggestions, "query_used": query_for_recommendation}, ""
+        payload = {
+            "results": suggestions,
+            "query_used": query_for_recommendation,
+            "rewritten_query": rewrite.get("query"),
+            "rewrite_strategy": rewrite.get("strategy"),
+            "query_rewritten": bool(rewrite.get("rewritten")),
+        }
+        grounded = _apply_grounded_contract(action_name=name, action_data=payload)
+        return True, grounded, ""
 
     if name == "book_info_request":
-        return _book_info(
-            user_text=user_text,
-            book_title=str(entities.get("bookTitle") or ""),
+        ok, payload, error = _book_info(
+            user_text=str(action_args.get("query") or user_text or ""),
+            book_title=str(action_args.get("book_title") or entities.get("bookTitle") or ""),
         )
+        grounded = _apply_grounded_contract(action_name=name, action_data=payload)
+        return ok, grounded, error
 
     if name == "renew_loan":
         try:
-            loan = renew_loan(loan_id=int(entities["loanId"]), patron=user, actor=user)
+            loan_id = action_args.get("loan_id")
+            if loan_id is None:
+                loan_id = entities.get("loanId")
+            loan = renew_loan(loan_id=int(loan_id), patron=user, actor=user)
         except ValueError as exc:
             code = str(exc)
-            return False, {"error_code": code}, _policy_error_message(code)
-        return True, {
-            "loan_id": loan.id,
-            "due_date": loan.due_date.isoformat(),
-            "renewal_count": loan.renewal_count,
-        }, ""
+            payload = _apply_grounded_contract(action_name=name, action_data={"error_code": code, "abstain": True})
+            return False, payload, _policy_error_message(code)
+        payload = _apply_grounded_contract(
+            action_name=name,
+            action_data={
+                "loan_id": loan.id,
+                "due_date": loan.due_date.isoformat(),
+                "renewal_count": loan.renewal_count,
+            },
+        )
+        return True, payload, ""
 
     if name == "account_status":
-        return True, _account_status(user), ""
+        payload = _apply_grounded_contract(action_name=name, action_data=_account_status(user))
+        return True, payload, ""
 
-    return False, {"error_code": "unsupported_intent"}, "I could not map that request to an action."
+    payload = _apply_grounded_contract(
+        action_name=name,
+        action_data={"error_code": "unsupported_intent", "abstain": True},
+    )
+    return False, payload, "I could not map that request to an action."
 
 
 def _preview_titles(results: List[Dict[str, Any]], *, limit: int = 3) -> List[str]:
@@ -827,6 +1125,13 @@ def reply_for_result(
     action_data: Dict[str, Any],
     action_error: str,
 ) -> Tuple[str, bool, str]:
+    if action_data.get("abstain"):
+        return (
+            "I do not have enough grounded evidence to answer confidently.",
+            True,
+            str(action_data.get("next_step") or "Please provide an exact title or clearer topic."),
+        )
+
     if fallback_used or intent == "fallback":
         return (
             "I can help with availability, renewals, and account status. Tell me which one you need.",
@@ -843,6 +1148,20 @@ def reply_for_result(
         )
 
     if not execution_ok:
+        if action.get("name") == "clarify_request":
+            reason = str(action_data.get("reason") or "missing_fields")
+            missing = action_data.get("missing") or []
+            if missing:
+                return (
+                    "I need one more detail to continue.",
+                    True,
+                    f"Please provide: {', '.join([str(m) for m in missing])}",
+                )
+            return (
+                "I need clarification before I can run that request.",
+                True,
+                f"Reason: {reason}",
+            )
         if action_data.get("error_code") == "ambiguous_match":
             options = action_data.get("candidates", [])
             if options:
@@ -861,6 +1180,12 @@ def reply_for_result(
     if name in {"check_availability", "latest_edition_lookup"}:
         results = action_data.get("results", [])
         count = len(results)
+        if not action_data.get("evidence"):
+            return (
+                "I could not verify availability from grounded catalog evidence.",
+                True,
+                "Try an exact title and author.",
+            )
         if count == 0:
             query = str(action_data.get("query") or "").strip()
             suggestions = [item["title"] for item in action_data.get("suggestions", []) if item.get("title")]
@@ -887,6 +1212,12 @@ def reply_for_result(
     if name == "search_catalog":
         results = action_data.get("results", [])
         count = len(results)
+        if not action_data.get("evidence"):
+            return (
+                "I do not have enough grounded catalog evidence for that search.",
+                True,
+                "Try a clearer title or author.",
+            )
         if count == 0 and action_data.get("suggestions"):
             options = [item["title"] for item in action_data["suggestions"] if item.get("title")]
             if options:
@@ -905,6 +1236,12 @@ def reply_for_result(
     if name == "recommendation_request":
         results = action_data.get("results", [])
         count = len(results)
+        if not action_data.get("evidence"):
+            return (
+                "I could not produce grounded recommendations for that query.",
+                True,
+                "Try a topic like cybersecurity, machine learning, or psychology.",
+            )
         preview = _preview_titles(results)
         preview_text = f" Try these: {'; '.join(preview)}." if preview else ""
         return (
