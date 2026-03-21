@@ -1,4 +1,4 @@
-﻿import os
+import os
 import sys
 from datetime import timedelta
 from pathlib import Path
@@ -17,7 +17,7 @@ from django.contrib.auth.models import User  # noqa: E402
 from django.utils import timezone  # noqa: E402
 
 from accounts.models import Profile  # noqa: E402
-from catalog.models import Book, BookCopy, Branch  # noqa: E402
+from catalog.models import Book, BookCopy, Branch, Subject  # noqa: E402
 from circulation.models import Loan  # noqa: E402
 from fines.models import Fine  # noqa: E402
 from holds.models import Hold  # noqa: E402
@@ -45,21 +45,64 @@ def ensure_user(username, password, email, first_name, last_name, role):
     return user
 
 
-def ensure_book_with_copy(title, author, isbn, barcode, status, branch):
+def ensure_subjects(book, subject_names):
+    names = sorted({str(name or "").strip() for name in (subject_names or []) if str(name or "").strip()})
+    if not names:
+        return
+    subject_objs = []
+    for name in names:
+        subject, _ = Subject.objects.get_or_create(name=name)
+        subject_objs.append(subject)
+    book.subjects.set(subject_objs)
+
+
+def ensure_book_with_copy(
+    *,
+    title,
+    author,
+    isbn,
+    barcode,
+    status,
+    branch,
+    genre="",
+    summary="",
+    year=None,
+    fmt="Book",
+    publisher="",
+    subjects=None,
+):
+    target_year = year or timezone.now().year
     book, _ = Book.objects.get_or_create(
         isbn=isbn,
         defaults={
             "title": title,
             "author": author,
-            "format": "Book",
-            "year": timezone.now().year,
+            "format": fmt or "Book",
+            "year": target_year,
+            "genre": genre or "",
+            "summary": summary or "",
+            "publisher": publisher or "",
         },
     )
 
-    if book.title != title or book.author != author:
+    if (
+        book.title != title
+        or book.author != author
+        or (book.format or "") != (fmt or "Book")
+        or (book.genre or "") != (genre or "")
+        or (book.summary or "") != (summary or "")
+        or (book.publisher or "") != (publisher or "")
+        or (book.year or None) != target_year
+    ):
         book.title = title
         book.author = author
-        book.save(update_fields=["title", "author", "updated_at"])
+        book.format = fmt or "Book"
+        book.genre = genre or ""
+        book.summary = summary or ""
+        book.publisher = publisher or ""
+        book.year = target_year
+        book.save(update_fields=["title", "author", "format", "genre", "summary", "publisher", "year", "updated_at"])
+    ensure_subjects(book, subjects)
 
     copy, _ = BookCopy.objects.get_or_create(
         barcode=barcode,
@@ -76,6 +119,181 @@ def ensure_book_with_copy(title, author, isbn, barcode, status, branch):
     copy.condition = "Good"
     copy.save(update_fields=["book", "status", "branch", "condition", "updated_at"])
     return book, copy
+
+
+def _book_row(
+    title,
+    author,
+    isbn,
+    *,
+    genre,
+    subjects,
+    summary,
+    status=None,
+    barcode=None,
+    year=None,
+):
+    return {
+        "title": title,
+        "author": author,
+        "isbn": isbn,
+        "genre": genre,
+        "subjects": subjects,
+        "summary": summary,
+        "status": status,
+        "barcode": barcode,
+        "year": year,
+    }
+
+
+def _build_demo_books():
+    core = [
+        _book_row(
+            "Operating Systems Concepts",
+            "Abraham Silberschatz",
+            "9781119456339",
+            genre="Computer Science",
+            subjects=["Operating Systems", "Computer Science"],
+            summary="Classic OS textbook covering processes, memory, storage, and scheduling.",
+            barcode="DBX-OS-001",
+        ),
+        _book_row(
+            "Database System Concepts",
+            "Abraham Silberschatz",
+            "9780073523323",
+            genre="Computer Science",
+            subjects=["Databases", "SQL", "Computer Science"],
+            summary="Comprehensive database systems reference for relational and transaction concepts.",
+            status=BookCopy.Status.LOANED,
+            barcode="DBX-DB-001",
+        ),
+        _book_row(
+            "Computer Networks",
+            "Andrew S. Tanenbaum",
+            "9780133594140",
+            genre="Computer Science",
+            subjects=["Networking", "Computer Science"],
+            summary="Networking fundamentals from physical layer to applications and network design.",
+            barcode="DBX-NET-001",
+        ),
+        _book_row(
+            "Clean Code",
+            "Robert C. Martin",
+            "9780132350884",
+            genre="Software Engineering",
+            subjects=["Software Engineering", "Programming"],
+            summary="Practical principles for writing maintainable, readable, and robust code.",
+            barcode="DBX-CC-001",
+        ),
+        _book_row(
+            "Design Patterns",
+            "Erich Gamma",
+            "9780201633610",
+            genre="Software Engineering",
+            subjects=["Software Engineering", "Design Patterns"],
+            summary="Catalog of reusable object-oriented design patterns for common software problems.",
+            barcode="DBX-DP-001",
+        ),
+        _book_row(
+            "Introduction to Algorithms",
+            "Thomas H. Cormen",
+            "9780262046305",
+            genre="Computer Science",
+            subjects=["Algorithms", "Computer Science"],
+            summary="Algorithm design and analysis reference used in advanced CS courses.",
+            barcode="DBX-ALG-001",
+        ),
+        _book_row(
+            "The Pragmatic Programmer",
+            "Andrew Hunt",
+            "9780135957059",
+            genre="Software Engineering",
+            subjects=["Programming", "Software Engineering"],
+            summary="Hands-on software craftsmanship practices for real-world development teams.",
+            barcode="DBX-PP-001",
+        ),
+        _book_row(
+            "Computer Security",
+            "William Stallings",
+            "9780134794105",
+            genre="Cybersecurity",
+            subjects=["Cybersecurity", "Information Security"],
+            summary="Core concepts in authentication, encryption, network defense, and secure systems.",
+            barcode="DBX-SEC-001",
+        ),
+    ]
+
+    diverse = [
+        _book_row("Refactoring", "Martin Fowler", "9780134757599", genre="Software Engineering", subjects=["Software Engineering", "Programming"], summary="Improving existing code safely using proven refactoring patterns."),
+        _book_row("Designing Data-Intensive Applications", "Martin Kleppmann", "9781449373320", genre="Data Engineering", subjects=["Databases", "Distributed Systems", "Backend"], summary="Data systems design for scalability, consistency, and reliability."),
+        _book_row("Effective Java", "Joshua Bloch", "9780134685991", genre="Programming", subjects=["Java", "Programming"], summary="Best practices for robust, modern Java development."),
+        _book_row("Python Crash Course", "Eric Matthes", "9781593279288", genre="Programming", subjects=["Python", "Programming"], summary="Project-based introduction to Python for practical development."),
+        _book_row("Fluent Python", "Luciano Ramalho", "9781492056355", genre="Programming", subjects=["Python", "Programming"], summary="Advanced Python techniques for writing idiomatic and efficient code."),
+        _book_row("Grokking Algorithms", "Aditya Y. Bhargava", "9781617292231", genre="Computer Science", subjects=["Algorithms", "Computer Science"], summary="Visual guide to algorithms, search, sorting, and graph techniques."),
+        _book_row("Cracking the Coding Interview", "Gayle Laakmann McDowell", "9780984782864", genre="Career", subjects=["Algorithms", "Interview Prep"], summary="Interview question bank and strategies for software engineering roles."),
+        _book_row("Head First Design Patterns", "Eric Freeman", "9781492078005", genre="Software Engineering", subjects=["Design Patterns", "Software Engineering"], summary="Accessible design patterns with practical examples and exercises."),
+        _book_row("The Mythical Man-Month", "Frederick P. Brooks Jr.", "9780201835953", genre="Project Management", subjects=["Software Engineering", "Management"], summary="Foundational essays on software project planning and team dynamics."),
+        _book_row("The Web Application Hacker's Handbook", "Dafydd Stuttard", "9781118026472", genre="Cybersecurity", subjects=["Cybersecurity", "Web Security"], summary="Hands-on penetration testing for modern web application security."),
+        _book_row("Practical Malware Analysis", "Michael Sikorski", "9781593272906", genre="Cybersecurity", subjects=["Cybersecurity", "Malware Analysis"], summary="Static and dynamic malware analysis workflows for defenders."),
+        _book_row("Hacking: The Art of Exploitation", "Jon Erickson", "9781593271442", genre="Cybersecurity", subjects=["Cybersecurity", "Systems"], summary="Low-level security concepts and exploitation fundamentals."),
+        _book_row("Security Engineering", "Ross Anderson", "9781119642787", genre="Cybersecurity", subjects=["Cybersecurity", "Security Engineering"], summary="Designing secure systems with threat models and practical controls."),
+        _book_row("Red Team Field Manual", "Ben Clark", "9781494295509", genre="Cybersecurity", subjects=["Cybersecurity", "Red Team"], summary="Quick-reference command and workflow guide for offensive security."),
+        _book_row("Hands-On Machine Learning with Scikit-Learn, Keras, and TensorFlow", "Aurelien Geron", "9781098125974", genre="Machine Learning", subjects=["Machine Learning", "AI", "Python"], summary="End-to-end practical machine learning workflows and model deployment."),
+        _book_row("Deep Learning", "Ian Goodfellow", "9780262035613", genre="Machine Learning", subjects=["Deep Learning", "AI"], summary="Core deep learning theory and model architectures."),
+        _book_row("Pattern Recognition and Machine Learning", "Christopher M. Bishop", "9780387310732", genre="Machine Learning", subjects=["Machine Learning", "Statistics"], summary="Probabilistic ML concepts for classification and inference."),
+        _book_row("Artificial Intelligence: A Modern Approach", "Stuart Russell", "9780134610993", genre="AI", subjects=["AI", "Computer Science"], summary="Comprehensive AI text on search, planning, uncertainty, and learning."),
+        _book_row("Natural Language Processing with Transformers", "Lewis Tunstall", "9781098103248", genre="AI", subjects=["NLP", "AI", "Machine Learning"], summary="Transformer-based NLP workflows from fine-tuning to serving."),
+        _book_row("Data Science from Scratch", "Joel Grus", "9781492041139", genre="Data Science", subjects=["Data Science", "Python"], summary="Core data science concepts implemented from first principles."),
+        _book_row("The Hundred-Page Machine Learning Book", "Andriy Burkov", "9781999579500", genre="Machine Learning", subjects=["Machine Learning", "AI"], summary="Compact conceptual guide to practical machine learning."),
+        _book_row("Campbell Biology", "Lisa A. Urry", "9780134093413", genre="Science", subjects=["Biology", "Science"], summary="Foundational biology text covering evolution, genetics, and ecosystems."),
+        _book_row("University Physics with Modern Physics", "Hugh D. Young", "9780135159552", genre="Science", subjects=["Physics", "Science"], summary="Physics fundamentals including mechanics, waves, and modern physics."),
+        _book_row("Calculus: Early Transcendentals", "James Stewart", "9781285741550", genre="Mathematics", subjects=["Mathematics", "Calculus"], summary="Comprehensive calculus with applications and problem-solving focus."),
+        _book_row("Linear Algebra and Its Applications", "David C. Lay", "9780321982384", genre="Mathematics", subjects=["Mathematics", "Linear Algebra"], summary="Linear algebra concepts and real-world applied methods."),
+        _book_row("Organic Chemistry", "Paula Yurkanis Bruice", "9780134042282", genre="Science", subjects=["Chemistry", "Organic Chemistry"], summary="Organic chemistry principles, mechanisms, and synthesis pathways."),
+        _book_row("A Brief History of Time", "Stephen Hawking", "9780553380163", genre="Science", subjects=["Physics", "Cosmology"], summary="Accessible exploration of cosmology, black holes, and time."),
+        _book_row("The Gene", "Siddhartha Mukherjee", "9781476733524", genre="Science", subjects=["Biology", "Genetics"], summary="History of genetics and the modern science of heredity."),
+        _book_row("Atomic Habits", "James Clear", "9780735211292", genre="Self Help", subjects=["Self Help", "Psychology"], summary="Habit formation framework using incremental behavior change."),
+        _book_row("Deep Work", "Cal Newport", "9781455586691", genre="Self Help", subjects=["Productivity", "Self Help"], summary="Focus strategy and distraction control for high-value work."),
+        _book_row("The Lean Startup", "Eric Ries", "9780307887894", genre="Business", subjects=["Business", "Entrepreneurship"], summary="Build-measure-learn framework for startup product development."),
+        _book_row("Thinking, Fast and Slow", "Daniel Kahneman", "9780374533557", genre="Psychology", subjects=["Psychology", "Decision Making"], summary="Behavioral economics and dual-process decision making."),
+        _book_row("Sapiens", "Yuval Noah Harari", "9780062316097", genre="History", subjects=["History", "Anthropology"], summary="Broad history of humankind from cognitive revolution to modern era."),
+        _book_row("The Psychology of Money", "Morgan Housel", "9780857197689", genre="Finance", subjects=["Finance", "Psychology"], summary="Behavior-driven approach to saving, investing, and wealth decisions."),
+        _book_row("The Intelligent Investor", "Benjamin Graham", "9780060555665", genre="Finance", subjects=["Finance", "Investing"], summary="Value investing principles and long-term portfolio discipline."),
+        _book_row("The Hobbit", "J.R.R. Tolkien", "9780547928227", genre="Fantasy", subjects=["Fantasy", "Fiction"], summary="Classic fantasy adventure through Middle-earth."),
+        _book_row("Dune", "Frank Herbert", "9780441172719", genre="Science Fiction", subjects=["Science Fiction", "Fiction"], summary="Political intrigue and survival on the desert world Arrakis."),
+        _book_row("1984", "George Orwell", "9780451524935", genre="Dystopian", subjects=["Fiction", "Literature"], summary="Dystopian novel on surveillance and authoritarian control."),
+        _book_row("To Kill a Mockingbird", "Harper Lee", "9780061120084", genre="Fiction", subjects=["Fiction", "Literature"], summary="Coming-of-age story about justice, empathy, and prejudice."),
+        _book_row("The Silent Patient", "Alex Michaelides", "9781250301697", genre="Thriller", subjects=["Thriller", "Fiction"], summary="Psychological thriller centered on a silent murder suspect."),
+        _book_row("The Da Vinci Code", "Dan Brown", "9780307474278", genre="Thriller", subjects=["Thriller", "Mystery", "Fiction"], summary="Symbolic puzzle thriller through European art and history."),
+        _book_row("Angels & Demons", "Dan Brown", "9780743493468", genre="Thriller", subjects=["Thriller", "Mystery", "Fiction"], summary="Robert Langdon investigates an Illuminati plot targeting the Vatican."),
+        _book_row("Gone Girl", "Gillian Flynn", "9780307588371", genre="Thriller", subjects=["Thriller", "Fiction"], summary="Dark suspense novel on marriage, media, and manipulation."),
+        _book_row("Project Hail Mary", "Andy Weir", "9780593135204", genre="Science Fiction", subjects=["Science Fiction", "Fiction"], summary="High-stakes mission to save Earth through science and collaboration."),
+        _book_row("The Martian", "Andy Weir", "9780553418026", genre="Science Fiction", subjects=["Science Fiction", "Fiction"], summary="Engineer stranded on Mars survives using science and resilience."),
+        _book_row("The Name of the Wind", "Patrick Rothfuss", "9780756404741", genre="Fantasy", subjects=["Fantasy", "Fiction"], summary="Epic fantasy memoir of a legendary magician and musician."),
+        _book_row("The Girl with the Dragon Tattoo", "Stieg Larsson", "9780307949486", genre="Mystery", subjects=["Mystery", "Thriller", "Fiction"], summary="Investigative mystery with financial crime and family secrets."),
+        _book_row("Educated", "Tara Westover", "9780399590504", genre="Memoir", subjects=["Biography", "Memoir", "Non Fiction"], summary="Memoir of self-education and personal transformation."),
+        _book_row("Becoming", "Michelle Obama", "9781524763138", genre="Memoir", subjects=["Biography", "Memoir", "Non Fiction"], summary="Personal memoir on growth, leadership, and public service."),
+        _book_row("Steve Jobs", "Walter Isaacson", "9781451648539", genre="Biography", subjects=["Biography", "Technology", "Non Fiction"], summary="Biography of Apple co-founder Steve Jobs."),
+        _book_row("Guns, Germs, and Steel", "Jared Diamond", "9780393317558", genre="History", subjects=["History", "Non Fiction"], summary="Macro-history of geographic and societal development."),
+        _book_row("Long Walk to Freedom", "Nelson Mandela", "9780349106533", genre="Biography", subjects=["Biography", "History", "Non Fiction"], summary="Autobiography chronicling South Africa's anti-apartheid struggle."),
+        _book_row("Man's Search for Meaning", "Viktor E. Frankl", "9780807014271", genre="Psychology", subjects=["Psychology", "Philosophy", "Non Fiction"], summary="Meaning-centered perspective from experiences in concentration camps."),
+        _book_row("Meditations", "Marcus Aurelius", "9780812968255", genre="Philosophy", subjects=["Philosophy", "Stoicism", "Non Fiction"], summary="Stoic reflections on discipline, virtue, and leadership."),
+        _book_row("The Art of War", "Sun Tzu", "9781599869773", genre="Philosophy", subjects=["Strategy", "Philosophy", "Non Fiction"], summary="Strategic principles for planning, leadership, and conflict."),
+        _book_row("Influence: The Psychology of Persuasion", "Robert B. Cialdini", "9780061241895", genre="Psychology", subjects=["Psychology", "Business", "Non Fiction"], summary="Principles of persuasion and behavioral influence in decision making."),
+    ]
+
+    rows = core + diverse
+    for index, row in enumerate(rows, start=1):
+        if not row.get("barcode"):
+            row["barcode"] = f"DBX-DV-{index:03d}"
+        if row.get("status") is None:
+            if index % 17 == 0:
+                row["status"] = BookCopy.Status.IN_TRANSIT
+            elif index % 11 == 0:
+                row["status"] = BookCopy.Status.LOANED
+            else:
+                row["status"] = BookCopy.Status.ON_SHELF
+    return rows
 
 
 def ensure_open_loan(user, copy, due_days):
@@ -120,7 +338,6 @@ def main():
     branch, _ = Branch.objects.get_or_create(name="Dubai Main Branch")
     demo_portal_password = os.getenv("DEMO_PORTAL_PASSWORD", "Apply@2024")
 
-    # Primary demo login requested for milestone demos.
     demo_portal_user = ensure_user(
         username=os.getenv("DEMO_PORTAL_USERNAME", "21749892"),
         password=demo_portal_password,
@@ -157,43 +374,39 @@ def main():
         role=Profile.Role.STUDENT,
     )
 
-    demo_books = [
-        ("Operating Systems Concepts", "Silberschatz", "9781119456339", "DBX-OS-001", BookCopy.Status.ON_SHELF),
-        ("Database System Concepts", "Korth", "9780073523323", "DBX-DB-001", BookCopy.Status.LOANED),
-        ("Computer Networks", "Tanenbaum", "9780133594140", "DBX-NET-001", BookCopy.Status.ON_SHELF),
-        ("Clean Code", "Robert C. Martin", "9780132350884", "DBX-CC-001", BookCopy.Status.ON_SHELF),
-        ("Design Patterns", "Erich Gamma", "9780201633610", "DBX-DP-001", BookCopy.Status.ON_SHELF),
-        ("Introduction to Algorithms", "Cormen", "9780262046305", "DBX-ALG-001", BookCopy.Status.ON_SHELF),
-        ("The Pragmatic Programmer", "Andrew Hunt", "9780135957059", "DBX-PP-001", BookCopy.Status.ON_SHELF),
-        ("Computer Security", "Stallings", "9780134794105", "DBX-SEC-001", BookCopy.Status.ON_SHELF),
-    ]
-
-    seeded = []
-    for title, author, isbn, barcode, status in demo_books:
-        seeded.append(
-            ensure_book_with_copy(
-                title=title,
-                author=author,
-                isbn=isbn,
-                barcode=barcode,
-                status=status,
-                branch=branch,
-            )
+    demo_books = _build_demo_books()
+    seeded_by_title = {}
+    for row in demo_books:
+        book, copy = ensure_book_with_copy(
+            title=row["title"],
+            author=row["author"],
+            isbn=row["isbn"],
+            barcode=row["barcode"],
+            status=row["status"],
+            branch=branch,
+            genre=row.get("genre", ""),
+            summary=row.get("summary", ""),
+            year=row.get("year"),
+            subjects=row.get("subjects") or [],
         )
+        seeded_by_title[book.title] = (book, copy)
 
-    copy_available = seeded[0][1]
-    book_loaned, copy_loaned = seeded[1]
-    book_hold = seeded[2][0]
+    copy_available = seeded_by_title["Operating Systems Concepts"][1]
+    book_loaned, copy_loaned = seeded_by_title["Database System Concepts"]
+    book_hold = seeded_by_title["Computer Networks"][0]
 
     open_loan = ensure_open_loan(student, copy_loaned, due_days=-2)
     ensure_hold(student, book_hold, Hold.Status.QUEUED)
     ensure_fine(student, amount="15.00", reason="OVERDUE", loan=open_loan)
 
-    # Keep at least one on-shelf copy explicitly available in data set.
     copy_available.status = BookCopy.Status.ON_SHELF
     copy_available.save(update_fields=["status", "updated_at"])
 
     print("Demo seed complete")
+    print(f"Books seeded/updated this run: {len(demo_books)}")
+    print(f"Total books in DB: {Book.objects.count()}")
+    print(f"Total book copies in DB: {BookCopy.objects.count()}")
+    print(f"Total subjects in DB: {Subject.objects.count()}")
     print(f"Portal demo login: {demo_portal_user.email} / {demo_portal_password}")
     print(f"Admin: {admin.username} / AdminPass123")
     print(f"Librarian: {librarian.username} / LibrarianPass123")

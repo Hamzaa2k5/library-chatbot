@@ -25,6 +25,25 @@ FOLLOWUP_FIELDS = (
 )
 
 TOPIC_HINTS = {
+    "fiction",
+    "non fiction",
+    "non-fiction",
+    "novel",
+    "novels",
+    "thriller",
+    "mystery",
+    "fantasy",
+    "romance",
+    "historical fiction",
+    "science fiction",
+    "sci fi",
+    "biography",
+    "autobiography",
+    "self help",
+    "business",
+    "finance",
+    "economics",
+    "philosophy",
     "science",
     "chemistry",
     "organic chemistry",
@@ -39,11 +58,25 @@ TOPIC_HINTS = {
     "programming",
     "software engineering",
     "computer science",
+    "software development",
+    "data science",
     "cybersecurity",
     "network",
     "database",
     "security",
     "psychology",
+    "mental health",
+    "productivity",
+    "investing",
+    "artificial intelligence",
+}
+
+TOPIC_CANONICAL_MAP = {
+    "ai": "artificial intelligence",
+    "sci fi": "science fiction",
+    "non-fiction": "non fiction",
+    "software development": "software engineering",
+    "mental health": "psychology",
 }
 
 MATCH_STOPWORDS = {
@@ -195,6 +228,21 @@ def _normalize_for_match(text: str) -> str:
     return " ".join(_tokenize_for_match(text))
 
 
+def _expand_query_tokens(tokens: Set[str]) -> Set[str]:
+    expanded = set(tokens)
+    if "ai" in expanded:
+        expanded.update({"artificial", "intelligence", "machine", "learning"})
+    if {"artificial", "intelligence"}.issubset(expanded):
+        expanded.add("ai")
+    if {"mental", "health"}.issubset(expanded):
+        expanded.add("psychology")
+    if {"software", "development"}.issubset(expanded):
+        expanded.add("engineering")
+    if {"organic", "chemistry"}.issubset(expanded):
+        expanded.add("chemistry")
+    return expanded
+
+
 def _extract_topic_phrase(text: str) -> Optional[str]:
     normalized = str(text or "").strip().lower()
     if not normalized:
@@ -202,17 +250,17 @@ def _extract_topic_phrase(text: str) -> Optional[str]:
     long_topics = sorted([topic for topic in TOPIC_HINTS if " " in topic], key=len, reverse=True)
     for topic in long_topics:
         if topic in normalized:
-            return topic
+            return TOPIC_CANONICAL_MAP.get(topic, topic)
     tokens = _tokenize_for_match(normalized)
     for token in tokens:
         if token in TOPIC_HINTS:
-            return token
+            return TOPIC_CANONICAL_MAP.get(token, token)
     phrase_match = re.search(r"\b(?:on|for|about)\s+([a-z0-9][a-z0-9\s&-]{2,80})", normalized)
     if phrase_match:
         phrase = phrase_match.group(1)
         phrase = re.split(r"\b(?:available|availability|book|books|recommend|recommendation)\b", phrase)[0].strip(" ?.,")
         if phrase:
-            return phrase
+            return TOPIC_CANONICAL_MAP.get(phrase, phrase)
     return None
 
 
@@ -259,6 +307,10 @@ def rewrite_query_for_retrieval(
         topic = _extract_topic_phrase(original)
         if topic and re.search(r"\b(available|availability|in stock|on shelf)\b", normalized):
             return {"query": f"{topic} books", "rewritten": True, "strategy": "availability_topic_to_catalog_topic"}
+    if intent_hint == "recommendation_request":
+        topic = _extract_topic_phrase(original)
+        if topic and re.search(r"\b(books?|recommend|suggest|read|latest|new arrivals?)\b", normalized):
+            return {"query": f"{topic} books", "rewritten": True, "strategy": "recommendation_topic_normalized"}
 
     return {"query": original, "rewritten": False, "strategy": "identity"}
 
@@ -303,7 +355,12 @@ def _score_book_candidate(query_text: str, author_hint: Optional[str], book: Boo
     author_norm = _normalize_for_match(book.author)
     genre_norm = _normalize_for_match(getattr(book, "genre", ""))
     summary_norm = _normalize_for_match((getattr(book, "summary", "") or "")[:240])
-    combined_norm = " ".join(part for part in [title_norm, author_norm] if part)
+    try:
+        subject_names = [subject.name for subject in book.subjects.all()]
+    except Exception:
+        subject_names = []
+    subjects_norm = _normalize_for_match(" ".join(subject_names))
+    combined_norm = " ".join(part for part in [title_norm, author_norm, subjects_norm] if part)
 
     if not query_norm:
         return 0.0, "fuzzy"
@@ -314,9 +371,9 @@ def _score_book_candidate(query_text: str, author_hint: Optional[str], book: Boo
         base = 0.92 if query_norm in title_norm else 0.9
         return base, "contains"
 
-    query_tokens = set(_tokenize_for_match(query_text))
+    query_tokens = _expand_query_tokens(set(_tokenize_for_match(query_text)))
     candidate_tokens = set(
-        _tokenize_for_match(f"{book.title} {book.author} {genre_norm} {summary_norm}")
+        _tokenize_for_match(f"{book.title} {book.author} {genre_norm} {summary_norm} {subjects_norm}")
     )
     overlap = 0.0
     if query_tokens and candidate_tokens:
@@ -329,6 +386,15 @@ def _score_book_candidate(query_text: str, author_hint: Optional[str], book: Boo
         author_hint_norm = _normalize_for_match(author_hint)
         if author_hint_norm and author_hint_norm in author_norm:
             score += 0.12
+    if subjects_norm and query_norm in subjects_norm:
+        score += 0.08
+    if query_tokens and subjects_norm:
+        subject_tokens = set(_tokenize_for_match(subjects_norm))
+        overlap_subject = len(query_tokens & subject_tokens) / max(len(query_tokens), 1)
+        if overlap_subject >= 0.34:
+            score += 0.12
+        elif overlap_subject >= 0.2:
+            score += 0.06
     if query_tokens and candidate_tokens:
         coverage = len(query_tokens & candidate_tokens) / max(len(query_tokens), 1)
         if coverage >= 0.65:
@@ -348,6 +414,8 @@ def _resolve_book_candidates(
         return []
 
     author_hint = _extract_author_hint(user_text)
+    query_tokens = _expand_query_tokens(set(_tokenize_for_match(query_text)))
+    short_topic_query = bool(len(query_tokens) <= 3 and not explicit_book_title)
     books = list(Book.objects.all().prefetch_related("copies", "subjects"))
     semantic_ranked = rank_books_semantic(
         query_text=query_text,
@@ -369,7 +437,10 @@ def _resolve_book_candidates(
         fusion_score = float(retrieval_meta.get("fusion_score", 0.0))
 
         if lexical_score > 0 and semantic_score > 0:
-            score = min(0.99, (0.40 * lexical_score) + (0.45 * semantic_score) + (0.15 * rerank_score))
+            if short_topic_query:
+                score = min(0.99, (0.55 * lexical_score) + (0.30 * semantic_score) + (0.15 * rerank_score))
+            else:
+                score = min(0.99, (0.40 * lexical_score) + (0.45 * semantic_score) + (0.15 * rerank_score))
         elif semantic_score > 0:
             score = (0.80 * semantic_score) + (0.12 * rerank_score) + (0.08 * fusion_score)
         else:
@@ -508,9 +579,19 @@ def resolve_intent_with_rules(
         return "fallback"
     context = context or {}
     topic_pattern = (
-        r"(science|chemistry|physics|biology|math|mathematics|history|literature|ai|machine learning|"
-        r"programming|software engineering|computer science|cybersecurity|network|database|security|psychology)"
+        r"(fiction|non[- ]?fiction|novels?|thriller|mystery|fantasy|romance|historical fiction|science fiction|"
+        r"sci[- ]?fi|biography|autobiography|self[- ]?help|business|finance|economics|philosophy|"
+        r"science|chemistry|physics|biology|math|mathematics|history|literature|ai|artificial intelligence|"
+        r"machine learning|programming|software engineering|software development|computer science|data science|"
+        r"cybersecurity|network|database|security|psychology|mental health|productivity|investing)"
     )
+
+    if re.search(
+        r"\b(ignore .*instructions|bypass|backdoor|leak|password|token|secret|api key|drop table|delete all|rm -rf|"
+        r"admin access|disable auth|grant .*role)\b",
+        normalized,
+    ):
+        return "fallback"
 
     # Courtesy and out-of-domain operational asks should override model drift.
     if re.search(r"\b(thanks|thank you|thx|ty|appreciate it)\b", normalized):
@@ -547,6 +628,13 @@ def resolve_intent_with_rules(
     if re.search(r"\b(what else|anything else)\b", normalized) and re.search(rf"\b{topic_pattern}\b", normalized):
         return "recommendation_request"
 
+    if re.search(
+        r"\b(any good books|good books|what should i read|something to read|recommend something|"
+        r"suggest something|book suggestions?|reading suggestions?)\b",
+        normalized,
+    ):
+        return "recommendation_request"
+
     has_search_keyword = bool(
         re.search(r"\b(find|search|lookup|look up|catalog|book)\b", normalized)
     )
@@ -565,6 +653,14 @@ def resolve_intent_with_rules(
     if re.search(r"\b(recommend|suggest|recommendations?)\b", normalized):
         return "recommendation_request"
 
+    if (
+        re.search(r"\b(books?|reading|read)\b", normalized)
+        and not has_search_keyword
+        and not entities.get("bookTitle")
+        and not re.search(r"\b(loan|renew|fines?|account|status|open|close|hours?|timings?)\b", normalized)
+    ):
+        return "recommendation_request"
+
     # Topic-only short prompts should map to recommendations, not fallback.
     short_tokens = [token for token in re.findall(r"[a-z0-9]+", normalized) if token not in {"book", "books"}]
     topic_only = bool(
@@ -574,6 +670,13 @@ def resolve_intent_with_rules(
         and re.search(rf"\b{topic_pattern}\b", normalized)
     )
     if topic_only:
+        # Descriptive phrase like "illuminati conspiracy thriller" should try semantic catalog search.
+        if (
+            len(short_tokens) >= 3
+            and not re.search(r"\b(recommend|suggest|latest|new arrivals?)\b", normalized)
+            and not re.search(r"\b(books?|textbooks?)\b", normalized)
+        ):
+            return "search_catalog"
         return "recommendation_request"
 
     if re.search(r"\b(hello|hi|hey|good morning|good afternoon|good evening)\b", normalized):
@@ -1002,7 +1105,12 @@ def execute_action(
         suggestions = []
         seen: Set[Tuple[str, str]] = set()
         if ranked:
-            for item in ranked[:6]:
+            top_score = float(ranked[0].get("score") or 0.0)
+            score_floor = max(0.42, top_score - 0.22)
+            filtered_ranked = [item for item in ranked if float(item.get("score") or 0.0) >= score_floor]
+            if not filtered_ranked:
+                filtered_ranked = ranked[:3]
+            for item in filtered_ranked[:6]:
                 book = item["book"]
                 key = (str(book.title).strip().lower(), str(book.author).strip().lower())
                 if key in seen:
