@@ -862,14 +862,6 @@
 
         if (data.session_id) chatbotSessionId = data.session_id;
         appendChatBubble(data.reply || "No response returned.", "bot");
-
-        const metaParts = [];
-        if (data.intent) metaParts.push(`intent: ${data.intent}`);
-        if (data.matched_title) metaParts.push(`match: ${data.matched_title}`);
-        if (data.next_step) metaParts.push(`next: ${data.next_step}`);
-        if (metaParts.length) {
-          appendChatMeta(metaParts.join(" | "));
-        }
       } catch (err) {
         appendChatBubble("Unable to reach chatbot service right now.", "bot");
       } finally {
