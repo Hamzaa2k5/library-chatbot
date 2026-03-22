@@ -56,17 +56,23 @@ Checks:
 - LLM compatibility contract field: `llm_used`
 
 2.2) Chatbot benchmark (offline APIClient)
-Runs production-style chatbot benchmark with 200+ graded cases, retrieval metrics, and trace grading:
+Runs production-style chatbot benchmark with 300+ graded cases, retrieval metrics, and trace grading:
 
 python backend/scripts/eval_chatbot_benchmark.py
 
 Expected:
 - enforces thresholds:
-  - total cases >= 200
+  - total cases >= 320
   - pass rate >= configured minimum
   - intent accuracy >= configured minimum
   - 5xx count <= configured maximum
+  - strict tool rate >= configured minimum
 - prints summary with intent accuracy/pass rate/fallback rate/server error count
+- prints router/entity-link/calibration metrics:
+  - strict tool rate
+  - router source rate
+  - topic link accuracy
+  - confidence-band distribution
 - prints retrieval top-1/top-3/top-5 accuracy
 - writes:
   - `backend/chatbot/eval/benchmark_latest.json`

@@ -1,6 +1,45 @@
 import re
 from typing import Dict, Optional
 
+TOPIC_ALIASES = {
+    "maths": "mathematics",
+    "math": "mathematics",
+    "ai": "artificial intelligence",
+    "ml": "machine learning",
+    "cyber sec": "cybersecurity",
+    "cyber security": "cybersecurity",
+    "infosec": "cybersecurity",
+    "software dev": "software engineering",
+    "software development": "software engineering",
+    "mental health": "psychology",
+    "sci fi": "science fiction",
+    "nonfiction": "non fiction",
+}
+
+TOPIC_HINTS = (
+    "artificial intelligence",
+    "machine learning",
+    "cybersecurity",
+    "software engineering",
+    "computer science",
+    "mathematics",
+    "physics",
+    "chemistry",
+    "organic chemistry",
+    "biology",
+    "psychology",
+    "history",
+    "literature",
+    "finance",
+    "business",
+    "fiction",
+    "non fiction",
+    "thriller",
+    "mystery",
+    "fantasy",
+    "science fiction",
+)
+
 
 def _find(pattern: str, text: str) -> Optional[str]:
     match = re.search(pattern, text, flags=re.IGNORECASE)
@@ -79,6 +118,31 @@ def _extract_book_title(text: str) -> Optional[str]:
     return None
 
 
+def _extract_topic(text: str) -> Optional[str]:
+    normalized = str(text or "").strip().lower()
+    if not normalized:
+        return None
+    normalized = re.sub(r"\bavaliability\b", "availability", normalized)
+    normalized = re.sub(r"\bavailablity\b", "availability", normalized)
+    normalized = re.sub(r"\s+", " ", normalized).strip()
+
+    for alias, canonical in TOPIC_ALIASES.items():
+        if re.search(rf"\b{re.escape(alias)}\b", normalized):
+            return canonical
+
+    for hint in TOPIC_HINTS:
+        if hint in normalized:
+            return hint
+
+    match = re.search(r"\b(?:on|for|about)\s+([a-z0-9][a-z0-9\s&-]{2,80})", normalized)
+    if match:
+        phrase = match.group(1)
+        phrase = re.split(r"\b(?:book|books|recommend|recommendation|available|availability)\b", phrase)[0].strip(" ?.,")
+        if phrase:
+            return TOPIC_ALIASES.get(phrase, phrase)
+    return None
+
+
 def extract_entities(text: str) -> Dict[str, object]:
     normalized = str(text or "").strip()
     if not normalized:
@@ -87,6 +151,7 @@ def extract_entities(text: str) -> Dict[str, object]:
             "loanId": None,
             "bookId": None,
             "bookTitle": None,
+            "topic": None,
             "fineId": None,
             "amount": None,
         }
@@ -104,12 +169,14 @@ def extract_entities(text: str) -> Dict[str, object]:
         amount = _find(r"\b([0-9]+(?:\.[0-9]{1,2})?)\s*(?:aed|usd|inr|rm)\b", normalized)
 
     book_title = _extract_book_title(normalized)
+    topic = _extract_topic(normalized)
 
     return {
         "studentNumber": student_number,
         "loanId": int(loan_id) if loan_id else None,
         "bookId": int(book_id) if book_id else None,
         "bookTitle": book_title,
+        "topic": topic,
         "fineId": int(fine_id) if fine_id else None,
         "amount": float(amount) if amount else None,
     }

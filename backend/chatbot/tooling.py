@@ -1,3 +1,4 @@
+import re
 from typing import Any, Dict, List, Optional
 
 
@@ -177,6 +178,23 @@ ACTION_TOOLS = {
 }
 
 
+def _is_multi_intent_text(text: str) -> bool:
+    normalized = str(text or "").strip().lower()
+    if not normalized:
+        return False
+    actionable = re.compile(
+        r"\b(recommend|suggest|find|search|show me|do you have|is .* available|what should i read|"
+        r"renew|account status|latest arrivals?|new additions?)\b"
+    )
+    segments = [segment.strip() for segment in re.split(r"[?.!]+", normalized) if segment.strip()]
+    actionable_segments = [segment for segment in segments if actionable.search(segment)]
+    if len(actionable_segments) >= 2:
+        return True
+    if len(segments) == 1 and (" and " in normalized or ";" in normalized):
+        return len(actionable.findall(normalized)) >= 2
+    return False
+
+
 def _is_value_type_ok(value: Any, schema_type: str) -> bool:
     if schema_type == "string":
         return isinstance(value, str)
@@ -242,15 +260,23 @@ def _missing_from_errors(errors: List[str]) -> List[str]:
 
 def _args_for_tool(name: str, *, entities: Dict[str, Any], text: str) -> Dict[str, Any]:
     book_title = str(entities.get("bookTitle") or "").strip()
+    topic = str(entities.get("topic") or "").strip()
+    query_text = str(text or "").strip()
     if name in {"search_catalog", "check_availability"}:
         args: Dict[str, Any] = {}
         if book_title:
             args["book_title"] = book_title
-        if text.strip():
-            args["query"] = text.strip()
+        if query_text:
+            args["query"] = query_text
+        elif topic:
+            args["query"] = f"{topic} books"
         return args
     if name == "recommendation_request":
-        return {"query": str(text or "").strip()} if text.strip() else {}
+        if query_text:
+            return {"query": query_text}
+        if topic:
+            return {"query": f"{topic} books"}
+        return {}
     if name == "book_info_request":
         return {"book_title": book_title} if book_title else {}
     if name == "renew_loan":
@@ -280,6 +306,11 @@ def plan_tool_call(
         policy_notes.append("Intent required an action tool; fallback tool blocked.")
 
     arguments = _args_for_tool(name, entities=entities, text=text)
+    if name == "clarify_request" and not arguments and _is_multi_intent_text(text):
+        arguments = {
+            "missing": ["single_request"],
+            "reason": "multiple_requests_detected",
+        }
     errors = validate_tool_call(name, arguments)
     missing = _missing_from_errors(errors)
     if errors:

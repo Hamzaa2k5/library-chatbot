@@ -76,12 +76,9 @@
     const rules = {
       "user-dashboard.html": {
         requireAuth: true,
-        allowedRoles: ["STUDENT", "LIBRARIAN"],
+        allowedRoles: ["STUDENT", "LIBRARIAN", "ADMIN"],
         redirectUnauthenticatedTo: "login.html",
         redirectForbiddenTo: "index.html",
-        roleRedirects: {
-          ADMIN: "admin-dashboard.html",
-        },
       },
       "admin-dashboard.html": {
         requireAuth: true,
@@ -163,7 +160,7 @@
   }
 
   function destinationByRole(role) {
-    if (role === "ADMIN") return "admin-dashboard.html";
+    if (role === "ADMIN") return "user-dashboard.html";
     if (role === "LIBRARIAN") return "user-dashboard.html";
     return "user-dashboard.html";
   }
@@ -600,11 +597,6 @@
     }
 
     const role = client.resolveRole(profile);
-    if (role === "ADMIN") {
-      window.location.href = "admin-dashboard.html";
-      return;
-    }
-
     if (role === "LIBRARIAN") {
       const res = await client.apiFetch("/api/v1/dashboard/librarian/", { method: "GET" });
       if (!res.ok) {

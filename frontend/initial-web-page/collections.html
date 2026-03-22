@@ -1,108 +1,1351 @@
-<!DOCTYPE html>
-<html lang="en" data-bs-theme="light">
+﻿<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Collections | LibManage</title>
+  <title>LibManage | New Resources</title>
+
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-main: #141414;
+      --text-main: #ffffff;
+      --text-soft: rgba(255,255,255,0.82);
+      --text-muted: rgba(255,255,255,0.68);
+      --text-subtle: rgba(255,255,255,0.55);
+      --surface-card: #1b1b1b;
+      --surface-border: rgba(255,255,255,0.07);
+      --accent: #ff4d5a;
+      --nav-grad-start: rgba(0,0,0,0.9);
+      --nav-grad-end: rgba(0,0,0,0.2);
+      --hero-overlay-1: linear-gradient(to top, #141414 8%, rgba(20,20,20,0.25) 45%, rgba(20,20,20,0.08) 100%);
+      --hero-overlay-2: linear-gradient(to right, rgba(0,0,0,0.88) 18%, rgba(0,0,0,0.25) 58%, rgba(0,0,0,0.05) 100%);
+      --btn-dark-bg: rgba(109, 109, 110, 0.7);
+      --btn-dark-bg-hover: rgba(109, 109, 110, 0.5);
+      --arrow-bg: rgba(0,0,0,0.6);
+      --arrow-bg-hover: rgba(0,0,0,0.82);
+      --search-bg: #212529;
+      --search-border: #6c757d;
+      --theme-btn-bg: transparent;
+      --theme-btn-border: rgba(255,255,255,0.75);
+      --theme-btn-text: #ffffff;
+    }
+
+    html[data-bs-theme="light"] {
+      --bg-main: #f6f7fb;
+      --text-main: #111827;
+      --text-soft: rgba(17,24,39,0.86);
+      --text-muted: rgba(17,24,39,0.68);
+      --text-subtle: rgba(17,24,39,0.55);
+      --surface-card: #ffffff;
+      --surface-border: rgba(17,24,39,0.08);
+      --accent: #dc3545;
+      --nav-grad-start: rgba(255,255,255,0.95);
+      --nav-grad-end: rgba(255,255,255,0.7);
+      --hero-overlay-1: linear-gradient(to top, #f6f7fb 8%, rgba(246,247,251,0.18) 45%, rgba(246,247,251,0.02) 100%);
+      --hero-overlay-2: linear-gradient(to right, rgba(255,255,255,0.92) 18%, rgba(255,255,255,0.40) 58%, rgba(255,255,255,0.08) 100%);
+      --btn-dark-bg: rgba(17,24,39,0.72);
+      --btn-dark-bg-hover: rgba(17,24,39,0.86);
+      --arrow-bg: rgba(17,24,39,0.22);
+      --arrow-bg-hover: rgba(17,24,39,0.38);
+      --search-bg: #ffffff;
+      --search-border: #ced4da;
+      --theme-btn-bg: #ffffff;
+      --theme-btn-border: #ced4da;
+      --theme-btn-text: #111827;
+    }
+
+    body {
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      font-family: Arial, sans-serif;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .navbar {
+      background: linear-gradient(to bottom, var(--nav-grad-start), var(--nav-grad-end));
+      transition: background 0.25s ease;
+    }
+
+    .brand-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: color-mix(in srgb, var(--accent) 15%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+      color: var(--accent);
+    }
+
+    .hero-banner {
+      position: relative;
+      min-height: 68vh;
+      background:
+        var(--hero-overlay-1),
+        var(--hero-overlay-2),
+        url('Pictures_Evnt/placeholder_image.jpg') center/cover no-repeat;
+      display: flex;
+      align-items: end;
+      padding: 3rem 2rem;
+      transition: background 0.25s ease;
+    }
+
+    .hero-content {
+      max-width: 680px;
+    }
+
+    .hero-title {
+      font-size: clamp(2rem, 5vw, 4rem);
+      font-weight: 800;
+      line-height: 1.05;
+    }
+
+    .hero-text {
+      color: var(--text-soft);
+      max-width: 620px;
+      margin-top: 1rem;
+      margin-bottom: 1.5rem;
+      font-size: 1.05rem;
+    }
+
+    .btn-netflix-light {
+      background: #ffffff;
+      color: #000000;
+      border: none;
+      font-weight: 600;
+    }
+
+    .btn-netflix-light:hover {
+      background: #e6e6e6;
+      color: #000000;
+    }
+
+    .btn-netflix-dark {
+      background: var(--btn-dark-bg);
+      color: #ffffff;
+      border: none;
+      font-weight: 600;
+    }
+
+    .btn-netflix-dark:hover {
+      background: var(--btn-dark-bg-hover);
+      color: #ffffff;
+    }
+
+    .content-wrap {
+      margin-top: -55px;
+      position: relative;
+      z-index: 2;
+      padding-bottom: 3rem;
+    }
+
+    .resource-row {
+      margin-bottom: 2.2rem;
+    }
+
+    .row-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-bottom: 0.35rem;
+      padding-left: 1rem;
+    }
+
+    .section-note {
+      color: var(--text-subtle);
+      padding-left: 1rem;
+      margin-bottom: 0.75rem;
+      font-size: 0.92rem;
+    }
+
+    .carousel-shell {
+      position: relative;
+    }
+
+    .carousel-track {
+      display: flex;
+      gap: 1rem;
+      overflow-x: auto;
+      overflow-y: visible;
+      scroll-behavior: auto;
+      padding: 0.8rem 1rem 1.4rem 1rem;
+      scrollbar-width: none;
+    }
+
+    .carousel-track::-webkit-scrollbar {
+      display: none;
+    }
+
+    .resource-card {
+      min-width: 240px;
+      max-width: 240px;
+      background: var(--surface-card);
+      border-radius: 14px;
+      overflow: hidden;
+      transition: transform 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease;
+      flex-shrink: 0;
+      border: 1px solid var(--surface-border);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+    }
+
+    .resource-card:hover {
+      transform: scale(1.08);
+      z-index: 5;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.25);
+    }
+
+    .resource-image {
+      width: 100%;
+      height: 145px;
+      object-fit: cover;
+      display: block;
+      background: #222;
+    }
+
+    .resource-body {
+      padding: 0.9rem;
+    }
+
+    .resource-type {
+      color: var(--accent);
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 0.35rem;
+    }
+
+    .resource-title {
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: 0.45rem;
+      line-height: 1.3;
+    }
+
+    .resource-meta {
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      margin-bottom: 0.7rem;
+    }
+
+    .resource-desc {
+      color: var(--text-soft);
+      font-size: 0.87rem;
+      line-height: 1.45;
+      min-height: 58px;
+    }
+
+    .quick-actions {
+      display: flex;
+      gap: 0.5rem;
+      margin-top: 0.85rem;
+    }
+
+    .quick-actions .btn {
+      border-radius: 999px;
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .carousel-btn {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 52px;
+      height: 72%;
+      border: none;
+      background: var(--arrow-bg);
+      color: white;
+      z-index: 10;
+      opacity: 0;
+      transition: opacity 0.2s ease, background 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.6rem;
+      cursor: pointer;
+    }
+
+    html[data-bs-theme="light"] .carousel-btn {
+      color: #111827;
+    }
+
+    .carousel-shell:hover .carousel-btn {
+      opacity: 1;
+    }
+
+    .carousel-btn:hover {
+      background: var(--arrow-bg-hover);
+    }
+
+    .carousel-btn.prev {
+      left: 0;
+      border-radius: 0 14px 14px 0;
+    }
+
+    .carousel-btn.next {
+      right: 0;
+      border-radius: 14px 0 0 14px;
+    }
+
+    .footer-note {
+      color: var(--text-subtle);
+      padding: 0 1rem;
+      font-size: 0.9rem;
+    }
+
+    .top-search {
+      max-width: 340px;
+    }
+
+    .top-search .input-group-text,
+    .top-search .form-control {
+      background: var(--search-bg) !important;
+      color: var(--text-main) !important;
+      border-color: var(--search-border) !important;
+    }
+
+    .theme-toggle-btn {
+      background: var(--theme-btn-bg);
+      color: var(--theme-btn-text);
+      border: 1px solid var(--theme-btn-border);
+    }
+
+    .theme-toggle-btn:hover {
+      background: color-mix(in srgb, var(--theme-btn-bg) 70%, #00000010);
+      color: var(--theme-btn-text);
+      border-color: var(--theme-btn-border);
+    }
+
+    .navbar .btn-outline-light {
+      color: var(--theme-btn-text);
+      border-color: var(--theme-btn-border);
+    }
+
+    .navbar .btn-outline-light:hover {
+      color: var(--theme-btn-text);
+      background: color-mix(in srgb, var(--theme-btn-bg) 70%, #00000010);
+      border-color: var(--theme-btn-border);
+    }
+
+    @media (max-width: 768px) {
+      .hero-banner {
+        min-height: 58vh;
+        padding: 2rem 1.2rem;
+      }
+
+      .resource-card {
+        min-width: 190px;
+        max-width: 190px;
+      }
+
+      .resource-image {
+        height: 118px;
+      }
+
+      .carousel-btn {
+        width: 40px;
+      }
+    }
+  </style>
 </head>
-<body class="bg-body">
-  <nav class="navbar navbar-expand-lg bg-body border-bottom sticky-top">
-    <div class="container">
-      <a class="navbar-brand fw-semibold" href="index.html">LibManage</a>
-      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#collectionsNav">
-        <span class="navbar-toggler-icon"></span>
-      </button>
-      <div class="collapse navbar-collapse" id="collectionsNav">
-        <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-          <li class="nav-item"><a class="nav-link" href="index.html">Home</a></li>
-          <li class="nav-item"><a class="nav-link active" href="collections.html">Collections</a></li>
-          <li class="nav-item"><a class="nav-link" href="events.html">Events</a></li>
-          <li class="nav-item"><a class="nav-link" href="user-dashboard.html">My Dashboard</a></li>
-          <li class="nav-item"><a class="nav-link" href="admin-dashboard.html">Admin</a></li>
-        </ul>
-        <div class="d-flex gap-2">
-          <button id="themeToggle" class="btn btn-outline-secondary btn-sm" type="button">
-            <i id="themeIcon" class="bi bi-moon-fill"></i>
-          </button>
-          <a class="btn btn-outline-primary btn-sm" href="login.html">Login</a>
-          <button id="logoutBtn" class="btn btn-outline-danger btn-sm d-none" type="button">Logout</button>
+<body>
+
+  <nav class="navbar navbar-expand-lg sticky-top px-2 px-md-3">
+    <div class="container-fluid">
+      <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="index.html" style="color: var(--text-main);">
+        <span class="brand-icon">
+          <i class="bi bi-book-half"></i>
+        </span>
+        <span>LibManage</span>
+      </a>
+
+      <div class="d-flex align-items-center gap-2 ms-auto">
+        <div class="input-group top-search d-none d-md-flex">
+          <span class="input-group-text">
+            <i class="bi bi-search"></i>
+          </span>
+          <input type="search" class="form-control" placeholder="Search resources..." />
         </div>
+
+        <button class="btn theme-toggle-btn" id="themeToggle" type="button" aria-label="Toggle theme">
+          <i class="bi bi-sun-fill" id="themeIcon"></i>
+        </button>
+
+        <a class="btn btn-outline-light" href="news.html" title="News"><i class="bi bi-bell"></i></a>
+        <a class="btn btn-outline-light" href="user-dashboard.html" title="Dashboard"><i class="bi bi-person-circle"></i></a>
       </div>
     </div>
   </nav>
 
-  <main class="container py-4">
-    <div class="row g-3 mb-3">
-      <div class="col-12">
-        <div class="p-4 border rounded-4 bg-body-tertiary">
-          <h1 class="h3 mb-1">Collections Search</h1>
-          <p class="text-body-secondary mb-0">Search catalog entries and browse latest arrivals from backend APIs.</p>
-        </div>
+  <section class="hero-banner">
+    <div class="hero-content">
+      <div class="hero-title">Explore the Latest Library Resources</div>
+
+      <div class="hero-text">
+        Browse newly added videos, e-books, hard copies, volumes, and fresh arrivals in a Netflix-style library experience with interactive horizontal carousels.
+      </div>
+
+      <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-netflix-light px-4 py-2" href="collections.html">
+          <i class="bi bi-collection-play me-2"></i>Browse Collection
+        </a>
+        <a class="btn btn-netflix-dark px-4 py-2" href="events.html">
+          <i class="bi bi-info-circle me-2"></i>More Info
+        </a>
       </div>
     </div>
+  </section>
 
-    <div class="row g-3">
-      <aside class="col-lg-4">
-        <div class="card h-100 shadow-sm">
-          <div class="card-header bg-body fw-semibold">New Arrivals</div>
-          <div class="card-body" id="collectionsNewArrivals"></div>
-          <div class="card-body text-body-secondary small d-none" id="collectionsNewArrivalsEmpty">No new arrivals yet.</div>
+  <main class="content-wrap">
+    <section class="px-3 px-md-4 mb-4">
+      <div class="rounded-4 border p-3 p-md-4" style="background: color-mix(in srgb, var(--surface-card) 85%, transparent); border-color: var(--surface-border);">
+        <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
+          <div>
+            <div class="fw-bold fs-5">Live Catalog Search</div>
+            <div class="small" style="color: var(--text-muted);">
+              Search directly from backend APIs and preview new arrivals.
+            </div>
+          </div>
+          <form class="d-flex gap-2 w-100 w-lg-auto" id="apiCatalogSearchForm">
+            <input id="apiCatalogQuery" type="text" class="form-control" placeholder="Try: organic chemistry, dan brown..." style="min-width: 260px;">
+            <button class="btn btn-danger" type="submit">Search</button>
+          </form>
         </div>
-      </aside>
+        <div class="mt-3 small d-none" id="apiCatalogStatus"></div>
+        <div class="row g-3 mt-1" id="apiCatalogResults"></div>
+        <div class="small mt-2 d-none" id="apiCatalogEmpty" style="color: var(--text-muted);">No matching books found.</div>
+        <hr style="border-color: var(--surface-border);" />
+        <div class="fw-semibold mb-2">New arrivals (API)</div>
+        <div class="row g-3" id="apiNewArrivalsMini"></div>
+      </div>
+    </section>
 
-      <section class="col-lg-8">
-        <div class="card shadow-sm mb-3">
-          <div class="card-body">
-            <h2 class="h5 mb-3">Search Filters</h2>
-            <form id="collectionsSearchForm" class="row g-2">
-              <div class="col-md-6">
-                <input id="collectionsQuery" class="form-control" placeholder="Title, author, subject" />
+    <!-- All Videos Rsources -->
+    <section class="resource-row">
+      <div class="row-title">Videos</div>
+      <div class="section-note">Recently added learning videos, tutorials, and academic media.</div>
+      <div class="carousel-shell">
+        <button class="carousel-btn prev" data-target="videosRow"><i class="bi bi-chevron-left"></i></button>
+        <div class="carousel-track" id="videosRow">
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image.jpg" class="resource-image" alt="Video resource">
+            <div class="resource-body">
+              <div class="resource-type">Video</div>
+              <div class="resource-title">Research Skills Masterclass</div>
+              <div class="resource-meta">Streaming • Academic Skills</div>
+              <div class="resource-desc">A guided video series covering research planning, searching, and organizing sources.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-play-fill"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
               </div>
-              <div class="col-md-6">
-                <input id="collectionsAuthor" class="form-control" placeholder="Author" />
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_3.jpg" class="resource-image" alt="Video resource">
+            <div class="resource-body">
+              <div class="resource-type">Video</div>
+              <div class="resource-title">Cybersecurity Fundamentals</div>
+              <div class="resource-meta">Streaming • Security</div>
+              <div class="resource-desc">Covers threats, network defence, authentication, and essential cyber safety concepts.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-play-fill"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
               </div>
-              <div class="col-md-3">
-                <input id="collectionsYear" class="form-control" placeholder="Year" />
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_4.jpg" class="resource-image" alt="Video resource">
+            <div class="resource-body">
+              <div class="resource-type">Video</div>
+              <div class="resource-title">Database Search Workshop</div>
+              <div class="resource-meta">Streaming • Library Training</div>
+              <div class="resource-desc">Learn how to search journal databases, refine results, and save articles effectively.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-play-fill"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
               </div>
-              <div class="col-md-3">
-                <input id="collectionsSubject" class="form-control" placeholder="Subject" />
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_5.jpg" class="resource-image" alt="Video resource">
+            <div class="resource-body">
+              <div class="resource-type">Video</div>
+              <div class="resource-title">Study Strategies Explained</div>
+              <div class="resource-meta">Streaming • Study Support</div>
+              <div class="resource-desc">Short lessons on revision methods, focus techniques, and better time management.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-play-fill"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
               </div>
-              <div class="col-md-3">
-                <input id="collectionsFormat" class="form-control" placeholder="Format" />
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_6.jpg" class="resource-image" alt="Video resource">
+            <div class="resource-body">
+              <div class="resource-type">Video</div>
+              <div class="resource-title">Introduction to Academic Databases</div>
+              <div class="resource-meta">Streaming • Research Help</div>
+              <div class="resource-desc">A beginner-friendly guide to finding trusted academic material faster.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-play-fill"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
               </div>
-              <div class="col-md-3">
-                <select id="collectionsSort" class="form-select">
-                  <option value="relevance">Relevance</option>
-                  <option value="title">Title</option>
-                  <option value="author">Author</option>
-                  <option value="year">Year</option>
-                  <option value="newest">Newest</option>
-                  <option value="trending">Trending</option>
-                </select>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_7.jpg" class="resource-image" alt="Video resource">
+            <div class="resource-body">
+              <div class="resource-type">Video</div>
+              <div class="resource-title">Library Orientation Walkthrough</div>
+              <div class="resource-meta">Streaming • Campus Support</div>
+              <div class="resource-desc">See the borrowing desk, quiet zones, printing help, and group study rooms.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-play-fill"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
               </div>
-              <div class="col-12">
-                <button class="btn btn-primary" type="submit">Search Catalog</button>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_8.jpg" class="resource-image" alt="Video resource">
+            <div class="resource-body">
+              <div class="resource-type">Video</div>
+              <div class="resource-title">Referencing Made Easy</div>
+              <div class="resource-meta">Streaming • Citations</div>
+              <div class="resource-desc">A simple video guide to APA, IEEE, and common referencing mistakes.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-play-fill"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
               </div>
-            </form>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_9.jpg" class="resource-image" alt="Video resource">
+            <div class="resource-body">
+              <div class="resource-type">Video</div>
+              <div class="resource-title">Using IEEE Xplore Efficiently</div>
+              <div class="resource-meta">Streaming • Research Tools</div>
+              <div class="resource-desc">Learn faster search methods for engineering articles, filters, and downloads.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-play-fill"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image.jpg" class="resource-image" alt="Video resource">
+            <div class="resource-body">
+              <div class="resource-type">Video</div>
+              <div class="resource-title">Exam Revision Techniques</div>
+              <div class="resource-meta">Streaming • Student Success</div>
+              <div class="resource-desc">Covers active recall, spaced repetition, and better exam preparation habits.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-play-fill"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
           </div>
         </div>
+        <button class="carousel-btn next" data-target="videosRow"><i class="bi bi-chevron-right"></i></button>
+      </div>
+    </section>
 
-        <div class="card shadow-sm">
-          <div class="card-body">
-            <h2 class="h5 mb-3">Results</h2>
-            <div id="collectionsResults" class="row g-3"></div>
-            <div id="collectionsResultsEmpty" class="text-body-secondary small d-none">No results found.</div>
+    <!-- All E-Books Resources -->
+    <section class="resource-row">
+      <div class="row-title">E-Books</div>
+      <div class="section-note">Digital books available to access online from anywhere.</div>
+      <div class="carousel-shell">
+        <button class="carousel-btn prev" data-target="ebooksRow"><i class="bi bi-chevron-left"></i></button>
+        <div class="carousel-track" id="ebooksRow">
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_5.jpg" class="resource-image" alt="E-book resource">
+            <div class="resource-body">
+              <div class="resource-type">E-Book</div>
+              <div class="resource-title">Academic Writing for University</div>
+              <div class="resource-meta">Digital • Study Support</div>
+              <div class="resource-desc">Improve reports, essays, academic tone, and citation quality with practical examples.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-book"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_6.jpg" class="resource-image" alt="E-book resource">
+            <div class="resource-body">
+              <div class="resource-type">E-Book</div>
+              <div class="resource-title">Engineering Design Thinking</div>
+              <div class="resource-meta">Digital • Engineering</div>
+              <div class="resource-desc">Explores product design, innovation, prototyping, and sustainable thinking methods.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-book"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_7.jpg" class="resource-image" alt="E-book resource">
+            <div class="resource-body">
+              <div class="resource-type">E-Book</div>
+              <div class="resource-title">Business Analytics Today</div>
+              <div class="resource-meta">Digital • Business</div>
+              <div class="resource-desc">Shows how modern data analysis supports decisions, strategy, and forecasting.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-book"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_8.jpg" class="resource-image" alt="E-book resource">
+            <div class="resource-body">
+              <div class="resource-type">E-Book</div>
+              <div class="resource-title">Database Systems Essentials</div>
+              <div class="resource-meta">Digital • Computing</div>
+              <div class="resource-desc">Introduces relational design, SQL, data models, and basic normalization concepts.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-book"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_9.jpg" class="resource-image" alt="E-book resource">
+            <div class="resource-body">
+              <div class="resource-type">E-Book</div>
+              <div class="resource-title">Project Management Basics</div>
+              <div class="resource-meta">Digital • Management</div>
+              <div class="resource-desc">A practical guide to schedules, risks, milestones, budgeting, and project control.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-book"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image.jpg" class="resource-image" alt="E-book resource">
+            <div class="resource-body">
+              <div class="resource-type">E-Book</div>
+              <div class="resource-title">Sustainable Product Innovation</div>
+              <div class="resource-meta">Digital • Sustainability</div>
+              <div class="resource-desc">Focuses on eco-design, circular economy ideas, and cleaner production systems.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-book"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_3.jpg" class="resource-image" alt="E-book resource">
+            <div class="resource-body">
+              <div class="resource-type">E-Book</div>
+              <div class="resource-title">Cloud Computing Concepts</div>
+              <div class="resource-meta">Digital • IT</div>
+              <div class="resource-desc">Introduces cloud services, deployment models, and scalable computing systems.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-book"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_4.jpg" class="resource-image" alt="E-book resource">
+            <div class="resource-body">
+              <div class="resource-type">E-Book</div>
+              <div class="resource-title">Introduction to Linux Systems</div>
+              <div class="resource-meta">Digital • Computing</div>
+              <div class="resource-desc">A practical beginner guide to Linux commands, permissions, and system tasks.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-book"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_5.jpg" class="resource-image" alt="E-book resource">
+            <div class="resource-body">
+              <div class="resource-type">E-Book</div>
+              <div class="resource-title">Data Security Principles</div>
+              <div class="resource-meta">Digital • Security</div>
+              <div class="resource-desc">Explains confidentiality, integrity, authentication, access control, and threats.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-book"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
           </div>
         </div>
-      </section>
+        <button class="carousel-btn next" data-target="ebooksRow"><i class="bi bi-chevron-right"></i></button>
+      </div>
+    </section>
+
+    <!-- All Hard Copies Resources -->
+    <section class="resource-row">
+      <div class="row-title">Hard Copies</div>
+      <div class="section-note">Physical books recently added to library shelves.</div>
+      <div class="carousel-shell">
+        <button class="carousel-btn prev" data-target="hardcopiesRow"><i class="bi bi-chevron-left"></i></button>
+        <div class="carousel-track" id="hardcopiesRow">
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_8.jpg" class="resource-image" alt="Hard copy resource">
+            <div class="resource-body">
+              <div class="resource-type">Hard Copy</div>
+              <div class="resource-title">Modern Networking Systems</div>
+              <div class="resource-meta">Shelf Copy • Networking</div>
+              <div class="resource-desc">A detailed print guide to routing, switching, protocols, and enterprise networks.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-book-half"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_9.jpg" class="resource-image" alt="Hard copy resource">
+            <div class="resource-body">
+              <div class="resource-type">Hard Copy</div>
+              <div class="resource-title">Fundamentals of Databases</div>
+              <div class="resource-meta">Shelf Copy • Computing</div>
+              <div class="resource-desc">Covers ER models, SQL design, normalization, keys, and data management basics.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-book-half"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image.jpg" class="resource-image" alt="Hard copy resource">
+            <div class="resource-body">
+              <div class="resource-type">Hard Copy</div>
+              <div class="resource-title">Statistics for Students</div>
+              <div class="resource-meta">Shelf Copy • Mathematics</div>
+              <div class="resource-desc">A student-friendly print resource on probability, distributions, and data analysis.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-book-half"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_3.jpg" class="resource-image" alt="Hard copy resource">
+            <div class="resource-body">
+              <div class="resource-type">Hard Copy</div>
+              <div class="resource-title">Applied Linear Algebra</div>
+              <div class="resource-meta">Shelf Copy • Mathematics</div>
+              <div class="resource-desc">Explains matrices, vectors, systems of equations, and engineering applications.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-book-half"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_4.jpg" class="resource-image" alt="Hard copy resource">
+            <div class="resource-body">
+              <div class="resource-type">Hard Copy</div>
+              <div class="resource-title">Media and Communication Studies</div>
+              <div class="resource-meta">Shelf Copy • Media</div>
+              <div class="resource-desc">A broad print introduction to digital communication, platforms, and media culture.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-book-half"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_5.jpg" class="resource-image" alt="Hard copy resource">
+            <div class="resource-body">
+              <div class="resource-type">Hard Copy</div>
+              <div class="resource-title">Financial Decision Making</div>
+              <div class="resource-meta">Shelf Copy • Finance</div>
+              <div class="resource-desc">Looks at risk, returns, budgeting, and practical business finance principles.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-book-half"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_6.jpg" class="resource-image" alt="Hard copy resource">
+            <div class="resource-body">
+              <div class="resource-type">Hard Copy</div>
+              <div class="resource-title">Principles of Marketing</div>
+              <div class="resource-meta">Shelf Copy • Business</div>
+              <div class="resource-desc">A printed guide to branding, customer behaviour, and promotional strategy.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-book-half"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_7.jpg" class="resource-image" alt="Hard copy resource">
+            <div class="resource-body">
+              <div class="resource-type">Hard Copy</div>
+              <div class="resource-title">Introduction to Economics</div>
+              <div class="resource-meta">Shelf Copy • Economics</div>
+              <div class="resource-desc">Covers supply, demand, elasticity, market structures, and policy basics.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-book-half"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_8.jpg" class="resource-image" alt="Hard copy resource">
+            <div class="resource-body">
+              <div class="resource-type">Hard Copy</div>
+              <div class="resource-title">Professional Communication</div>
+              <div class="resource-meta">Shelf Copy • Communication</div>
+              <div class="resource-desc">Helps students improve email writing, reports, teamwork, and presentations.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-book-half"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <button class="carousel-btn next" data-target="hardcopiesRow"><i class="bi bi-chevron-right"></i></button>
+      </div>
+    </section>
+
+    <!-- All Volumes Rsources -->
+    <section class="resource-row">
+      <div class="row-title">Volumes</div>
+      <div class="section-note">Collected volumes, series, and academic sets.</div>
+      <div class="carousel-shell">
+        <button class="carousel-btn prev" data-target="volumesRow"><i class="bi bi-chevron-left"></i></button>
+        <div class="carousel-track" id="volumesRow">
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_3.jpg" class="resource-image" alt="Volume resource">
+            <div class="resource-body">
+              <div class="resource-type">Volume</div>
+              <div class="resource-title">Encyclopedia of Engineering Vol. 1</div>
+              <div class="resource-meta">Reference • Engineering</div>
+              <div class="resource-desc">Part of a larger engineering reference set covering major principles and systems.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-journal-richtext"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_4.jpg" class="resource-image" alt="Volume resource">
+            <div class="resource-body">
+              <div class="resource-type">Volume</div>
+              <div class="resource-title">Library Science Collection Vol. 3</div>
+              <div class="resource-meta">Reference • Library Studies</div>
+              <div class="resource-desc">Explores information systems, cataloguing, academic access, and library services.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-journal-richtext"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_5.jpg" class="resource-image" alt="Volume resource">
+            <div class="resource-body">
+              <div class="resource-type">Volume</div>
+              <div class="resource-title">World History Archive Vol. 5</div>
+              <div class="resource-meta">Reference • History</div>
+              <div class="resource-desc">A collected archive volume featuring curated essays and historical source material.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-journal-richtext"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_6.jpg" class="resource-image" alt="Volume resource">
+            <div class="resource-body">
+              <div class="resource-type">Volume</div>
+              <div class="resource-title">Business Law Series Vol. 2</div>
+              <div class="resource-meta">Reference • Law</div>
+              <div class="resource-desc">Contains business law cases, legal frameworks, and core commercial principles.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-journal-richtext"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_7.jpg" class="resource-image" alt="Volume resource">
+            <div class="resource-body">
+              <div class="resource-type">Volume</div>
+              <div class="resource-title">Advanced Computing Set Vol. 4</div>
+              <div class="resource-meta">Reference • Computing</div>
+              <div class="resource-desc">A technical volume on computing systems, architecture, and advanced concepts.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-journal-richtext"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_8.jpg" class="resource-image" alt="Volume resource">
+            <div class="resource-body">
+              <div class="resource-type">Volume</div>
+              <div class="resource-title">Global Media Archive Vol. 6</div>
+              <div class="resource-meta">Reference • Media</div>
+              <div class="resource-desc">Documents key developments in media history, journalism, and communication.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-journal-richtext"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_9.jpg" class="resource-image" alt="Volume resource">
+            <div class="resource-body">
+              <div class="resource-type">Volume</div>
+              <div class="resource-title">Scientific Methods Vol. 7</div>
+              <div class="resource-meta">Reference • Science</div>
+              <div class="resource-desc">Collected material on scientific analysis, experimentation, and methodology.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-journal-richtext"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image.jpg" class="resource-image" alt="Volume resource">
+            <div class="resource-body">
+              <div class="resource-type">Volume</div>
+              <div class="resource-title">Global Business Cases Vol. 8</div>
+              <div class="resource-meta">Reference • Business</div>
+              <div class="resource-desc">A collection of major business cases, strategy lessons, and market examples.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-journal-richtext"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_3.jpg" class="resource-image" alt="Volume resource">
+            <div class="resource-body">
+              <div class="resource-type">Volume</div>
+              <div class="resource-title">Digital Society Collection Vol. 2</div>
+              <div class="resource-meta">Reference • Media</div>
+              <div class="resource-desc">Explores technology, culture, communication, and digital behaviour trends.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-journal-richtext"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <button class="carousel-btn next" data-target="volumesRow"><i class="bi bi-chevron-right"></i></button>
+      </div>
+    </section>
+
+    <!-- New Arrivals Collections-->
+    <section class="resource-row">
+      <div class="row-title">New Arrivals</div>
+      <div class="section-note">The latest additions across all library collections.</div>
+      <div class="carousel-shell">
+        <button class="carousel-btn prev" data-target="arrivalsRow"><i class="bi bi-chevron-left"></i></button>
+        <div class="carousel-track" id="arrivalsRow">
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_6.jpg" class="resource-image" alt="New arrival resource">
+            <div class="resource-body">
+              <div class="resource-type">New Arrival</div>
+              <div class="resource-title">AI Tools for Learning</div>
+              <div class="resource-meta">Mixed Format • Technology</div>
+              <div class="resource-desc">A fresh arrival exploring artificial intelligence, learning tools, and responsible use.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-stars"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_7.jpg" class="resource-image" alt="New arrival resource">
+            <div class="resource-body">
+              <div class="resource-type">New Arrival</div>
+              <div class="resource-title">Sustainable Innovation Guide</div>
+              <div class="resource-meta">Mixed Format • Sustainability</div>
+              <div class="resource-desc">Introduces sustainable product ideas, circular economy models, and green systems.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-stars"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_8.jpg" class="resource-image" alt="New arrival resource">
+            <div class="resource-body">
+              <div class="resource-type">New Arrival</div>
+              <div class="resource-title">Advanced Project Management</div>
+              <div class="resource-meta">Mixed Format • Management</div>
+              <div class="resource-desc">Covers planning, timelines, earned value, delivery strategy, and project execution.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-stars"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_9.jpg" class="resource-image" alt="New arrival resource">
+            <div class="resource-body">
+              <div class="resource-type">New Arrival</div>
+              <div class="resource-title">Digital Media and Communication</div>
+              <div class="resource-meta">Mixed Format • Media</div>
+              <div class="resource-desc">A newly added resource focused on media studies, digital platforms, and communication trends.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-stars"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image.jpg" class="resource-image" alt="New arrival resource">
+            <div class="resource-body">
+              <div class="resource-type">New Arrival</div>
+              <div class="resource-title">Networking Lab Companion</div>
+              <div class="resource-meta">Mixed Format • Networking</div>
+              <div class="resource-desc">Helpful support material for practical routing, switching, and lab exercises.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-stars"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_3.jpg" class="resource-image" alt="New arrival resource">
+            <div class="resource-body">
+              <div class="resource-type">New Arrival</div>
+              <div class="resource-title">Student Success Toolkit</div>
+              <div class="resource-meta">Mixed Format • Academic Skills</div>
+              <div class="resource-desc">Includes templates, planning tools, study methods, and academic writing help.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-stars"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_4.jpg" class="resource-image" alt="New arrival resource">
+            <div class="resource-body">
+              <div class="resource-type">New Arrival</div>
+              <div class="resource-title">Smart Cities and Innovation</div>
+              <div class="resource-meta">Mixed Format • Urban Systems</div>
+              <div class="resource-desc">Looks at smart infrastructure, sustainability, and modern city planning ideas.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-stars"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_5.jpg" class="resource-image" alt="New arrival resource">
+            <div class="resource-body">
+              <div class="resource-type">New Arrival</div>
+              <div class="resource-title">Creative Problem Solving</div>
+              <div class="resource-meta">Mixed Format • Innovation</div>
+              <div class="resource-desc">A new resource on design thinking, idea generation, and structured creativity.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-stars"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resource-card">
+            <img src="Pictures_Evnt/placeholder_image_6.jpg" class="resource-image" alt="New arrival resource">
+            <div class="resource-body">
+              <div class="resource-type">New Arrival</div>
+              <div class="resource-title">Advanced SQL Practice</div>
+              <div class="resource-meta">Mixed Format • Databases</div>
+              <div class="resource-desc">Includes practical SQL queries, joins, schema design, and database exercises.</div>
+              <div class="quick-actions">
+                <button class="btn btn-light"><i class="bi bi-stars"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-plus"></i></button>
+                <button class="btn btn-outline-secondary"><i class="bi bi-bookmark"></i></button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <button class="carousel-btn next" data-target="arrivalsRow"><i class="bi bi-chevron-right"></i></button>
+      </div>
+    </section>
+
+    <div class="footer-note">
+      © 2026 LibManage • New Resources
     </div>
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-  <script src="config.js"></script>
-  <script src="app-client.js"></script>
-  <script src="script.js"></script>
+
+  <script>
+    const htmlEl = document.documentElement;
+    const themeToggle = document.getElementById("themeToggle");
+    const themeIcon = document.getElementById("themeIcon");
+
+    function setTheme(theme) {
+      htmlEl.setAttribute("data-bs-theme", theme);
+      localStorage.setItem("libmanage-theme", theme);
+
+      if (theme === "light") {
+        themeIcon.classList.remove("bi-sun-fill");
+        themeIcon.classList.add("bi-moon-fill");
+      } else {
+        themeIcon.classList.remove("bi-moon-fill");
+        themeIcon.classList.add("bi-sun-fill");
+      }
+    }
+    
+
+    const savedTheme = localStorage.getItem("libmanage-theme") || "dark";
+    setTheme(savedTheme);
+
+    themeToggle.addEventListener("click", () => {
+      const currentTheme = htmlEl.getAttribute("data-bs-theme") || "dark";
+      setTheme(currentTheme === "dark" ? "light" : "dark");
+    });
+
+    const scrollAmount = 900;
+    const autoScrollSpeed = 2.5;
+    const activeAnimations = new Map();
+
+    document.querySelectorAll(".carousel-btn").forEach(button => {
+      button.addEventListener("click", () => {
+        const targetId = button.getAttribute("data-target");
+        const track = document.getElementById(targetId);
+
+        if (!track) return;
+
+        if (button.classList.contains("next")) {
+          track.scrollBy({ left: scrollAmount, behavior: "smooth" });
+        } else {
+          track.scrollBy({ left: -scrollAmount, behavior: "smooth" });
+        }
+      });
+    });
+
+// Movement mechanism
+    function startAutoScroll(track) {
+      if (activeAnimations.has(track)) return;
+
+      let animationId;
+
+      function step() {
+        const maxScrollLeft = track.scrollWidth - track.clientWidth;
+
+        if (maxScrollLeft <= 0) return;
+
+        if (track.scrollLeft >= maxScrollLeft - 1) {
+          track.scrollLeft = 0;
+        } else {
+          track.scrollLeft += autoScrollSpeed;
+        }
+
+        animationId = requestAnimationFrame(step);
+        activeAnimations.set(track, animationId);
+      }
+
+      animationId = requestAnimationFrame(step);
+      activeAnimations.set(track, animationId);
+    }
+
+    function stopAutoScroll(track) {
+      const animationId = activeAnimations.get(track);
+      if (animationId) {
+        cancelAnimationFrame(animationId);
+        activeAnimations.delete(track);
+      }
+    }
+
+    document.querySelectorAll(".carousel-shell").forEach(shell => {
+      const track = shell.querySelector(".carousel-track");
+      if (!track) return;
+
+      shell.addEventListener("mouseenter", () => {
+        startAutoScroll(track);
+      });
+
+      shell.addEventListener("mouseleave", () => {
+        stopAutoScroll(track);
+      });
+    });
+
+    // Backend API wiring for catalog search and arrivals.
+    function resolveApiBase() {
+      const host = window.location.hostname;
+      if (!host || host === "127.0.0.1" || host === "localhost") return "http://127.0.0.1:8000";
+      return window.location.origin;
+    }
+
+    async function setupApiCatalogPanel() {
+      const apiBase = resolveApiBase();
+      const form = document.getElementById("apiCatalogSearchForm");
+      const queryInput = document.getElementById("apiCatalogQuery");
+      const results = document.getElementById("apiCatalogResults");
+      const empty = document.getElementById("apiCatalogEmpty");
+      const status = document.getElementById("apiCatalogStatus");
+      const arrivalsMini = document.getElementById("apiNewArrivalsMini");
+      if (!form || !queryInput || !results || !empty || !status || !arrivalsMini) return;
+
+      const esc = (v) =>
+        String(v ?? "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll("\"", "&quot;");
+
+      function renderBooks(target, list) {
+        target.innerHTML = "";
+        (list || []).slice(0, 6).forEach((item) => {
+          const book = item.book || item;
+          const title = esc(book.title || "Untitled");
+          const author = esc(book.author || "Unknown");
+          const year = book.year ? ` (${esc(book.year)})` : "";
+          const score = item.score ? ` • score ${Number(item.score).toFixed(2)}` : "";
+          const col = document.createElement("div");
+          col.className = "col-12 col-md-6 col-xl-4";
+          col.innerHTML = `
+            <div class="resource-card" style="min-width:100%;max-width:100%;">
+              <div class="resource-body">
+                <div class="resource-type">Book${score}</div>
+                <div class="resource-title">${title}${year}</div>
+                <div class="resource-meta">${author}</div>
+              </div>
+            </div>
+          `;
+          target.appendChild(col);
+        });
+      }
+
+      async function loadArrivals() {
+        try {
+          const res = await fetch(`${apiBase}/api/v1/catalog/new-arrivals/`);
+          const data = await res.json().catch(() => ({}));
+          const items = Array.isArray(data.results) ? data.results : [];
+          renderBooks(arrivalsMini, items);
+        } catch {
+          arrivalsMini.innerHTML = `<div class="small" style="color: var(--text-muted);">Could not load new arrivals.</div>`;
+        }
+      }
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const q = (queryInput.value || "").trim();
+        if (!q) return;
+        status.className = "small mt-3";
+        status.style.color = "var(--text-muted)";
+        status.textContent = "Searching catalog...";
+        try {
+          const res = await fetch(`${apiBase}/api/v1/catalog/search/?q=${encodeURIComponent(q)}`);
+          if (!res.ok) {
+            status.className = "small mt-3 text-danger";
+            status.textContent = `Search failed (${res.status}).`;
+            return;
+          }
+          const data = await res.json().catch(() => ({}));
+          const items = Array.isArray(data.results) ? data.results : [];
+          renderBooks(results, items);
+          empty.classList.toggle("d-none", items.length > 0);
+          status.className = "small mt-3";
+          status.style.color = "var(--text-muted)";
+          status.textContent = `Found ${items.length} result(s).`;
+        } catch {
+          status.className = "small mt-3 text-danger";
+          status.textContent = "Search request failed.";
+        }
+      });
+
+      await loadArrivals();
+    }
+
+    setupApiCatalogPanel();
+  </script>
 </body>
 </html>

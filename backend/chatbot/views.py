@@ -6,14 +6,18 @@ from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from typing import Any, Dict
 
 from ml.src.entities import extract_entities
 from ml.src.predict import predict_intent
 
+from .entity_linker import link_entities
 from .llm import generate_llm_reply, llm_enabled
 from .models import ChatMessage, ChatSession
+from .router import route_intent_bucket
 from .serializers import ChatMessageSerializer, ChatRequestSerializer, PredictIntentRequestSerializer
 from .services import (
+    _looks_multi_intent_prompt,
     context_from_entities,
     execute_action,
     infer_book_title_from_text,
@@ -29,6 +33,115 @@ def _predict_payload(text):
     prediction = predict_intent(text)
     entities = extract_entities(text)
     return prediction, entities
+
+
+def _resolve_intent_with_router(
+    *,
+    text: str,
+    prediction: Dict[str, Any],
+    entities: Dict[str, Any],
+    context: Dict[str, Any],
+) -> Dict[str, Any]:
+    model_intent = str(prediction.get("intent") or "fallback")
+    model_conf = float(prediction.get("confidence") or 0.0)
+    model_fallback = bool(prediction.get("fallback_used"))
+
+    if _looks_multi_intent_prompt(text):
+        return {
+            "model_intent": model_intent,
+            "base_intent": "fallback",
+            "final_intent": "fallback",
+            "router": {
+                "bucket": "help",
+                "intent": "fallback",
+                "confidence": 1.0,
+                "reason": "multi_intent_forced_clarify",
+            },
+            "source": "rules",
+            "reason": "multi_intent_forced_clarify",
+        }
+
+    base_intent = resolve_intent_with_rules(
+        text=text,
+        predicted_intent=model_intent,
+        fallback_used=model_fallback,
+        entities=entities,
+        context=context,
+    )
+    router = route_intent_bucket(text=text, entities=entities, context=context)
+    router_intent = str(router.get("intent") or "").strip()
+    router_conf = float(router.get("confidence") or 0.0)
+
+    final_intent = base_intent
+    source = "rules"
+    reason = "rules_default"
+    if router_intent:
+        if base_intent == "fallback":
+            final_intent = router_intent
+            source = "router"
+            reason = "router_on_rules_fallback"
+        elif model_fallback or model_conf < 0.66:
+            if router_conf >= 0.62:
+                final_intent = router_intent
+                source = "router"
+                reason = "router_on_low_model_confidence"
+        elif router_conf >= 0.94 and router_intent != base_intent:
+            final_intent = router_intent
+            source = "router"
+            reason = "router_high_confidence_override"
+
+    if str(router.get("bucket") or "") == "unsafe":
+        final_intent = "fallback"
+        source = "router"
+        reason = "unsafe_bucket_forced_fallback"
+
+    return {
+        "model_intent": model_intent,
+        "base_intent": base_intent,
+        "final_intent": final_intent,
+        "router": router,
+        "source": source,
+        "reason": reason,
+    }
+
+
+def _calibrate_confidence(
+    *,
+    model_confidence: float,
+    router_confidence: float,
+    intent: str,
+    action_name: str,
+    action_ok: bool,
+    action_data: Dict[str, Any],
+    fallback_used: bool,
+) -> Dict[str, Any]:
+    score = float(model_confidence)
+    if router_confidence > 0:
+        score = (0.65 * score) + (0.35 * router_confidence)
+
+    if fallback_used:
+        score = min(score, 0.49)
+    if action_name == "clarify_request":
+        score = min(score, 0.42)
+    if action_data.get("abstain"):
+        score = min(score, 0.45)
+    if action_ok and intent in {"renewal_request", "account_status"}:
+        score = max(score, 0.78)
+    if action_ok and intent in {"search_catalog", "check_availability_stock", "recommendation_request"}:
+        evidence_count = int(action_data.get("evidence_count") or 0)
+        if evidence_count >= 2:
+            score = max(score, 0.71)
+
+    score = max(0.0, min(score, 0.995))
+    band = "low"
+    if score >= 0.78:
+        band = "high"
+    elif score >= 0.55:
+        band = "medium"
+    return {
+        "score": round(score, 3),
+        "band": band,
+    }
 
 
 def _session_context_cache_key(session_id) -> str:
@@ -124,28 +237,42 @@ class ChatView(APIView):
         except FileNotFoundError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
         prediction = dict(prediction)
+        model_intent = str(prediction.get("intent") or "fallback")
+        model_confidence = float(prediction.get("confidence") or 0.0)
+        model_fallback_used = bool(prediction.get("fallback_used"))
 
         entities = merge_context_entities(
             extracted_entities,
             current_context,
             user_text=text,
         )
+        entities, linker_metadata = link_entities(
+            text=text,
+            entities=entities,
+            context=current_context,
+        )
         if not entities.get("bookTitle"):
             inferred_title = infer_book_title_from_text(text)
             if inferred_title:
                 entities["bookTitle"] = inferred_title
-        effective_intent = resolve_intent_with_rules(
+        entities, linker_metadata = link_entities(
             text=text,
-            predicted_intent=prediction["intent"],
-            fallback_used=prediction["fallback_used"],
             entities=entities,
             context=current_context,
         )
-        heuristic_override = effective_intent != prediction["intent"]
+
+        routing = _resolve_intent_with_router(
+            text=text,
+            prediction=prediction,
+            entities=entities,
+            context=current_context,
+        )
+        effective_intent = str(routing["final_intent"])
+        heuristic_override = effective_intent != model_intent
         prediction["intent"] = effective_intent
         if heuristic_override:
-            prediction["fallback_used"] = False
-            prediction["confidence"] = max(float(prediction["confidence"]), 0.55)
+            prediction["fallback_used"] = effective_intent == "fallback"
+            prediction["confidence"] = max(float(prediction["confidence"]), float(routing["router"].get("confidence") or 0.0), 0.55)
 
         tool_call = plan_tool_call(
             intent=prediction["intent"],
@@ -203,6 +330,16 @@ class ChatView(APIView):
                 reply = llm_reply
                 llm_used = True
 
+        calibrated = _calibrate_confidence(
+            model_confidence=model_confidence,
+            router_confidence=float(routing["router"].get("confidence") or 0.0),
+            intent=prediction["intent"],
+            action_name=action.get("name") or "",
+            action_ok=ok,
+            action_data=action_data,
+            fallback_used=bool(prediction.get("fallback_used")),
+        )
+
         ChatMessage.objects.create(
             session=session,
             role=ChatMessage.Role.USER,
@@ -210,7 +347,12 @@ class ChatView(APIView):
             intent=prediction["intent"],
             confidence=prediction["confidence"],
             fallback_used=prediction["fallback_used"],
-            payload={"entities": extracted_entities},
+            payload={
+                "entities": extracted_entities,
+                "linked_entities": entities,
+                "entity_linker": linker_metadata,
+                "intent_routing": routing,
+            },
         )
         ChatMessage.objects.create(
             session=session,
@@ -225,6 +367,7 @@ class ChatView(APIView):
                 "action_ok": ok,
                 "action_data": action_data,
                 "action_error": action_error,
+                "confidence_calibrated": calibrated,
             },
         )
 
@@ -239,6 +382,19 @@ class ChatView(APIView):
             query_used = str(action_data.get("query_used") or text).strip()
             if query_used:
                 updated_context["lastRecommendationQuery"] = query_used
+            result_rows = action_data.get("results") or []
+            if isinstance(result_rows, list):
+                titles = [str(item.get("title") or "").strip() for item in result_rows if isinstance(item, dict)]
+                titles = [title for title in titles if title]
+                if titles:
+                    updated_context["lastRecommendationTitles"] = titles[:8]
+                    updated_context["lastBookTitle"] = titles[0]
+            topic_used = str(action_data.get("topic_used") or "").strip()
+            if topic_used:
+                updated_context["lastTopic"] = topic_used
+        if entities.get("topic"):
+            updated_context["lastTopic"] = entities["topic"]
+        updated_context["lastRouterBucket"] = routing["router"].get("bucket")
         session.context = updated_context
         session.last_intent = prediction["intent"]
         session.save(update_fields=["context", "last_intent", "updated_at"])
@@ -264,6 +420,20 @@ class ChatView(APIView):
             "match_type": action_data.get("match_type"),
             "match_confidence": action_data.get("match_confidence"),
             "next_step": (followup_question or "Ask another book-related question."),
+            "model_intent": model_intent,
+            "model_confidence": round(model_confidence, 3),
+            "model_fallback_used": model_fallback_used,
+            "intent_resolution": {
+                "source": routing["source"],
+                "reason": routing["reason"],
+                "base_intent": routing["base_intent"],
+                "router_intent": routing["router"].get("intent"),
+                "router_bucket": routing["router"].get("bucket"),
+                "router_confidence": routing["router"].get("confidence"),
+            },
+            "entity_linker": linker_metadata,
+            "confidence_calibrated": calibrated["score"],
+            "confidence_band": calibrated["band"],
         }
         return Response(response, status=status.HTTP_200_OK)
 
