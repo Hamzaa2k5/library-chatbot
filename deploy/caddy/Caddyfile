@@ -2,12 +2,16 @@
   email {$ACME_EMAIL}
 }
 
-{$APP_DOMAIN} {
+(site_handlers) {
   handle /api/* {
     reverse_proxy backend:8000
   }
 
-  handle /admin* {
+  handle /admin {
+    reverse_proxy backend:8000
+  }
+
+  handle /admin/* {
     reverse_proxy backend:8000
   }
 
@@ -20,4 +24,12 @@
     root * /srv/frontend
     file_server
   }
+}
+
+http://localhost, http://127.0.0.1 {
+  import site_handlers
+}
+
+{$APP_DOMAIN} {
+  import site_handlers
 }

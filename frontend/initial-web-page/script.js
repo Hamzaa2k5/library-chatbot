@@ -417,7 +417,112 @@
     const eventsEmpty = document.getElementById("eventsUpcomingEmpty");
     const newsGrid = document.getElementById("eventsNewsGrid");
     const newsEmpty = document.getElementById("eventsNewsEmpty");
+    const topSearch = document.getElementById("eventsTopSearch");
+    const searchBtn = document.getElementById("eventsSearchBtn");
+    const clearBtn = document.getElementById("eventsSearchClearBtn");
     if (!eventsList && !newsGrid) return;
+
+    function norm(value) {
+      return String(value || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function renderEvents(items) {
+      if (!eventsList) return;
+      eventsList.innerHTML = "";
+      if (!Array.isArray(items) || items.length === 0) {
+        eventsEmpty?.classList.remove("d-none");
+        return;
+      }
+
+      eventsEmpty?.classList.add("d-none");
+      items.forEach((event) => {
+        const item = document.createElement("div");
+        item.className = "list-group-item";
+        item.innerHTML = `
+          <div class="fw-semibold">${event.title || "Untitled Event"}</div>
+          <div class="small text-body-secondary">
+            ${event.date ? new Date(event.date).toLocaleDateString() : "TBA"}${event.location ? ` - ${event.location}` : ""}
+          </div>
+          <div class="small mt-1">${event.summary || ""}</div>
+        `;
+        eventsList.appendChild(item);
+      });
+    }
+
+    function renderNews(items) {
+      if (!newsGrid) return;
+      newsGrid.innerHTML = "";
+      if (!Array.isArray(items) || items.length === 0) {
+        newsEmpty?.classList.remove("d-none");
+        return;
+      }
+
+      newsEmpty?.classList.add("d-none");
+      items.forEach((item) => {
+        const col = document.createElement("div");
+        col.className = "col-md-6";
+        col.innerHTML = `
+          <article class="card h-100 shadow-sm">
+            <div class="card-body">
+              <h2 class="h6">${item.title || "Untitled News"}</h2>
+              <p class="small text-body-secondary mb-2">${item.publishedAt ? new Date(item.publishedAt).toLocaleDateString() : ""}</p>
+              <p class="mb-0">${item.summary || ""}</p>
+            </div>
+          </article>
+        `;
+        newsGrid.appendChild(col);
+      });
+    }
+
+    function applySearch(events, news) {
+      const query = norm(topSearch?.value || "");
+      const baseEvents = events.filter((event) => !event.discoverableOnly);
+      const baseNews = news.filter((item) => !item.discoverableOnly);
+
+      if (!query) {
+        renderEvents(baseEvents);
+        renderNews(baseNews);
+        if (eventsEmpty) {
+          eventsEmpty.textContent = "No upcoming events available.";
+        }
+        if (newsEmpty) {
+          newsEmpty.textContent = "No news updates available.";
+        }
+        return;
+      }
+
+      const filteredEvents = events.filter((event) => {
+        const haystack = norm([
+          event.title || "",
+          event.summary || "",
+          event.location || "",
+          event.date ? new Date(event.date).toLocaleDateString() : "",
+        ].join(" "));
+        return haystack.includes(query);
+      });
+
+      const filteredNews = news.filter((item) => {
+        const haystack = norm([
+          item.title || "",
+          item.summary || "",
+          item.publishedAt ? new Date(item.publishedAt).toLocaleDateString() : "",
+        ].join(" "));
+        return haystack.includes(query);
+      });
+
+      renderEvents(filteredEvents);
+      renderNews(filteredNews);
+      if (eventsEmpty) {
+        eventsEmpty.textContent = `No matching events for "${topSearch?.value || ""}".`;
+      }
+      if (newsEmpty) {
+        newsEmpty.textContent = `No matching updates for "${topSearch?.value || ""}".`;
+      }
+    }
 
     const res = await client.apiFetch("/api/events-news/", { method: "GET" });
     if (!res.ok) {
@@ -430,48 +535,57 @@
     const events = Array.isArray(payload.upcomingEvents) ? payload.upcomingEvents : [];
     const news = Array.isArray(payload.news) ? payload.news : [];
 
-    if (eventsList) {
-      eventsList.innerHTML = "";
-      if (events.length === 0) {
-        eventsEmpty?.classList.remove("d-none");
-      } else {
-        eventsEmpty?.classList.add("d-none");
-        events.forEach((event) => {
-          const item = document.createElement("div");
-          item.className = "list-group-item";
-          item.innerHTML = `
-            <div class="fw-semibold">${event.title || "Untitled Event"}</div>
-            <div class="small text-body-secondary">
-              ${event.date ? new Date(event.date).toLocaleDateString() : "TBA"}${event.location ? ` - ${event.location}` : ""}
-            </div>
-            <div class="small mt-1">${event.summary || ""}</div>
-          `;
-          eventsList.appendChild(item);
-        });
+    applySearch(events, news);
+    topSearch?.addEventListener("input", () => applySearch(events, news));
+    topSearch?.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        applySearch(events, news);
       }
-    }
+    });
+    searchBtn?.addEventListener("click", () => applySearch(events, news));
+    clearBtn?.addEventListener("click", () => {
+      if (topSearch) topSearch.value = "";
+      applySearch(events, news);
+    });
 
-    if (newsGrid) {
-      newsGrid.innerHTML = "";
-      if (news.length === 0) {
-        newsEmpty?.classList.remove("d-none");
-      } else {
-        newsEmpty?.classList.add("d-none");
-        news.forEach((item) => {
-          const col = document.createElement("div");
-          col.className = "col-md-6";
-          col.innerHTML = `
-            <article class="card h-100 shadow-sm">
-              <div class="card-body">
-                <h2 class="h6">${item.title || "Untitled News"}</h2>
-                <p class="small text-body-secondary mb-2">${item.publishedAt ? new Date(item.publishedAt).toLocaleDateString() : ""}</p>
-                <p class="mb-0">${item.summary || ""}</p>
-              </div>
-            </article>
-          `;
-          newsGrid.appendChild(col);
+    const suggestForm = document.getElementById("eventsSuggestForm");
+    const suggestTitle = document.getElementById("eventsSuggestTitle");
+    const suggestCategory = document.getElementById("eventsSuggestCategory");
+    const suggestDetails = document.getElementById("eventsSuggestDetails");
+    const suggestStatus = document.getElementById("eventsSuggestStatus");
+
+    if (suggestForm && suggestTitle && suggestCategory && suggestDetails && suggestStatus) {
+      suggestForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const title = (suggestTitle.value || "").trim();
+        const details = (suggestDetails.value || "").trim();
+        if (!title || !details) {
+          suggestStatus.className = "small text-danger";
+          suggestStatus.textContent = "Please add both title and details.";
+          return;
+        }
+
+        const key = "libmanage_suggested_news";
+        let existing = [];
+        try {
+          const raw = JSON.parse(localStorage.getItem(key) || "[]");
+          existing = Array.isArray(raw) ? raw : [];
+        } catch (_err) {
+          existing = [];
+        }
+
+        existing.unshift({
+          title,
+          category: suggestCategory.value || "announcement",
+          details,
+          createdAt: new Date().toISOString(),
         });
-      }
+        localStorage.setItem(key, JSON.stringify(existing.slice(0, 100)));
+        suggestForm.reset();
+        suggestStatus.className = "small text-success";
+        suggestStatus.textContent = "Suggestion saved. Thank you.";
+      });
     }
   }
 
@@ -585,6 +699,34 @@
     }
   }
 
+  function bindDashboardSearch() {
+    const input = document.getElementById("dashboardSearchInput");
+    const scope = document.getElementById("dashboardMain");
+    if (!input || !scope) return;
+
+    const searchablePanels = Array.from(
+      scope.querySelectorAll("#dashboardContentGrid > div, #loans > div")
+    );
+    if (searchablePanels.length === 0) return;
+
+    const applyFilter = () => {
+      const query = (input.value || "").trim().toLowerCase();
+      searchablePanels.forEach((panel) => {
+        if (!query) {
+          panel.classList.remove("d-none");
+          return;
+        }
+        const matches = (panel.textContent || "").toLowerCase().includes(query);
+        panel.classList.toggle("d-none", !matches);
+      });
+    };
+
+    input.addEventListener("input", applyFilter);
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") event.preventDefault();
+    });
+  }
+
   async function handleUserDashboard() {
     const container = document.getElementById("userDashboardPage");
     if (!container) return;
@@ -605,6 +747,7 @@
       }
       const data = await res.json().catch(() => ({}));
       renderLibrarianDashboard(data, profile);
+      bindDashboardSearch();
       return;
     }
 
@@ -616,6 +759,7 @@
 
     const data = await res.json().catch(() => ({}));
     renderStudentDashboard(data, profile);
+    bindDashboardSearch();
   }
 
   (async function init() {

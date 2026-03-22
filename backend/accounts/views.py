@@ -262,17 +262,43 @@ class SSOCallbackView(APIView):
         )
 
 
-@extend_schema(responses={200: OpenApiTypes.OBJECT})
-@api_view(['GET'])
+@extend_schema(request=OpenApiTypes.OBJECT, responses={200: OpenApiTypes.OBJECT, 400: OpenApiTypes.OBJECT})
+@api_view(['GET', 'PATCH'])
 @permission_classes([IsAuthenticated])
 def me_view(request):
     """
     GET /api/me
-    Returns the current authenticated user's information
-    If user has a profile, includes the role from Profile
-    If no profile exists, returns role as "UNKNOWN"
+    PATCH /api/me
+    GET returns the current authenticated user's information.
+    PATCH updates first_name, last_name, email for the authenticated user.
     """
     user = request.user
+
+    if request.method == "PATCH":
+        payload = request.data if isinstance(request.data, dict) else {}
+        first_name = payload.get("first_name")
+        last_name = payload.get("last_name")
+        email = payload.get("email")
+
+        update_fields = []
+        if first_name is not None:
+            user.first_name = str(first_name).strip()
+            update_fields.append("first_name")
+        if last_name is not None:
+            user.last_name = str(last_name).strip()
+            update_fields.append("last_name")
+        if email is not None:
+            cleaned_email = str(email).strip().lower()
+            if cleaned_email and User.objects.filter(email__iexact=cleaned_email).exclude(pk=user.pk).exists():
+                return Response(
+                    {"detail": "Email is already in use by another account."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            user.email = cleaned_email
+            update_fields.append("email")
+
+        if update_fields:
+            user.save(update_fields=update_fields)
     
     try:
         # Try to get the user's profile

@@ -24,6 +24,8 @@ BOOK_TITLE_ALIASES: Dict[str, str] = {
     "angles demon": "Angels & Demons",
     "angels demon": "Angels & Demons",
     "angels and demons": "Angels & Demons",
+    "demons and angels": "Angels & Demons",
+    "demons & angels": "Angels & Demons",
     "atomic habit": "Atomic Habits",
     "organic chemistry by bruice": "Organic Chemistry",
 }
@@ -164,6 +166,20 @@ def _normalize_topic_value(value: str) -> str:
     return normalized
 
 
+def _is_operational_topic_phrase(value: str) -> bool:
+    normalized = _normalize_topic_value(value)
+    if not normalized:
+        return True
+    if re.search(
+        r"\b(account|my account|loan|loans|renew|renewal|renewals|fine|fines|status|due date|due dates|owe)\b",
+        normalized,
+    ):
+        return True
+    if normalized in {"my", "me", "any", "some", "more", "latest", "new"}:
+        return True
+    return False
+
+
 def _catalog_topic_hints() -> Tuple[str, ...]:
     cached = cache.get(CATALOG_TOPIC_CACHE_KEY)
     if isinstance(cached, list):
@@ -216,10 +232,10 @@ def _canonicalize_topic(normalized_text: str) -> Optional[str]:
         return None
     for alias, canonical in TOPIC_ALIASES.items():
         if re.search(rf"\b{re.escape(alias)}\b", normalized_text):
-            return canonical
+            return None if _is_operational_topic_phrase(canonical) else canonical
     for hint in _catalog_topic_hints():
         if hint in normalized_text:
-            return hint
+            return None if _is_operational_topic_phrase(hint) else hint
     match = re.search(r"\b(?:on|for|about)\s+([a-z0-9][a-z0-9\s&-]{2,80})", normalized_text)
     if not match:
         # Short prompt like "cybersecurity?" should still map to known topics.
@@ -239,7 +255,10 @@ def _canonicalize_topic(normalized_text: str) -> Optional[str]:
         return None
     aliased = TOPIC_ALIASES.get(phrase, phrase)
     fuzzy = _fuzzy_topic_match(aliased)
-    return fuzzy or aliased
+    resolved = fuzzy or aliased
+    if _is_operational_topic_phrase(resolved):
+        return None
+    return resolved
 
 
 def _normalize_for_match(text: str) -> str:

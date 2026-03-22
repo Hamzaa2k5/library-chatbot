@@ -1,12 +1,12 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en" data-bs-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>LibManage | New Resources</title>
 
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet" />
 
   <style>
     :root {
@@ -189,6 +189,7 @@
       flex-shrink: 0;
       border: 1px solid var(--surface-border);
       box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+      cursor: pointer;
     }
 
     .resource-card:hover {
@@ -197,12 +198,24 @@
       box-shadow: 0 16px 40px rgba(0,0,0,0.25);
     }
 
+    .resource-card:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
     .resource-image {
       width: 100%;
       height: 145px;
       object-fit: cover;
       display: block;
       background: #222;
+      transition: transform 0.25s ease, filter 0.25s ease;
+      transform-origin: center;
+    }
+
+    .resource-card:hover .resource-image {
+      transform: scale(1.05);
+      filter: saturate(1.08) contrast(1.03);
     }
 
     .resource-body {
@@ -372,7 +385,7 @@
           <span class="input-group-text">
             <i class="bi bi-search"></i>
           </span>
-          <input type="search" class="form-control" placeholder="Search resources..." />
+          <input id="topResourceSearch" type="search" class="form-control" placeholder="Search resources..." />
         </div>
 
         <button class="btn theme-toggle-btn" id="themeToggle" type="button" aria-label="Toggle theme">
@@ -380,6 +393,8 @@
         </button>
 
         <a class="btn btn-outline-light" href="news.html" title="News"><i class="bi bi-bell"></i></a>
+        <a class="btn btn-outline-light" href="student-settings.html#saved" title="Saved Items"><i class="bi bi-bookmark-star"></i></a>
+        <a class="btn btn-outline-light" href="student-settings.html" title="Settings"><i class="bi bi-gear"></i></a>
         <a class="btn btn-outline-light" href="user-dashboard.html" title="Dashboard"><i class="bi bi-person-circle"></i></a>
       </div>
     </div>
@@ -1163,7 +1178,37 @@
     </div>
   </main>
 
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <div class="modal fade" id="resourceDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content" style="background: var(--surface-card); color: var(--text-main); border-color: var(--surface-border);">
+        <div class="modal-header" style="border-bottom-color: var(--surface-border);">
+          <h5 class="modal-title" id="resourceDetailTitle">Resource</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div id="resourceDetailType" class="small mb-2" style="color: var(--accent); font-weight: 700;"></div>
+          <div id="resourceDetailMeta" class="small mb-2" style="color: var(--text-muted);"></div>
+          <div id="resourceDetailDesc" class="small" style="color: var(--text-soft);"></div>
+        </div>
+        <div class="modal-footer" style="border-top-color: var(--surface-border);">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+          <button type="button" class="btn btn-danger" id="resourceSearchBtn">Search in Catalog</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1080;">
+    <div id="collectionsToast" class="toast align-items-center text-bg-dark border-0" role="status" aria-live="polite" aria-atomic="true">
+      <div class="d-flex">
+        <div class="toast-body" id="collectionsToastBody">Done.</div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+      </div>
+    </div>
+  </div>
+
+  <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="config.js"></script>
 
   <script>
     const htmlEl = document.documentElement;
@@ -1173,7 +1218,6 @@
     function setTheme(theme) {
       htmlEl.setAttribute("data-bs-theme", theme);
       localStorage.setItem("libmanage-theme", theme);
-
       if (theme === "light") {
         themeIcon.classList.remove("bi-sun-fill");
         themeIcon.classList.add("bi-moon-fill");
@@ -1182,7 +1226,6 @@
         themeIcon.classList.add("bi-sun-fill");
       }
     }
-    
 
     const savedTheme = localStorage.getItem("libmanage-theme") || "dark";
     setTheme(savedTheme);
@@ -1192,80 +1235,255 @@
       setTheme(currentTheme === "dark" ? "light" : "dark");
     });
 
-    const scrollAmount = 900;
-    const autoScrollSpeed = 2.5;
-    const activeAnimations = new Map();
+    const scrollAmount = window.innerWidth < 768 ? 260 : 780;
 
-    document.querySelectorAll(".carousel-btn").forEach(button => {
+    document.querySelectorAll(".carousel-btn").forEach((button) => {
       button.addEventListener("click", () => {
         const targetId = button.getAttribute("data-target");
         const track = document.getElementById(targetId);
-
         if (!track) return;
-
-        if (button.classList.contains("next")) {
-          track.scrollBy({ left: scrollAmount, behavior: "smooth" });
-        } else {
-          track.scrollBy({ left: -scrollAmount, behavior: "smooth" });
-        }
+        const delta = button.classList.contains("next") ? scrollAmount : -scrollAmount;
+        track.scrollBy({ left: delta, behavior: "smooth" });
       });
     });
 
-// Movement mechanism
-    function startAutoScroll(track) {
-      if (activeAnimations.has(track)) return;
+    const toastEl = document.getElementById("collectionsToast");
+    const toastBody = document.getElementById("collectionsToastBody");
+    const toast = toastEl ? bootstrap.Toast.getOrCreateInstance(toastEl, { delay: 1800 }) : null;
 
-      let animationId;
+    function showToast(message) {
+      if (!toast || !toastBody) return;
+      toastBody.textContent = message;
+      toast.show();
+    }
 
-      function step() {
-        const maxScrollLeft = track.scrollWidth - track.clientWidth;
+    const modalEl = document.getElementById("resourceDetailModal");
+    const resourceModal = modalEl ? bootstrap.Modal.getOrCreateInstance(modalEl) : null;
+    const detailTitle = document.getElementById("resourceDetailTitle");
+    const detailType = document.getElementById("resourceDetailType");
+    const detailMeta = document.getElementById("resourceDetailMeta");
+    const detailDesc = document.getElementById("resourceDetailDesc");
+    const resourceSearchBtn = document.getElementById("resourceSearchBtn");
+    const topSearch = document.getElementById("topResourceSearch");
 
-        if (maxScrollLeft <= 0) return;
+    let activeResourceTitle = "";
+    const SAVED_RESOURCES_KEY = "libmanage_saved_resources";
+    let savedResources = [];
 
-        if (track.scrollLeft >= maxScrollLeft - 1) {
-          track.scrollLeft = 0;
-        } else {
-          track.scrollLeft += autoScrollSpeed;
+    try {
+      const rawSaved = JSON.parse(localStorage.getItem(SAVED_RESOURCES_KEY) || "[]");
+      savedResources = Array.isArray(rawSaved) ? rawSaved : [];
+    } catch (_err) {
+      savedResources = [];
+    }
+
+    function cardData(card) {
+      return {
+        title: card.querySelector(".resource-title")?.textContent?.trim() || "Untitled",
+        type: card.querySelector(".resource-type")?.textContent?.trim() || "Resource",
+        meta: card.querySelector(".resource-meta")?.textContent?.trim() || "",
+        desc: card.querySelector(".resource-desc")?.textContent?.trim() || "No description available."
+      };
+    }
+
+    function toResourceId(data) {
+      const base = `${data.type}|${data.title}|${data.meta}`.toLowerCase().trim();
+      return base.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    }
+
+    function isResourceSaved(data) {
+      const id = toResourceId(data);
+      return savedResources.some((entry) => entry.id === id);
+    }
+
+    function persistSavedResources() {
+      localStorage.setItem(SAVED_RESOURCES_KEY, JSON.stringify(savedResources));
+    }
+
+    function syncSavedResourceButton(card) {
+      if (!card) return;
+      const bookmarkBtn = card.querySelector(".quick-actions .btn i.bi-bookmark, .quick-actions .btn i.bi-bookmark-fill")?.closest("button");
+      if (!bookmarkBtn) return;
+      const icon = bookmarkBtn.querySelector("i");
+      const saved = isResourceSaved(cardData(card));
+      bookmarkBtn.classList.toggle("btn-warning", saved);
+      bookmarkBtn.classList.toggle("btn-outline-secondary", !saved);
+      if (icon) {
+        icon.className = `bi ${saved ? "bi-bookmark-fill" : "bi-bookmark"}`;
+      }
+    }
+
+    function syncSavedResourceButtons(scope) {
+      const root = scope || document;
+      root.querySelectorAll(".resource-card").forEach((card) => syncSavedResourceButton(card));
+    }
+
+    function openResourceDetails(card) {
+      if (!resourceModal) return;
+      const data = cardData(card);
+      activeResourceTitle = data.title;
+      detailTitle.textContent = data.title;
+      detailType.textContent = data.type;
+      detailMeta.textContent = data.meta;
+      detailDesc.textContent = data.desc;
+      resourceModal.show();
+    }
+
+    function iconName(btn) {
+      const icon = btn.querySelector("i");
+      if (!icon) return "";
+      return Array.from(icon.classList).find((c) => c.startsWith("bi-")) || "";
+    }
+
+    function wireCardAccessibility() {
+      document.querySelectorAll(".resource-card").forEach((card) => {
+        card.setAttribute("tabindex", "0");
+      });
+      syncSavedResourceButtons(document);
+    }
+
+    document.addEventListener("click", (event) => {
+      const quickBtn = event.target.closest(".quick-actions .btn");
+      if (quickBtn) {
+        event.stopPropagation();
+        const kind = iconName(quickBtn);
+        if (kind === "bi-plus" || kind === "bi-check2") {
+          const icon = quickBtn.querySelector("i");
+          const isActive = quickBtn.classList.toggle("btn-success");
+          quickBtn.classList.toggle("btn-outline-secondary", !isActive);
+          if (icon) icon.className = `bi ${isActive ? "bi-check2" : "bi-plus"}`;
+          showToast(isActive ? "Added to your list." : "Removed from your list.");
+          return;
         }
+        if (kind === "bi-bookmark" || kind === "bi-bookmark-fill") {
+          const card = quickBtn.closest(".resource-card");
+          if (!card) return;
+          const data = cardData(card);
+          const id = toResourceId(data);
+          const existingIndex = savedResources.findIndex((entry) => entry.id === id);
+          const willSave = existingIndex === -1;
 
-        animationId = requestAnimationFrame(step);
-        activeAnimations.set(track, animationId);
+          if (willSave) {
+            savedResources.push({
+              id,
+              ...data,
+              sourcePage: "collections.html",
+              savedAt: new Date().toISOString(),
+            });
+          } else {
+            savedResources.splice(existingIndex, 1);
+          }
+
+          persistSavedResources();
+          const icon = quickBtn.querySelector("i");
+          quickBtn.classList.toggle("btn-warning", willSave);
+          quickBtn.classList.toggle("btn-outline-secondary", !willSave);
+          if (icon) icon.className = `bi ${willSave ? "bi-bookmark-fill" : "bi-bookmark"}`;
+          showToast(willSave ? "Saved to your items." : "Removed from saved items.");
+          return;
+        }
+        const card = quickBtn.closest(".resource-card");
+        if (card) openResourceDetails(card);
+        return;
       }
 
-      animationId = requestAnimationFrame(step);
-      activeAnimations.set(track, animationId);
-    }
-
-    function stopAutoScroll(track) {
-      const animationId = activeAnimations.get(track);
-      if (animationId) {
-        cancelAnimationFrame(animationId);
-        activeAnimations.delete(track);
-      }
-    }
-
-    document.querySelectorAll(".carousel-shell").forEach(shell => {
-      const track = shell.querySelector(".carousel-track");
-      if (!track) return;
-
-      shell.addEventListener("mouseenter", () => {
-        startAutoScroll(track);
-      });
-
-      shell.addEventListener("mouseleave", () => {
-        stopAutoScroll(track);
-      });
+      const card = event.target.closest(".resource-card");
+      if (card) openResourceDetails(card);
     });
 
-    // Backend API wiring for catalog search and arrivals.
-    function resolveApiBase() {
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      const card = document.activeElement?.closest?.(".resource-card");
+      if (!card) return;
+      event.preventDefault();
+      openResourceDetails(card);
+    });
+
+    function filterCards(queryText) {
+      const query = (queryText || "").trim().toLowerCase();
+      const allCards = Array.from(document.querySelectorAll("section.resource-row .carousel-track .resource-card"));
+
+      allCards.forEach((card) => {
+        if (!query) {
+          card.style.display = "";
+          return;
+        }
+        const haystack = [
+          card.querySelector(".resource-type")?.textContent || "",
+          card.querySelector(".resource-title")?.textContent || "",
+          card.querySelector(".resource-meta")?.textContent || "",
+          card.querySelector(".resource-desc")?.textContent || ""
+        ].join(" ").toLowerCase();
+        card.style.display = haystack.includes(query) ? "" : "none";
+      });
+
+      document.querySelectorAll("section.resource-row").forEach((section) => {
+        const cards = Array.from(section.querySelectorAll(".carousel-track .resource-card"));
+        const hasVisible = cards.some((c) => c.style.display !== "none");
+        section.style.display = !query || hasVisible ? "" : "none";
+      });
+    }
+
+    if (topSearch) {
+      topSearch.addEventListener("input", () => {
+        filterCards(topSearch.value);
+      });
+
+      topSearch.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        const query = (topSearch.value || "").trim();
+        if (!query) return;
+        const apiInput = document.getElementById("apiCatalogQuery");
+        const apiForm = document.getElementById("apiCatalogSearchForm");
+        if (apiInput && apiForm) {
+          apiInput.value = query;
+          apiForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+          apiForm.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      });
+    }
+
+    function candidateApiBases() {
+      const cfg = window.APP_CONFIG || {};
+      const configured = [];
+      if (typeof cfg.apiBase === "string" && cfg.apiBase.trim()) configured.push(cfg.apiBase.trim());
+      if (Array.isArray(cfg.apiBaseCandidates)) configured.push(...cfg.apiBaseCandidates.filter((v) => typeof v === "string"));
+
       const host = window.location.hostname;
-      if (!host || host === "127.0.0.1" || host === "localhost") return "http://127.0.0.1:8000";
-      return window.location.origin;
+      const isLocal = !host || host === "127.0.0.1" || host === "localhost";
+      const defaults = isLocal ? ["http://127.0.0.1:5600", "http://127.0.0.1:8000"] : [window.location.origin];
+
+      return [...configured, ...defaults]
+        .map((base) => String(base || "").trim().replace(/\/+$/, ""))
+        .filter((base, index, arr) => base && arr.indexOf(base) === index);
+    }
+
+    let activeApiBase = candidateApiBases()[0] || window.location.origin;
+
+    async function apiFetch(path) {
+      const ordered = [activeApiBase, ...candidateApiBases().filter((base) => base !== activeApiBase)];
+
+      for (const base of ordered) {
+        try {
+          const res = await fetch(`${base}${path}`, { headers: { Accept: "application/json" } });
+          if (res.ok || [400, 401, 403, 409].includes(res.status)) {
+            activeApiBase = base;
+            return res;
+          }
+          if (res.status !== 404 && res.status < 500) {
+            activeApiBase = base;
+            return res;
+          }
+        } catch (_err) {
+          // Try next candidate.
+        }
+      }
+
+      throw new Error("API unavailable");
     }
 
     async function setupApiCatalogPanel() {
-      const apiBase = resolveApiBase();
       const form = document.getElementById("apiCatalogSearchForm");
       const queryInput = document.getElementById("apiCatalogQuery");
       const results = document.getElementById("apiCatalogResults");
@@ -1283,12 +1501,12 @@
 
       function renderBooks(target, list) {
         target.innerHTML = "";
-        (list || []).slice(0, 6).forEach((item) => {
+        (list || []).slice(0, 12).forEach((item) => {
           const book = item.book || item;
           const title = esc(book.title || "Untitled");
           const author = esc(book.author || "Unknown");
           const year = book.year ? ` (${esc(book.year)})` : "";
-          const score = item.score ? ` • score ${Number(item.score).toFixed(2)}` : "";
+          const score = item.score ? ` - score ${Number(item.score).toFixed(2)}` : "";
           const col = document.createElement("div");
           col.className = "col-12 col-md-6 col-xl-4";
           col.innerHTML = `
@@ -1297,16 +1515,25 @@
                 <div class="resource-type">Book${score}</div>
                 <div class="resource-title">${title}${year}</div>
                 <div class="resource-meta">${author}</div>
+                <div class="resource-desc">Click for details and search actions.</div>
+                <div class="quick-actions">
+                  <button class="btn btn-light" type="button"><i class="bi bi-book"></i></button>
+                  <button class="btn btn-outline-secondary" type="button"><i class="bi bi-plus"></i></button>
+                  <button class="btn btn-outline-secondary" type="button"><i class="bi bi-bookmark"></i></button>
+                </div>
               </div>
             </div>
           `;
           target.appendChild(col);
         });
+        wireCardAccessibility();
+        syncSavedResourceButtons(target);
       }
 
       async function loadArrivals() {
         try {
-          const res = await fetch(`${apiBase}/api/v1/catalog/new-arrivals/`);
+          const res = await apiFetch(`/api/v1/catalog/feeds/new-arrivals/`);
+          if (!res.ok) throw new Error(`new-arrivals ${res.status}`);
           const data = await res.json().catch(() => ({}));
           const items = Array.isArray(data.results) ? data.results : [];
           renderBooks(arrivalsMini, items);
@@ -1319,16 +1546,21 @@
         e.preventDefault();
         const q = (queryInput.value || "").trim();
         if (!q) return;
+
         status.className = "small mt-3";
         status.style.color = "var(--text-muted)";
         status.textContent = "Searching catalog...";
+
         try {
-          const res = await fetch(`${apiBase}/api/v1/catalog/search/?q=${encodeURIComponent(q)}`);
+          const res = await apiFetch(`/api/v1/catalog/search/?q=${encodeURIComponent(q)}`);
           if (!res.ok) {
             status.className = "small mt-3 text-danger";
             status.textContent = `Search failed (${res.status}).`;
+            results.innerHTML = "";
+            empty.classList.remove("d-none");
             return;
           }
+
           const data = await res.json().catch(() => ({}));
           const items = Array.isArray(data.results) ? data.results : [];
           renderBooks(results, items);
@@ -1339,12 +1571,27 @@
         } catch {
           status.className = "small mt-3 text-danger";
           status.textContent = "Search request failed.";
+          results.innerHTML = "";
+          empty.classList.remove("d-none");
         }
       });
 
       await loadArrivals();
     }
 
+    if (resourceSearchBtn) {
+      resourceSearchBtn.addEventListener("click", () => {
+        const apiInput = document.getElementById("apiCatalogQuery");
+        const apiForm = document.getElementById("apiCatalogSearchForm");
+        if (!activeResourceTitle || !apiInput || !apiForm) return;
+        apiInput.value = activeResourceTitle;
+        apiForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+        apiForm.scrollIntoView({ behavior: "smooth", block: "center" });
+        if (resourceModal) resourceModal.hide();
+      });
+    }
+
+    wireCardAccessibility();
     setupApiCatalogPanel();
   </script>
 </body>

@@ -100,10 +100,25 @@ def _clean_book_title(candidate: Optional[str]) -> Optional[str]:
     return cleaned
 
 
+def _is_operational_topic_phrase(value: str) -> bool:
+    normalized = re.sub(r"\s+", " ", str(value or "").strip().lower())
+    if not normalized:
+        return True
+    if re.search(
+        r"\b(account|my account|loan|loans|renew|renewal|renewals|fine|fines|status|due date|due dates|owe)\b",
+        normalized,
+    ):
+        return True
+    if normalized in {"my", "me", "any", "some", "more", "latest", "new"}:
+        return True
+    return False
+
+
 def _extract_book_title(text: str) -> Optional[str]:
     patterns = [
         r'"([^"]{2,120})"',
         r"'([^']{2,120})'",
+        r"\b(?:is there\s+(?:a|any)\s+)?(?:book|title|textbook)\s+(?:called|named)\s+([a-z0-9][a-z0-9\s:&,\-']{2,120})",
         r"\b(?:book|title|textbook)\s+(?:called\s+)?([a-z0-9][a-z0-9\s:&,\-']{2,120})",
         r"\b(?:find|search(?:\s+catalog)?|look\s*up|lookup)\s+(?:for\s+)?([a-z0-9][a-z0-9\s:&,\-']{2,120})",
         r"\bdo\s+you\s+have\s+([a-z0-9][a-z0-9\s:&,\-']{2,120})",
@@ -139,7 +154,10 @@ def _extract_topic(text: str) -> Optional[str]:
         phrase = match.group(1)
         phrase = re.split(r"\b(?:book|books|recommend|recommendation|available|availability)\b", phrase)[0].strip(" ?.,")
         if phrase:
-            return TOPIC_ALIASES.get(phrase, phrase)
+            topic = TOPIC_ALIASES.get(phrase, phrase)
+            if _is_operational_topic_phrase(topic):
+                return None
+            return topic
     return None
 
 

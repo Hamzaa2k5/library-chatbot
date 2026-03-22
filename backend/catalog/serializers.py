@@ -5,6 +5,13 @@ from drf_spectacular.utils import extend_schema_field
 from .models import Book, BookCopy, Branch, LoanRule, Shelf, Subject
 
 
+def _book_cover_url(isbn):
+    token = (isbn or "").strip()
+    if not token:
+        return ""
+    return f"https://covers.openlibrary.org/b/isbn/{token}-L.jpg"
+
+
 class SubjectSerializer(serializers.ModelSerializer):
     class Meta:
         model = Subject
@@ -64,6 +71,7 @@ class BookListSerializer(serializers.Serializer):
     format = serializers.CharField(allow_blank=True)
     isbn = serializers.CharField(allow_null=True, allow_blank=True)
     summary = serializers.CharField()
+    cover_image_url = serializers.CharField()
     subjects = SubjectSerializer(many=True)
     availability_by_branch = serializers.DictField(child=serializers.DictField())
     why_this_result = serializers.DictField()
@@ -78,6 +86,7 @@ class BookListSerializer(serializers.Serializer):
             "format": book.format,
             "isbn": book.isbn,
             "summary": (book.summary or "")[:200],
+            "cover_image_url": _book_cover_url(book.isbn),
             "subjects": SubjectSerializer(book.subjects.all(), many=True).data,
             "availability_by_branch": instance.get("availability_by_branch", {}),
             "why_this_result": instance.get("why_this_result", {}),
@@ -90,6 +99,7 @@ class BookDetailSerializer(serializers.ModelSerializer):
     loan_rule = LoanRuleSerializer(read_only=True)
     copies = BookCopySerializer(many=True, read_only=True)
     similar_titles = serializers.SerializerMethodField()
+    cover_image_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Book
@@ -103,6 +113,7 @@ class BookDetailSerializer(serializers.ModelSerializer):
             "format",
             "genre",
             "summary",
+            "cover_image_url",
             "call_number",
             "loan_rule",
             "subjects",
@@ -124,6 +135,10 @@ class BookDetailSerializer(serializers.ModelSerializer):
             }
             for item in items
         ]
+
+    @extend_schema_field(OpenApiTypes.URI)
+    def get_cover_image_url(self, obj):
+        return _book_cover_url(obj.isbn)
 
 
 class BookCreateUpdateSerializer(serializers.ModelSerializer):

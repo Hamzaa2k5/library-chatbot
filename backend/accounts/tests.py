@@ -119,6 +119,53 @@ class LogoutEndpointTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
 
+class MeEndpointTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="me_user",
+            email="me.user@example.com",
+            password="pass12345",
+            first_name="Me",
+            last_name="User",
+        )
+        Profile.objects.get_or_create(user=self.user, defaults={"role": Profile.Role.STUDENT})
+        self.other = User.objects.create_user(
+            username="other_user",
+            email="other.user@example.com",
+            password="pass12345",
+        )
+
+    def test_me_get_returns_profile(self):
+        self.client.force_authenticate(self.user)
+        response = self.client.get("/api/me/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["username"], "me_user")
+        self.assertEqual(response.data["email"], "me.user@example.com")
+        self.assertEqual(response.data["role"], Profile.Role.STUDENT)
+
+    def test_me_patch_updates_name_and_email(self):
+        self.client.force_authenticate(self.user)
+        response = self.client.patch(
+            "/api/me/",
+            {"first_name": "Updated", "last_name": "Name", "email": "updated.user@example.com"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.first_name, "Updated")
+        self.assertEqual(self.user.last_name, "Name")
+        self.assertEqual(self.user.email, "updated.user@example.com")
+
+    def test_me_patch_rejects_duplicate_email(self):
+        self.client.force_authenticate(self.user)
+        response = self.client.patch(
+            "/api/me/",
+            {"email": "other.user@example.com"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+
 class AdminUserOpsTests(APITestCase):
     def setUp(self):
         self.admin = User.objects.create_user(

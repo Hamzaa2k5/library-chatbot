@@ -249,13 +249,55 @@ def _sanitize_book_title_entity(value: Any) -> Optional[str]:
     return candidate
 
 
+def _is_operational_topic_phrase(value: str) -> bool:
+    normalized = re.sub(r"[^a-z0-9\s&-]+", " ", str(value or "").strip().lower())
+    normalized = re.sub(r"\s+", " ", normalized).strip()
+    if not normalized:
+        return True
+    if re.search(
+        r"\b(account|my account|loan|loans|renew|renewal|renewals|fine|fines|status|due date|due dates|owe)\b",
+        normalized,
+    ):
+        return True
+    if normalized in {"my", "me", "any", "some", "more", "latest", "new"}:
+        return True
+    return False
+
+
 def _sanitize_topic_entity(value: Any) -> Optional[str]:
-    candidate = str(value or "").strip()
+    candidate = re.sub(r"\s+", " ", str(value or "").strip())
     if not candidate:
+        return None
+    if len(candidate) > 80:
         return None
     if _is_meta_topic_phrase(candidate):
         return None
-    return candidate
+    if _is_operational_topic_phrase(candidate):
+        return None
+    normalized = re.sub(r"[^a-z0-9\s&-]+", " ", candidate.lower())
+    normalized = re.sub(r"\s+", " ", normalized).strip()
+    return TOPIC_CANONICAL_MAP.get(normalized, candidate)
+
+
+def _should_use_context_topic(text: str) -> bool:
+    normalized = str(text or "").strip().lower()
+    if not normalized:
+        return False
+    if re.search(
+        r"\b(show me|show more|list (them|more)|give me more|what else|anything else|same topic|same subject|same genre|more like this)\b",
+        normalized,
+    ):
+        return True
+    if re.search(r"\bwhat about (it|that|this|same topic|same subject|same genre)\b", normalized):
+        return True
+    if re.search(
+        r"\b(account|loan|loans|renew|renewal|renewals|fine|fines|status|book|books|named|called|available|availability|in stock|on shelf)\b",
+        normalized,
+    ):
+        return False
+    if re.search(r"[\"']|(?:\bby\b|\bnamed\b|\bcalled\b)", normalized):
+        return False
+    return False
 
 
 def merge_context_entities(
@@ -267,8 +309,11 @@ def merge_context_entities(
 ) -> Dict[str, Any]:
     merged = dict(entities)
     allow_book_title_followup = _should_use_context_book_title(user_text)
+    allow_topic_followup = _should_use_context_topic(user_text)
     for key in allowed_keys:
         if key == "bookTitle" and not allow_book_title_followup:
+            continue
+        if key == "topic" and not allow_topic_followup:
             continue
         if merged.get(key) is None and context.get(key) is not None:
             merged[key] = context[key]
@@ -382,7 +427,7 @@ def _extract_topic_phrase(text: str) -> Optional[str]:
         if phrase:
             if _is_meta_topic_phrase(phrase):
                 return None
-            return TOPIC_CANONICAL_MAP.get(phrase, phrase)
+            return _sanitize_topic_entity(TOPIC_CANONICAL_MAP.get(phrase, phrase))
     # Last "on <topic>" generally captures the real user topic in long prompts.
     on_matches = re.findall(r"\bon\s+([a-z0-9][a-z0-9\s&-]{2,80})", normalized)
     if on_matches:
@@ -391,7 +436,7 @@ def _extract_topic_phrase(text: str) -> Optional[str]:
         if candidate:
             if _is_meta_topic_phrase(candidate):
                 return None
-            return TOPIC_CANONICAL_MAP.get(candidate, candidate)
+            return _sanitize_topic_entity(TOPIC_CANONICAL_MAP.get(candidate, candidate))
     return None
 
 
@@ -1096,8 +1141,15 @@ def resolve_intent_with_rules(
         if entities.get("loanId") is not None or "loan" in normalized:
             return "renewal_request"
 
+    if re.search(r"\b(?:book|title)\s+(?:named|called)\b", normalized):
+        if has_availability_keyword:
+            return "check_availability_stock"
+        return "search_catalog"
+
     if re.search(
-        r"\b(account status|my loans?|my fines?|what do i owe|due dates?|loan status|fines status)\b",
+        r"\b(account status|my account|my loans?|loans? on my account|any loans on my account|"
+        r"are there any loans|my fines?|what do i owe|due dates?|loan status|fines status|"
+        r"what books have i taken|books? i (?:have )?(?:taken|borrowed)|my borrowed books)\b",
         normalized,
     ):
         return "account_status"
@@ -1544,12 +1596,15 @@ def execute_action(
         suggestion_books = list(suggestions_qs)
         topic = str(entities.get("topic") or "").strip() or _extract_topic_phrase(query_for_recommendation)
 
+        original_query_normalized = str(original_query_text or "").strip().lower()
+        explicit_latest_arrivals_request = bool(
+            re.search(r"\b(latest|new)\s+(arrivals?|additions?)\b", original_query_normalized)
+            or re.fullmatch(r"(what'?s\s+new|whats\s+new|new|latest|any\s+new\s+arrivals?)", original_query_normalized.strip(" ?.!"))
+        )
         latest_only_mode = bool(
             rewrite_strategy == "latest_arrivals_shorthand"
-            or (
-                re.search(r"\b(latest|new)\b", query_for_recommendation.lower())
-                and not topic
-            )
+            or explicit_latest_arrivals_request
+            or re.search(r"\b(latest|new)\s+(arrivals?|additions?)\b", query_for_recommendation.lower())
         )
 
         if latest_only_mode:

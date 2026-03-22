@@ -1130,6 +1130,88 @@ class ChatbotApiTests(APITestCase):
         self.assertTrue(response.data["action_ok"])
 
     @patch("chatbot.views.predict_intent")
+    def test_loans_on_my_account_phrase_routes_to_account_status(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        mock_predict.return_value = {
+            "intent": "fallback",
+            "confidence": 0.18,
+            "fallback_used": True,
+            "model_version": "intent_model_v1",
+        }
+        response = self.client.post(
+            reverse("ml-chat"),
+            {"text": "are there any loans on my account?"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["intent"], "account_status")
+        self.assertEqual(response.data["action"]["name"], "account_status")
+        self.assertTrue(response.data["action_ok"])
+        self.assertIsNone(response.data["entities"].get("topic"))
+
+    @patch("chatbot.views.predict_intent")
+    def test_new_arrivals_after_account_turn_stays_latest_mode(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        mock_predict.return_value = {
+            "intent": "fallback",
+            "confidence": 0.2,
+            "fallback_used": True,
+            "model_version": "intent_model_v1",
+        }
+        first = self.client.post(
+            reverse("ml-chat"),
+            {"text": "are there any loans on my account?"},
+            format="json",
+        )
+        self.assertEqual(first.status_code, status.HTTP_200_OK)
+        self.assertEqual(first.data["intent"], "account_status")
+
+        second = self.client.post(
+            reverse("ml-chat"),
+            {"text": "Any new arrivals?", "session_id": first.data["session_id"]},
+            format="json",
+        )
+        self.assertEqual(second.status_code, status.HTTP_200_OK)
+        self.assertEqual(second.data["intent"], "recommendation_request")
+        self.assertTrue(second.data["action_ok"])
+        self.assertGreaterEqual(len(second.data["action_data"].get("results", [])), 1)
+        self.assertFalse(bool(second.data["action_data"].get("topic_used")))
+        self.assertIn(
+            str(second.data["action_data"].get("rewrite_strategy") or ""),
+            {"latest_arrivals_shorthand", "identity"},
+        )
+
+    @patch("chatbot.views.predict_intent")
+    def test_named_book_query_ignores_prior_topic_context(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        mock_predict.return_value = {
+            "intent": "fallback",
+            "confidence": 0.22,
+            "fallback_used": True,
+            "model_version": "intent_model_v1",
+        }
+        first = self.client.post(
+            reverse("ml-chat"),
+            {"text": "recommend me some physics books"},
+            format="json",
+        )
+        self.assertEqual(first.status_code, status.HTTP_200_OK)
+        self.assertEqual(first.data["intent"], "recommendation_request")
+
+        second = self.client.post(
+            reverse("ml-chat"),
+            {
+                "text": "Is there a book named Demons & angels by Dan brown",
+                "session_id": first.data["session_id"],
+            },
+            format="json",
+        )
+        self.assertEqual(second.status_code, status.HTTP_200_OK)
+        self.assertEqual(second.data["intent"], "search_catalog")
+        self.assertTrue(second.data["action_ok"])
+        self.assertEqual(second.data["matched_title"], "Angels & Demons")
+
+    @patch("chatbot.views.predict_intent")
     def test_availability_typo_routes_to_help(self, mock_predict):
         self.client.force_authenticate(self.student)
         mock_predict.return_value = {

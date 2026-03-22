@@ -72,18 +72,34 @@ def ensure_book_with_copy(
     subjects=None,
 ):
     target_year = year or timezone.now().year
-    book, _ = Book.objects.get_or_create(
-        isbn=isbn,
-        defaults={
-            "title": title,
-            "author": author,
-            "format": fmt or "Book",
-            "year": target_year,
-            "genre": genre or "",
-            "summary": summary or "",
-            "publisher": publisher or "",
-        },
-    )
+    book = None
+    if isbn:
+        existing = Book.objects.filter(isbn=isbn).order_by("id")
+        if existing.exists():
+            book = existing.first()
+        else:
+            book = Book.objects.create(
+                isbn=isbn,
+                title=title,
+                author=author,
+                format=fmt or "Book",
+                year=target_year,
+                genre=genre or "",
+                summary=summary or "",
+                publisher=publisher or "",
+            )
+    else:
+        book, _ = Book.objects.get_or_create(
+            title=title,
+            author=author,
+            defaults={
+                "format": fmt or "Book",
+                "year": target_year,
+                "genre": genre or "",
+                "summary": summary or "",
+                "publisher": publisher or "",
+            },
+        )
 
     if (
         book.title != title
@@ -304,7 +320,42 @@ def _build_demo_books():
         _book_row("The Waste Land and Other Poems", "T.S. Eliot", "9780156948708", genre="Poetry", subjects=["Poetry", "Literature", "Fiction"], summary="Modernist poetry collection with layered symbolic and cultural references."),
     ]
 
-    rows = core + diverse
+    extended = [
+        _book_row("Clean Architecture", "Robert C. Martin", "9780134494166", genre="Software Engineering", subjects=["Software Engineering", "Architecture"], summary="Principles for building maintainable software architecture and boundaries."),
+        _book_row("Domain-Driven Design", "Eric Evans", "9780321125217", genre="Software Engineering", subjects=["Software Engineering", "Architecture"], summary="Model-driven design approach for complex business software systems."),
+        _book_row("The Phoenix Project", "Gene Kim", "9780988262591", genre="IT Operations", subjects=["DevOps", "Operations", "Software Engineering"], summary="Novel-style introduction to flow, reliability, and DevOps practices."),
+        _book_row("Site Reliability Engineering", "Betsy Beyer", "9781491929124", genre="Cloud Engineering", subjects=["SRE", "Cloud", "Operations"], summary="Google SRE handbook on reliability, incident response, and service design."),
+        _book_row("Kubernetes: Up and Running", "Kelsey Hightower", "9781492046530", genre="Cloud Engineering", subjects=["Kubernetes", "Cloud", "DevOps"], summary="Practical guide for container orchestration and production deployments."),
+        _book_row("Computer Organization and Design", "David A. Patterson", "9780128201091", genre="Computer Science", subjects=["Computer Architecture", "Computer Science"], summary="Hardware/software interface fundamentals with modern architecture examples."),
+        _book_row("Compilers: Principles, Techniques, and Tools", "Alfred V. Aho", "9780321486813", genre="Computer Science", subjects=["Compilers", "Programming Languages"], summary="Compiler design from lexical analysis to code generation."),
+        _book_row("Introduction to the Theory of Computation", "Michael Sipser", "9781133187790", genre="Computer Science", subjects=["Theory of Computation", "Mathematics"], summary="Formal languages, automata, and computational complexity foundations."),
+        _book_row("The C Programming Language", "Brian W. Kernighan", "9780131103627", genre="Programming", subjects=["C", "Programming"], summary="Classic reference to C programming language syntax and best practices."),
+        _book_row("Structure and Interpretation of Computer Programs", "Harold Abelson", "9780262510875", genre="Computer Science", subjects=["Computer Science", "Programming Languages"], summary="Conceptual approach to programming using abstraction and metalinguistic thinking."),
+        _book_row("Discrete Mathematics and Its Applications", "Kenneth H. Rosen", "9780073383095", genre="Mathematics", subjects=["Discrete Math", "Computer Science"], summary="Combinatorics, logic, graphs, and proof techniques for computing."),
+        _book_row("Introduction to Statistical Learning", "Gareth James", "9781461471370", genre="Statistics", subjects=["Statistics", "Machine Learning"], summary="Accessible introduction to statistical learning methods and model evaluation."),
+        _book_row("Reinforcement Learning: An Introduction", "Richard S. Sutton", "9780262039246", genre="Machine Learning", subjects=["Machine Learning", "Reinforcement Learning"], summary="Fundamentals of agents, rewards, exploration, and temporal-difference methods."),
+        _book_row("Bayesian Data Analysis", "Andrew Gelman", "9781439840955", genre="Statistics", subjects=["Statistics", "Bayesian Inference"], summary="Comprehensive guide to Bayesian modeling and applied inference."),
+        _book_row("Astrophysics for People in a Hurry", "Neil deGrasse Tyson", "9780393609394", genre="Science", subjects=["Physics", "Astronomy", "Science"], summary="Short and readable overview of astrophysics and the universe."),
+        _book_row("Cosmos", "Carl Sagan", "9780345331359", genre="Science", subjects=["Astronomy", "Science"], summary="Popular science classic exploring cosmic evolution and human discovery."),
+        _book_row("The Selfish Gene", "Richard Dawkins", "9780198788607", genre="Science", subjects=["Biology", "Evolution", "Science"], summary="Gene-centered view of evolution and selection theory."),
+        _book_row("The Emperor of All Maladies", "Siddhartha Mukherjee", "9781439170915", genre="Medicine", subjects=["Medicine", "Oncology", "Non Fiction"], summary="Biography of cancer science, treatment history, and medical progress."),
+        _book_row("Why Nations Fail", "Daron Acemoglu", "9780307719225", genre="Economics", subjects=["Economics", "Political Economy", "Non Fiction"], summary="Institutions-focused explanation for long-term economic growth differences."),
+        _book_row("Freakonomics", "Steven D. Levitt", "9780060731335", genre="Economics", subjects=["Economics", "Behavioral Science", "Non Fiction"], summary="Economic reasoning applied to everyday social questions."),
+        _book_row("The Black Swan", "Nassim Nicholas Taleb", "9780812973815", genre="Finance", subjects=["Finance", "Risk", "Non Fiction"], summary="Impact of rare events on markets, decisions, and forecasting."),
+        _book_row("The Little Book of Common Sense Investing", "John C. Bogle", "9781119404507", genre="Finance", subjects=["Finance", "Investing", "Non Fiction"], summary="Simple indexing strategy for long-term portfolio growth."),
+        _book_row("Principles", "Ray Dalio", "9781501124020", genre="Business", subjects=["Business", "Leadership", "Non Fiction"], summary="Decision principles and management frameworks from investment practice."),
+        _book_row("Zero to One", "Peter Thiel", "9780804139298", genre="Business", subjects=["Business", "Entrepreneurship", "Non Fiction"], summary="Startup strategy focused on building unique value and monopoly advantage."),
+        _book_row("The 7 Habits of Highly Effective People", "Stephen R. Covey", "9781982137274", genre="Self Help", subjects=["Self Help", "Leadership", "Non Fiction"], summary="Habit-based framework for personal effectiveness and leadership."),
+        _book_row("Thinking in Systems", "Donella H. Meadows", "9781603580557", genre="Systems Thinking", subjects=["Systems", "Decision Making", "Non Fiction"], summary="Practical introduction to systems behavior, leverage points, and feedback loops."),
+        _book_row("Pride and Prejudice", "Jane Austen", "9780141439518", genre="Fiction", subjects=["Fiction", "Literature"], summary="Classic novel on social expectations, family, and personal growth."),
+        _book_row("The Great Gatsby", "F. Scott Fitzgerald", "9780743273565", genre="Fiction", subjects=["Fiction", "Literature"], summary="American classic about aspiration, illusion, and social class."),
+        _book_row("Brave New World", "Aldous Huxley", "9780060850524", genre="Dystopian", subjects=["Fiction", "Dystopian", "Literature"], summary="Dystopian critique of control, pleasure, and engineered society."),
+        _book_row("Fahrenheit 451", "Ray Bradbury", "9781451673319", genre="Dystopian", subjects=["Fiction", "Dystopian", "Literature"], summary="Novel on censorship, conformity, and the value of critical thought."),
+        _book_row("Crime and Punishment", "Fyodor Dostoevsky", "9780143058144", genre="Fiction", subjects=["Fiction", "Literature"], summary="Psychological novel on guilt, morality, and redemption."),
+        _book_row("The Alchemist", "Paulo Coelho", "9780062315007", genre="Fiction", subjects=["Fiction", "Philosophy"], summary="Allegorical journey about purpose, resilience, and personal legend."),
+    ]
+
+    rows = core + diverse + extended
     for index, row in enumerate(rows, start=1):
         if not row.get("barcode"):
             row["barcode"] = f"DBX-DV-{index:03d}"

@@ -13,6 +13,14 @@ class DummyModel:
         return [self.probabilities]
 
 
+class BrokenModel:
+    def predict(self, _):
+        return ["recommendation_request"]
+
+    def predict_proba(self, _):
+        raise AttributeError("broken model object")
+
+
 def test_low_confidence_forces_fallback(monkeypatch):
     monkeypatch.setattr(
         predict,
@@ -48,3 +56,13 @@ def test_empty_input_raises_value_error():
         assert str(exc) == "Input text cannot be empty."
     else:
         raise AssertionError("Expected ValueError for empty input")
+
+
+def test_model_runtime_error_gracefully_falls_back(monkeypatch):
+    monkeypatch.setattr(predict, "load_model", lambda: BrokenModel())
+
+    result = predict.predict_intent("recommend me books on cybersecurity", threshold=0.6)
+
+    assert result["intent"] == "fallback"
+    assert result["fallback_used"] is True
+    assert result["confidence"] == 0.0

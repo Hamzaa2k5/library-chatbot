@@ -138,12 +138,25 @@ def route_intent_bucket(
             "reason": "renew_without_loanid",
         }
 
-    if re.search(r"\b(account status|my loans?|my fines?|what do i owe|due dates?|loan status|fines status)\b", normalized):
+    if re.search(
+        r"\b(account status|my account|my loans?|loans? on my account|any loans on my account|"
+        r"are there any loans|my fines?|what do i owe|due dates?|loan status|fines status|"
+        r"what books have i taken|books? i (?:have )?(?:taken|borrowed)|my borrowed books)\b",
+        normalized,
+    ):
         return {
             "bucket": "account",
             "intent": "account_status",
             "confidence": 0.9,
             "reason": "account_status_pattern",
+        }
+
+    if re.search(r"\b(?:book|title)\s+(?:named|called)\b", normalized):
+        return {
+            "bucket": "catalog",
+            "intent": "search_catalog",
+            "confidence": 0.83,
+            "reason": "named_book_pattern",
         }
 
     if re.fullmatch(r"(what'?s new|whats new|new|latest|new additions?)", compact):

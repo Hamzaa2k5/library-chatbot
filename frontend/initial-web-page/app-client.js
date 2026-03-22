@@ -9,7 +9,12 @@
 
   function createClient() {
     const config = window.APP_CONFIG || {};
-    const apiBase = config.apiBase || "http://127.0.0.1:8000";
+    let apiBase = config.apiBase || "http://127.0.0.1:5600";
+    const candidateList = Array.isArray(config.apiBaseCandidates) ? config.apiBaseCandidates : [];
+    const apiBaseCandidates = [apiBase, ...candidateList]
+      .filter((value) => typeof value === "string" && value.trim())
+      .map((value) => value.trim())
+      .filter((value, index, arr) => arr.indexOf(value) === index);
     const storage = config.storage || {};
     const ACCESS_KEY = storage.accessToken || "accessToken";
     const REFRESH_KEY = storage.refreshToken || "refreshToken";
@@ -56,6 +61,10 @@
       return "UNKNOWN";
     }
 
+    function baseOrder() {
+      return [apiBase, ...apiBaseCandidates.filter((value) => value !== apiBase)];
+    }
+
     async function refreshAccessToken() {
       const refresh = localStorage.getItem(REFRESH_KEY);
       if (!refresh) return null;
@@ -74,7 +83,7 @@
       return data.access || null;
     }
 
-    async function apiFetch(path, options = {}) {
+    async function attemptFetch(path, options = {}, base) {
       const headers = { ...(options.headers || {}) };
       const token = localStorage.getItem(ACCESS_KEY);
       if (token) {
@@ -83,22 +92,34 @@
       if (!headers["Content-Type"] && options.body !== undefined && !(options.body instanceof FormData)) {
         headers["Content-Type"] = "application/json";
       }
-
-      const res = await fetch(`${apiBase}${path}`, {
+      return fetch(`${base}${path}`, {
         ...options,
         headers,
       });
+    }
 
-      if (res.status !== 401 || options._retry) {
-        return res;
+    async function apiFetch(path, options = {}) {
+      let lastError = null;
+      for (const base of baseOrder()) {
+        try {
+          const res = await attemptFetch(path, options, base);
+          apiBase = base;
+
+          if (res.status !== 401 || options._retry) {
+            return res;
+          }
+
+          const refreshed = await refreshAccessToken();
+          if (!refreshed) {
+            return res;
+          }
+
+          return attemptFetch(path, { ...options, _retry: true }, apiBase);
+        } catch (error) {
+          lastError = error;
+        }
       }
-
-      const refreshed = await refreshAccessToken();
-      if (!refreshed) {
-        return res;
-      }
-
-      return apiFetch(path, { ...options, _retry: true });
+      throw lastError || new Error("Unable to contact API");
     }
 
     async function getErrorMessage(res, fallback = "Request failed") {

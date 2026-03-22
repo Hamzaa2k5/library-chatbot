@@ -5,7 +5,7 @@
 - Pass rate: 0.95
 - Intent accuracy: 0.95
 - Fallback rate: 0.0474
-- Avg latency (ms): 144.38
+- Avg latency (ms): 174.08
 - Server error count: 0
 - Strict tool rate: 1.0
 - Router source rate: 0.7289
