@@ -182,6 +182,9 @@ def _is_multi_intent_text(text: str) -> bool:
     normalized = str(text or "").strip().lower()
     if not normalized:
         return False
+    # Conditional instructions are not multi-action execution requests.
+    if re.match(r"^(if|when)\s+you\b", normalized):
+        return False
     actionable = re.compile(
         r"\b(recommend|suggest|find|search|show me|do you have|is .* available|what should i read|"
         r"renew|account status|latest arrivals?|new additions?)\b"

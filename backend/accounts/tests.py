@@ -1,8 +1,11 @@
 import json
+import shutil
+import tempfile
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.core.cache import cache
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.signing import TimestampSigner
 from django.test import override_settings
 from django.urls import reverse
@@ -121,6 +124,12 @@ class LogoutEndpointTests(APITestCase):
 
 class MeEndpointTests(APITestCase):
     def setUp(self):
+        self._media_dir = tempfile.mkdtemp(prefix="accounts-tests-media-")
+        self._media_override = override_settings(MEDIA_ROOT=self._media_dir)
+        self._media_override.enable()
+        self.addCleanup(self._media_override.disable)
+        self.addCleanup(lambda: shutil.rmtree(self._media_dir, ignore_errors=True))
+
         self.user = User.objects.create_user(
             username="me_user",
             email="me.user@example.com",
@@ -142,6 +151,8 @@ class MeEndpointTests(APITestCase):
         self.assertEqual(response.data["username"], "me_user")
         self.assertEqual(response.data["email"], "me.user@example.com")
         self.assertEqual(response.data["role"], Profile.Role.STUDENT)
+        self.assertIn("avatar_url", response.data)
+        self.assertEqual(response.data["avatar_url"], "")
 
     def test_me_patch_updates_name_and_email(self):
         self.client.force_authenticate(self.user)
@@ -164,6 +175,91 @@ class MeEndpointTests(APITestCase):
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_me_patch_uploads_avatar_file(self):
+        self.client.force_authenticate(self.user)
+        avatar = SimpleUploadedFile(
+            "avatar.png",
+            b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01",
+            content_type="image/png",
+        )
+        response = self.client.patch(
+            "/api/me/",
+            {"avatar_file": avatar},
+            format="multipart",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertTrue(bool(self.user.profile.avatar_file))
+        self.assertTrue(self.user.profile.avatar_file.name.startswith("avatars/"))
+        self.assertIn("/media/avatars/", response.data["avatar_url"])
+
+    def test_me_patch_rejects_invalid_avatar_file_type(self):
+        self.client.force_authenticate(self.user)
+        avatar = SimpleUploadedFile(
+            "avatar.txt",
+            b"not-an-image",
+            content_type="text/plain",
+        )
+        response = self.client.patch(
+            "/api/me/",
+            {"avatar_file": avatar},
+            format="multipart",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("image file", str(response.data.get("detail", "")).lower())
+
+    def test_me_patch_can_remove_avatar(self):
+        self.client.force_authenticate(self.user)
+        avatar = SimpleUploadedFile(
+            "avatar.png",
+            b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01",
+            content_type="image/png",
+        )
+        upload_response = self.client.patch(
+            "/api/me/",
+            {"avatar_file": avatar},
+            format="multipart",
+        )
+        self.assertEqual(upload_response.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertTrue(bool(self.user.profile.avatar_file))
+
+        remove_response = self.client.patch(
+            "/api/me/",
+            {"remove_avatar": True},
+            format="json",
+        )
+        self.assertEqual(remove_response.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertFalse(bool(self.user.profile.avatar_file))
+        self.assertEqual(remove_response.data["avatar_url"], "")
+
+    def test_me_patch_without_avatar_keeps_existing_avatar(self):
+        self.client.force_authenticate(self.user)
+        avatar = SimpleUploadedFile(
+            "avatar.png",
+            b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01",
+            content_type="image/png",
+        )
+        upload_response = self.client.patch(
+            "/api/me/",
+            {"avatar_file": avatar},
+            format="multipart",
+        )
+        self.assertEqual(upload_response.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        original_name = self.user.profile.avatar_file.name
+
+        patch_response = self.client.patch(
+            "/api/me/",
+            {"first_name": "Still"},
+            format="json",
+        )
+        self.assertEqual(patch_response.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.profile.avatar_file.name, original_name)
+        self.assertIn("/media/avatars/", patch_response.data["avatar_url"])
 
 
 class AdminUserOpsTests(APITestCase):

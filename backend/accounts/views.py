@@ -1,5 +1,6 @@
 import json
 import secrets
+from pathlib import Path
 
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
@@ -30,6 +31,17 @@ from .serializers import (
 )
 from .models import BorrowBlock, Profile
 from .sso_adapter import SSOAdapter
+
+AVATAR_MAX_BYTES = 3 * 1024 * 1024
+AVATAR_ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp"}
+
+
+def _as_bool(value):
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return False
+    return str(value).strip().lower() in {"1", "true", "yes", "on"}
 
 
 class LoginView(TokenObtainPairView):
@@ -270,15 +282,24 @@ def me_view(request):
     GET /api/me
     PATCH /api/me
     GET returns the current authenticated user's information.
-    PATCH updates first_name, last_name, email for the authenticated user.
+    PATCH updates first_name, last_name, email and avatar for the authenticated user.
     """
     user = request.user
+    profile = Profile.objects.filter(user=user).first()
 
     if request.method == "PATCH":
-        payload = request.data if isinstance(request.data, dict) else {}
-        first_name = payload.get("first_name")
-        last_name = payload.get("last_name")
-        email = payload.get("email")
+        payload = request.data if hasattr(request, "data") else {}
+        first_name = payload.get("first_name") if hasattr(payload, "get") else None
+        last_name = payload.get("last_name") if hasattr(payload, "get") else None
+        email = payload.get("email") if hasattr(payload, "get") else None
+        remove_avatar = _as_bool(payload.get("remove_avatar")) if hasattr(payload, "get") else False
+        avatar_file = request.FILES.get("avatar_file") if hasattr(request, "FILES") else None
+
+        if avatar_file is not None and remove_avatar:
+            return Response(
+                {"detail": "Provide either avatar_file or remove_avatar, not both."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         update_fields = []
         if first_name is not None:
@@ -299,16 +320,52 @@ def me_view(request):
 
         if update_fields:
             user.save(update_fields=update_fields)
+
+        if avatar_file is not None or remove_avatar:
+            if profile is None:
+                profile = Profile.objects.create(user=user)
+            if remove_avatar:
+                if profile.avatar_file:
+                    profile.avatar_file.delete(save=False)
+                    profile.avatar_file = None
+                    profile.save(update_fields=["avatar_file"])
+            else:
+                content_type = str(getattr(avatar_file, "content_type", "")).lower()
+                extension = Path(str(getattr(avatar_file, "name", ""))).suffix.lower()
+                file_size = int(getattr(avatar_file, "size", 0) or 0)
+
+                if content_type and not content_type.startswith("image/"):
+                    return Response(
+                        {"detail": "Avatar must be an image file."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                if extension and extension not in AVATAR_ALLOWED_EXTENSIONS:
+                    return Response(
+                        {"detail": "Avatar file type is not supported."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                if file_size > AVATAR_MAX_BYTES:
+                    return Response(
+                        {"detail": "Avatar file must be 3MB or smaller."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+
+                old_name = profile.avatar_file.name if profile.avatar_file else ""
+                profile.avatar_file = avatar_file
+                profile.save(update_fields=["avatar_file"])
+                if old_name and old_name != profile.avatar_file.name:
+                    try:
+                        profile.avatar_file.storage.delete(old_name)
+                    except Exception:
+                        pass
     
-    try:
-        # Try to get the user's profile
-        profile = Profile.objects.get(user=user)
-        serializer = UserProfileSerializer(profile)
+    if profile is not None:
+        serializer = UserProfileSerializer(profile, context={"request": request})
         return Response(serializer.data, status=status.HTTP_200_OK)
-    except Profile.DoesNotExist:
-        # If no profile exists, return user data with role as "UNKNOWN"
-        serializer = UserMeSerializer(user)
-        return Response(serializer.data, status=status.HTTP_200_OK)
+
+    # If no profile exists, return user data with role as "UNKNOWN"
+    serializer = UserMeSerializer(user, context={"request": request})
+    return Response(serializer.data, status=status.HTTP_200_OK)
 
 
 @extend_schema(responses={200: OpenApiTypes.OBJECT})

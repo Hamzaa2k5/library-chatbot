@@ -12,6 +12,12 @@ TOPIC_ALIASES = {
     "software dev": "software engineering",
     "software development": "software engineering",
     "mental health": "psychology",
+    "psycology": "psychology",
+    "psycholgy": "psychology",
+    "children fantasy": "fantasy",
+    "kids fantasy": "fantasy",
+    "legal": "law",
+    "legal studies": "law",
     "sci fi": "science fiction",
     "nonfiction": "non fiction",
 }
@@ -31,6 +37,7 @@ TOPIC_HINTS = (
     "history",
     "literature",
     "finance",
+    "law",
     "business",
     "fiction",
     "non fiction",
@@ -139,6 +146,8 @@ def _extract_topic(text: str) -> Optional[str]:
         return None
     normalized = re.sub(r"\bavaliability\b", "availability", normalized)
     normalized = re.sub(r"\bavailablity\b", "availability", normalized)
+    normalized = re.sub(r"\bpsycology\b", "psychology", normalized)
+    normalized = re.sub(r"\bpsycholgy\b", "psychology", normalized)
     normalized = re.sub(r"\s+", " ", normalized).strip()
 
     for alias, canonical in TOPIC_ALIASES.items():
@@ -146,12 +155,15 @@ def _extract_topic(text: str) -> Optional[str]:
             return canonical
 
     for hint in TOPIC_HINTS:
-        if hint in normalized:
+        if re.search(rf"\b{re.escape(hint)}\b", normalized):
             return hint
 
     match = re.search(r"\b(?:on|for|about)\s+([a-z0-9][a-z0-9\s&-]{2,80})", normalized)
     if match:
         phrase = match.group(1)
+        phrase = re.sub(r"\b([a-z0-9]{4,})books?\b", r"\1", phrase)
+        phrase = re.sub(r"\b(?:please|pls)\b", " ", phrase)
+        phrase = re.sub(r"\s+", " ", phrase).strip(" ?.,")
         phrase = re.split(r"\b(?:book|books|recommend|recommendation|available|availability)\b", phrase)[0].strip(" ?.,")
         if phrase:
             topic = TOPIC_ALIASES.get(phrase, phrase)

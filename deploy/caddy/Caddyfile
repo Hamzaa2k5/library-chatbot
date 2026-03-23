@@ -1,5 +1,6 @@
 {
   email {$ACME_EMAIL}
+  auto_https off
 }
 
 (site_handlers) {
@@ -15,8 +16,13 @@
     reverse_proxy backend:8000
   }
 
-  handle /static/* {
+  handle_path /static/* {
     root * /srv/static
+    file_server
+  }
+
+  handle_path /media/* {
+    root * /srv/media
     file_server
   }
 
@@ -26,10 +32,6 @@
   }
 }
 
-http://localhost, http://127.0.0.1 {
-  import site_handlers
-}
-
-{$APP_DOMAIN} {
+:80 {
   import site_handlers
 }

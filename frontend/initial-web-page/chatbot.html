@@ -7,6 +7,7 @@
 
   <link href="vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet" />
   <link href="vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="app-theme.css" rel="stylesheet" />
   <script src="vendor/tailwind/tailwindcss-cdn.js"></script>
 
   <style>
@@ -56,7 +57,8 @@
           </button>
           <div class="dropdown">
             <button class="btn btn-outline-primary dropdown-toggle btn-sm" data-bs-toggle="dropdown" type="button">
-              <i class="bi bi-person-circle me-1"></i>
+              <img data-nav-avatar class="rounded-circle d-none me-1" alt="Profile picture" style="width:24px;height:24px;object-fit:cover;" />
+              <i data-nav-avatar-fallback class="bi bi-person-circle me-1"></i>
               <span class="d-none d-sm-inline">Student</span>
             </button>
             <ul class="dropdown-menu dropdown-menu-end">
@@ -170,6 +172,7 @@
   <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
   <script src="config.js"></script>
   <script src="app-client.js"></script>
+  <script src="app-theme.js"></script>
   <script>
     (function () {
       const root = document.documentElement;
@@ -182,6 +185,8 @@
       const alertBox = document.getElementById("chatAlert");
       const logoutBtn = document.getElementById("logoutBtn");
       const quickPrompts = document.querySelectorAll(".quick-prompt");
+      const navAvatar = document.querySelector("[data-nav-avatar]");
+      const navAvatarFallback = document.querySelector("[data-nav-avatar-fallback]");
       const client = (window.APP_CLIENT && window.APP_CLIENT.create) ? window.APP_CLIENT.create() : null;
 
       let sessionId = null;
@@ -191,10 +196,41 @@
         themeIcon.className = theme === "dark" ? "bi bi-sun-fill" : "bi bi-moon-fill";
       }
 
+      function updateNavAvatar(profile) {
+        if (!navAvatar || !navAvatarFallback) return;
+        const avatarUrl = String(profile?.avatar_url || "").trim();
+        const lower = avatarUrl.toLowerCase();
+        const valid =
+          lower.startsWith("http://") ||
+          lower.startsWith("https://") ||
+          lower.startsWith("/") ||
+          lower.startsWith("media/");
+        const apiBase = String(window.APP_CONFIG?.apiBase || window.location.origin || "").replace(/\/+$/, "");
+        const resolvedUrl =
+          valid && (lower.startsWith("http://") || lower.startsWith("https://"))
+            ? avatarUrl
+            : (valid ? (avatarUrl.startsWith("/") ? `${apiBase}${avatarUrl}` : `${apiBase}/${avatarUrl}`) : "");
+        if (valid) {
+          navAvatar.onerror = () => {
+            navAvatar.removeAttribute("src");
+            navAvatar.classList.add("d-none");
+            navAvatarFallback.classList.remove("d-none");
+          };
+          navAvatar.src = resolvedUrl;
+          navAvatar.classList.remove("d-none");
+          navAvatarFallback.classList.add("d-none");
+        } else {
+          navAvatar.removeAttribute("src");
+          navAvatar.classList.add("d-none");
+          navAvatarFallback.classList.remove("d-none");
+        }
+      }
+
       function initTheme() {
         const savedTheme = localStorage.getItem("theme") || "light";
         root.setAttribute("data-bs-theme", savedTheme);
         setThemeIcon(savedTheme);
+        window.APP_THEME?.init?.();
       }
 
       function showAlert(message, type) {
@@ -269,6 +305,7 @@
           window.location.href = "login.html";
           return false;
         }
+        updateNavAvatar(profile);
         return true;
       }
 
@@ -323,6 +360,7 @@
         root.setAttribute("data-bs-theme", next);
         localStorage.setItem("theme", next);
         setThemeIcon(next);
+        window.APP_THEME?.init?.();
       });
 
       logoutBtn.addEventListener("click", () => {
@@ -347,6 +385,7 @@
       });
 
       initTheme();
+      updateNavAvatar(client?.getCurrentUser?.() || null);
       addMessage("Hi. Ask me about books, renewals, recommendations, account status, or latest arrivals.", "bot");
       ensureAuth();
     })();

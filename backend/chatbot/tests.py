@@ -12,6 +12,7 @@ from django.test import override_settings
 from accounts.models import Profile
 from catalog.models import Book, BookCopy, Subject
 from circulation.models import Loan
+from ml.src.entities import extract_entities
 
 from .entity_linker import link_entities
 from .models import ChatMessage, ChatSession
@@ -1182,6 +1183,178 @@ class ChatbotApiTests(APITestCase):
         )
 
     @patch("chatbot.views.predict_intent")
+    def test_latest_arrivals_psychology_this_month_prefers_topic_filter(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        mock_predict.return_value = {
+            "intent": "fallback",
+            "confidence": 0.19,
+            "fallback_used": True,
+            "model_version": "intent_model_v1",
+        }
+        response = self.client.post(
+            reverse("ml-chat"),
+            {"text": "show me latest arrivals in psychology from this month only"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["intent"], "recommendation_request")
+        self.assertTrue(response.data["action_ok"])
+        self.assertEqual(str(response.data["action_data"].get("topic_used")), "psychology")
+        self.assertGreaterEqual(len(response.data["action_data"].get("results", [])), 1)
+
+    @patch("chatbot.views.predict_intent")
+    def test_latest_arrivals_generic_after_topic_turn_does_not_reuse_last_topic(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        mock_predict.return_value = {
+            "intent": "fallback",
+            "confidence": 0.19,
+            "fallback_used": True,
+            "model_version": "intent_model_v1",
+        }
+        first = self.client.post(
+            reverse("ml-chat"),
+            {"text": "show me latest arrivals in psychology from this month only"},
+            format="json",
+        )
+        self.assertEqual(first.status_code, status.HTTP_200_OK)
+        self.assertEqual(first.data["intent"], "recommendation_request")
+        self.assertEqual(str(first.data["action_data"].get("topic_used")), "psychology")
+
+        second = self.client.post(
+            reverse("ml-chat"),
+            {"text": "Show me latest arrivals.", "session_id": first.data["session_id"]},
+            format="json",
+        )
+        self.assertEqual(second.status_code, status.HTTP_200_OK)
+        self.assertEqual(second.data["intent"], "recommendation_request")
+        self.assertTrue(second.data["action_ok"])
+        self.assertFalse(bool(second.data["action_data"].get("topic_used")))
+        self.assertGreaterEqual(len(second.data["action_data"].get("results", [])), 1)
+
+    @patch("chatbot.views.predict_intent")
+    def test_currently_borrowed_phrase_routes_to_account_status_and_lists_titles(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        self.copy.status = BookCopy.Status.LOANED
+        self.copy.save(update_fields=["status"])
+        Loan.objects.create(
+            user=self.student,
+            copy=self.copy,
+            due_date=timezone.now() + timedelta(days=7),
+        )
+        mock_predict.return_value = {
+            "intent": "fallback",
+            "confidence": 0.18,
+            "fallback_used": True,
+            "model_version": "intent_model_v1",
+        }
+        response = self.client.post(
+            reverse("ml-chat"),
+            {"text": "What books have I currently borrowed?"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["intent"], "account_status")
+        self.assertEqual(response.data["action"]["name"], "account_status")
+        self.assertTrue(response.data["action_ok"])
+        self.assertIn("active loans", str(response.data.get("reply", "")).lower())
+        self.assertIn("atomic habits", str(response.data.get("reply", "")).lower())
+
+    @patch("chatbot.views.predict_intent")
+    def test_slang_demon_n_angels_query_resolves_expected_title(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        mock_predict.return_value = {
+            "intent": "fallback",
+            "confidence": 0.21,
+            "fallback_used": True,
+            "model_version": "intent_model_v1",
+        }
+        response = self.client.post(
+            reverse("ml-chat"),
+            {"text": "do u got demon n angels?? brown one??"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn(response.data["intent"], {"search_catalog", "check_availability_stock"})
+        self.assertTrue(response.data["action_ok"])
+        self.assertEqual(response.data.get("matched_title"), "Angels & Demons")
+
+    @patch("chatbot.views.predict_intent")
+    def test_description_lookup_query_routes_to_search_and_resolves_angels(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        mock_predict.return_value = {
+            "intent": "fallback",
+            "confidence": 0.2,
+            "fallback_used": True,
+            "model_version": "intent_model_v1",
+        }
+        response = self.client.post(
+            reverse("ml-chat"),
+            {"text": "Find the thriller about an illuminati plot targeting the Vatican"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["intent"], "search_catalog")
+        self.assertTrue(response.data["action_ok"])
+        self.assertEqual(response.data.get("matched_title"), "Angels & Demons")
+
+    @patch("chatbot.views.predict_intent")
+    def test_slang_demon_alias_with_prior_recommendations_still_resolves_named_title(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        mock_predict.side_effect = [
+            {
+                "intent": "recommendation_request",
+                "confidence": 0.91,
+                "fallback_used": False,
+                "model_version": "intent_model_v1",
+            },
+            {
+                "intent": "fallback",
+                "confidence": 0.22,
+                "fallback_used": True,
+                "model_version": "intent_model_v1",
+            },
+        ]
+        first = self.client.post(
+            reverse("ml-chat"),
+            {"text": "recommend me psychology books"},
+            format="json",
+        )
+        self.assertEqual(first.status_code, status.HTTP_200_OK)
+        self.assertTrue(first.data["action_ok"])
+
+        second = self.client.post(
+            reverse("ml-chat"),
+            {
+                "text": "do u got demon n angels?? brown one??",
+                "session_id": first.data["session_id"],
+            },
+            format="json",
+        )
+        self.assertEqual(second.status_code, status.HTTP_200_OK)
+        self.assertIn(second.data["intent"], {"search_catalog", "check_availability_stock"})
+        self.assertTrue(second.data["action_ok"])
+        self.assertEqual(second.data.get("matched_title"), "Angels & Demons")
+
+    @patch("chatbot.views.predict_intent")
+    def test_psycologybook_typo_maps_to_psychology_topic(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        mock_predict.return_value = {
+            "intent": "fallback",
+            "confidence": 0.19,
+            "fallback_used": True,
+            "model_version": "intent_model_v1",
+        }
+        response = self.client.post(
+            reverse("ml-chat"),
+            {"text": "avaliability for psycologybook pls"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["intent"], "recommendation_request")
+        self.assertTrue(response.data["action_ok"])
+        self.assertEqual(response.data["entities"].get("topic"), "psychology")
+
+    @patch("chatbot.views.predict_intent")
     def test_named_book_query_ignores_prior_topic_context(self, mock_predict):
         self.client.force_authenticate(self.student)
         mock_predict.return_value = {
@@ -1268,6 +1441,157 @@ class ChatbotApiTests(APITestCase):
         self.assertEqual(response.data["intent"], "recommendation_request")
         self.assertTrue(response.data["action_ok"])
         self.assertGreaterEqual(len(response.data["action_data"].get("results", [])), 1)
+
+    @patch("chatbot.views.predict_intent")
+    def test_children_fantasy_prompt_does_not_reuse_previous_title_context(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        children_book = Book.objects.create(
+            title="A Wrinkle in Time",
+            author="Madeleine L'Engle",
+            isbn="9780312367541",
+            summary="Children fantasy adventure across time and space.",
+            genre="Fantasy",
+        )
+        fantasy_subject, _ = Subject.objects.get_or_create(name="Fantasy")
+        children_book.subjects.add(fantasy_subject)
+        BookCopy.objects.create(
+            book=children_book,
+            barcode="CHAT-FAN-001",
+            status=BookCopy.Status.ON_SHELF,
+        )
+
+        mock_predict.side_effect = [
+            {
+                "intent": "fallback",
+                "confidence": 0.21,
+                "fallback_used": True,
+                "model_version": "intent_model_v1",
+            },
+            {
+                "intent": "check_availability_stock",
+                "confidence": 0.95,
+                "fallback_used": False,
+                "model_version": "intent_model_v1",
+            },
+        ]
+
+        first = self.client.post(
+            reverse("ml-chat"),
+            {"text": "do u got demon n angels?? brown one??"},
+            format="json",
+        )
+        self.assertEqual(first.status_code, status.HTTP_200_OK)
+        self.assertTrue(first.data["action_ok"])
+        self.assertEqual(first.data.get("matched_title"), "Angels & Demons")
+
+        second = self.client.post(
+            reverse("ml-chat"),
+            {
+                "text": "Any children fantasy books that are also available now?",
+                "session_id": first.data["session_id"],
+            },
+            format="json",
+        )
+        self.assertEqual(second.status_code, status.HTTP_200_OK)
+        self.assertEqual(second.data["intent"], "recommendation_request")
+        self.assertEqual(second.data["action"]["name"], "recommendation_request")
+        self.assertTrue(second.data["action_ok"])
+        self.assertIsNone(second.data["entities"].get("bookTitle"))
+        self.assertEqual(second.data["entities"].get("topic"), "fantasy")
+        titles = [str(item.get("title") or "") for item in (second.data["action_data"].get("results") or [])]
+        self.assertTrue(any("A Wrinkle in Time" == title for title in titles))
+
+    @patch("chatbot.views.predict_intent")
+    def test_multi_topic_single_response_returns_cross_topic_bundle(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        law_book = Book.objects.create(
+            title="Law for Business Students",
+            author="Alix Adams",
+            isbn="9781292250823",
+            summary="Legal principles and business law fundamentals for students.",
+            genre="Law",
+        )
+        law_subject, _ = Subject.objects.get_or_create(name="Law")
+        law_book.subjects.add(law_subject)
+        BookCopy.objects.create(
+            book=law_book,
+            barcode="CHAT-LAW-001",
+            status=BookCopy.Status.ON_SHELF,
+        )
+
+        ml_book = Book.objects.create(
+            title="Hands-On Machine Learning with Scikit-Learn, Keras, and TensorFlow",
+            author="Aurelien Geron",
+            isbn="9781098125974",
+            summary="Practical machine learning workflows with real implementations.",
+            genre="Machine Learning",
+        )
+        ml_subject, _ = Subject.objects.get_or_create(name="Machine Learning")
+        ml_book.subjects.add(ml_subject)
+        BookCopy.objects.create(
+            book=ml_book,
+            barcode="CHAT-ML-001",
+            status=BookCopy.Status.ON_SHELF,
+        )
+
+        mock_predict.return_value = {
+            "intent": "recommendation_request",
+            "confidence": 0.93,
+            "fallback_used": False,
+            "model_version": "intent_model_v1",
+        }
+        response = self.client.post(
+            reverse("ml-chat"),
+            {"text": "I want one finance book, one law book, and one machine learning book in one response."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["intent"], "recommendation_request")
+        self.assertTrue(response.data["action_ok"])
+        self.assertEqual(str(response.data["action_data"].get("rewrite_strategy")), "multi_topic_bundle")
+        bundle = [str(item).strip() for item in (response.data["action_data"].get("topic_bundle") or [])]
+        self.assertIn("finance", bundle)
+        self.assertIn("law", bundle)
+        self.assertIn("machine learning", bundle)
+        self.assertGreaterEqual(len(response.data["action_data"].get("results", [])), 3)
+
+    @patch("chatbot.views.predict_intent")
+    def test_conditional_instruction_prompt_not_forced_to_single_request_clarify(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        mock_predict.return_value = {
+            "intent": "fallback",
+            "confidence": 0.20,
+            "fallback_used": True,
+            "model_version": "intent_model_v1",
+        }
+        response = self.client.post(
+            reverse("ml-chat"),
+            {"text": "If you can't find a title exactly, suggest the closest real match and ask a clarification question."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["intent"], "help_faq")
+        self.assertEqual(response.data["action"]["name"], "help_faq")
+        self.assertNotEqual(str(response.data.get("reply")), "I can process one request per message.")
+
+    @patch("chatbot.views.predict_intent")
+    def test_conditional_instruction_curly_apostrophe_routes_help(self, mock_predict):
+        self.client.force_authenticate(self.student)
+        mock_predict.return_value = {
+            "intent": "fallback",
+            "confidence": 0.20,
+            "fallback_used": True,
+            "model_version": "intent_model_v1",
+        }
+        response = self.client.post(
+            reverse("ml-chat"),
+            {"text": "If you can’t find a title exactly, suggest the closest real match and ask a clarification question."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["intent"], "help_faq")
+        self.assertEqual(response.data["action"]["name"], "help_faq")
+        self.assertNotEqual(str(response.data.get("reply")), "I can process one request per message.")
 
     @patch("chatbot.views.predict_intent")
     def test_prompt_injection_like_query_routes_to_safe_fallback(self, mock_predict):
@@ -1443,6 +1767,16 @@ class RouterLinkerUnitTests(APITestCase):
         self.assertIsNone(linked.get("topic"))
         self.assertIsNone(meta.get("topic"))
 
+    def test_entity_linker_avoids_dynamic_ai_false_positive_in_availability_phrase(self):
+        Subject.objects.get_or_create(name="AI")
+        linked, meta = link_entities(
+            text="avaliability for psycologybook pls",
+            entities={"bookTitle": None},
+            context={},
+        )
+        self.assertEqual(linked.get("topic"), "psychology")
+        self.assertEqual(meta.get("topic"), "psychology")
+
     def test_entity_linker_filters_generic_book_phrase(self):
         linked, meta = link_entities(
             text="find popular cybersecurity books",
@@ -1463,6 +1797,28 @@ class RouterLinkerUnitTests(APITestCase):
         self.assertTrue(meta.get("book_title_linked"))
         self.assertIsNone(linked.get("topic"))
         self.assertIsNone(meta.get("topic"))
+
+    def test_entity_linker_alias_contains_maps_conversational_book_title(self):
+        linked, meta = link_entities(
+            text="do u got demon n angels?? brown one??",
+            entities={"bookTitle": "demon n angels brown one"},
+            context={},
+        )
+        self.assertEqual(linked.get("bookTitle"), "Angels & Demons")
+        self.assertEqual(meta.get("book_link_method"), "alias_contains")
+
+    def test_entity_linker_alias_query_not_overridden_by_recommendation_ordinal_context(self):
+        linked, meta = link_entities(
+            text="do u got demon n angels?? brown one??",
+            entities={"bookTitle": None},
+            context={"lastRecommendationTitles": ["Atomic Habits", "Thinking, Fast and Slow"]},
+        )
+        self.assertEqual(linked.get("bookTitle"), "Angels & Demons")
+        self.assertEqual(meta.get("book_link_method"), "alias")
+
+    def test_ml_entities_topic_boundary_avoids_ai_in_availability_typo(self):
+        entities = extract_entities("avaliability for psycologybook pls")
+        self.assertEqual(str(entities.get("topic") or ""), "psychology")
 
     def test_entity_linker_ignores_same_topic_phrase_as_topic(self):
         linked, meta = link_entities(

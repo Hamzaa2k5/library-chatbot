@@ -355,7 +355,37 @@ def _build_demo_books():
         _book_row("The Alchemist", "Paulo Coelho", "9780062315007", genre="Fiction", subjects=["Fiction", "Philosophy"], summary="Allegorical journey about purpose, resilience, and personal legend."),
     ]
 
+    long_summary_overrides = {
+        "Angels & Demons": "A fast-paced thriller where symbologist Robert Langdon races from CERN to Rome after evidence points to a revived Illuminati plot targeting Vatican City. The story blends religious history, scientific symbolism, and high-stakes clues as time-sensitive threats unfold across major Roman landmarks.",
+        "The Martian": "After a mission accident leaves Mark Watney stranded on Mars, he uses engineering, botany, and relentless problem-solving to stay alive. The novel mixes survival tension with realistic science, communication delays, and a rescue effort coordinated across Earth and space agencies.",
+        "Dune": "Set on the desert planet Arrakis, this epic science fiction novel follows political conflict around spice production, imperial power, and survival in a hostile ecosystem. It explores prophecy, ecology, leadership, and long-term strategy through interlocking family and faction struggles.",
+        "1984": "A dystopian narrative about surveillance, propaganda, and authoritarian control, centered on Winston Smith's quiet rebellion against the Party. The novel examines censorship, manipulated truth, and psychological coercion through concepts like doublethink and perpetual war.",
+        "Thinking, Fast and Slow": "Daniel Kahneman explains two systems of thought: fast intuition and slow reasoning. Through cognitive bias experiments and behavioral economics examples, the book shows how judgment errors affect risk decisions, policy choices, and everyday personal finance behavior.",
+        "Atomic Habits": "James Clear presents a practical behavior-change framework built on tiny daily improvements, identity-based routines, and environment design. The book details cues, cravings, responses, and rewards, with actionable methods for habit tracking, consistency, and long-term outcomes.",
+        "Organic Chemistry": "A foundational chemistry text covering molecular structure, reaction mechanisms, synthesis planning, and stereochemistry. It emphasizes mechanism-driven reasoning, functional group transformations, and laboratory-style problem solving relevant to medicine, biology, and materials science.",
+        "The Feynman Lectures on Physics": "A broad conceptual and mathematical tour through mechanics, electromagnetism, thermodynamics, and quantum ideas by Richard Feynman. The lectures focus on first principles, physical intuition, and elegant explanations of complex phenomena in theoretical and applied physics.",
+        "A First Course in General Relativity": "An accessible introduction to spacetime geometry, tensors, and Einstein's gravitational framework. The text connects mathematics to physical interpretation, including curvature, black holes, and cosmological models used in modern astrophysics.",
+        "Campbell Biology": "A comprehensive biology reference spanning cell structure, genetics, evolution, ecology, and organismal systems. It integrates experimental methods, visual explanations, and real-world biological applications from molecular pathways to ecosystem dynamics.",
+        "Calculus: Early Transcendentals": "A detailed calculus resource focused on limits, derivatives, integrals, and multivariable methods with strong applications. The book emphasizes conceptual understanding, computational fluency, and modeling for engineering, physics, and economics problems.",
+        "Law for Business Students": "Introduces legal reasoning for business contexts, including contracts, torts, corporate governance, and regulatory compliance. Case-driven explanations show how legal risk, liability, and ethical responsibilities shape commercial decision-making.",
+        "Options, Futures, and Other Derivatives": "A quantitative finance text on derivatives pricing, hedging, and risk management, including options, futures, swaps, and portfolio strategies. It combines mathematical models with practical market usage and scenario-based valuation decisions.",
+        "Principles of Economics": "A full-spectrum introduction to microeconomics and macroeconomics, covering incentives, market structures, inflation, unemployment, and fiscal-monetary policy. It frames economic reasoning around trade-offs, efficiency, welfare, and long-run growth.",
+        "Guyton and Hall Textbook of Medical Physiology": "Core medical physiology coverage of cardiovascular, renal, respiratory, endocrine, and neural systems with clinical context. The book links mechanisms to disease states and diagnostic reasoning used in medicine and allied health programs.",
+        "The Design of Everyday Things": "Don Norman explains user-centered design through affordances, feedback, constraints, and error prevention. Practical examples show how interface and product decisions influence usability, safety, and human behavior in daily life.",
+        "Silent Spring": "A landmark environmental science work documenting ecological harm from uncontrolled pesticide use. It connects field evidence, systems thinking, and policy implications for biodiversity, public health, and responsible environmental stewardship.",
+        "Influence: The Psychology of Persuasion": "Cialdini outlines persuasion principles like reciprocity, authority, scarcity, commitment, and social proof. The book explains how influence works in marketing, negotiation, and everyday interactions, while highlighting defenses against manipulation.",
+        "Man's Search for Meaning": "Viktor Frankl combines personal history with existential psychology, arguing that meaning can sustain resilience under extreme hardship. The book introduces logotherapy and explores responsibility, purpose, and dignity in difficult conditions.",
+        "Meditations": "A collection of Stoic reflections by Marcus Aurelius on discipline, humility, duty, and emotional regulation. The text emphasizes practical ethics, self-governance, and perspective for leadership and personal conduct.",
+        "The Holy Quran (Translation)": "An academic-friendly English translation used in religion and comparative studies, covering themes of ethics, law, social responsibility, spirituality, and accountability. It is frequently referenced in courses discussing theology, language, and cultural history.",
+        "The Waste Land and Other Poems": "A modernist poetry collection known for dense literary allusion, fragmented voice, and post-war cultural critique. It is a key text in English literature for close reading, symbolism, and intertextual analysis.",
+    }
+
     rows = core + diverse + extended
+    for row in rows:
+        override = long_summary_overrides.get(row["title"])
+        if override:
+            row["summary"] = override
+
     for index, row in enumerate(rows, start=1):
         if not row.get("barcode"):
             row["barcode"] = f"DBX-DV-{index:03d}"

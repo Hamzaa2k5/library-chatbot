@@ -38,10 +38,11 @@ class UserProfileSerializer(serializers.ModelSerializer):
     email = serializers.SerializerMethodField()
     first_name = serializers.SerializerMethodField()
     last_name = serializers.SerializerMethodField()
+    avatar_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Profile
-        fields = ['id', 'username', 'email', 'first_name', 'last_name', 'role']
+        fields = ['id', 'username', 'email', 'first_name', 'last_name', 'role', 'avatar_url']
 
     def get_id(self, obj):
         return obj.user.id
@@ -58,17 +59,40 @@ class UserProfileSerializer(serializers.ModelSerializer):
     def get_last_name(self, obj):
         return obj.user.last_name
 
+    def get_avatar_url(self, obj):
+        avatar = getattr(obj, "avatar_file", None)
+        if not avatar:
+            return ""
+        try:
+            return avatar.url
+        except Exception:
+            return ""
+
 
 class UserMeSerializer(serializers.ModelSerializer):
     """Serializer for /api/me endpoint when user has no profile"""
     role = serializers.SerializerMethodField()
+    avatar_url = serializers.SerializerMethodField()
 
     class Meta:
         model = User
-        fields = ['id', 'username', 'email', 'first_name', 'last_name', 'role']
+        fields = ['id', 'username', 'email', 'first_name', 'last_name', 'role', 'avatar_url']
 
     def get_role(self, obj):
         return 'UNKNOWN'
+
+    def get_avatar_url(self, obj):
+        try:
+            profile = obj.profile
+        except Profile.DoesNotExist:
+            profile = None
+        avatar = getattr(profile, "avatar_file", None) if profile else None
+        if avatar:
+            try:
+                return avatar.url
+            except Exception:
+                return ""
+        return ""
 
 
 class RegisterSerializer(serializers.Serializer):

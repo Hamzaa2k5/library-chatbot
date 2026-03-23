@@ -6,6 +6,7 @@
   <title>LibManage | Settings</title>
   <link href="vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet" />
   <link href="vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="app-theme.css" rel="stylesheet" />
   <script src="vendor/tailwind/tailwindcss-cdn.js"></script>
 </head>
 <body class="bg-body">
@@ -36,7 +37,8 @@
           </button>
           <div class="dropdown">
             <button class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" type="button">
-              <i class="bi bi-person-circle me-1"></i>
+              <img data-nav-avatar class="rounded-circle d-none me-1" alt="Profile picture" style="width:24px;height:24px;object-fit:cover;" />
+              <i data-nav-avatar-fallback class="bi bi-person-circle me-1"></i>
               <span class="d-none d-sm-inline">Student</span>
             </button>
             <ul class="dropdown-menu dropdown-menu-end">
@@ -129,9 +131,91 @@
                   <input id="settingsRole" class="form-control" type="text" disabled />
                 </div>
                 <div class="col-12">
+                  <label for="settingsAvatarFile" class="form-label fw-semibold">Profile Picture</label>
+                  <input
+                    id="settingsAvatarFile"
+                    class="form-control"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif,image/bmp"
+                  />
+                  <div class="form-text">Upload JPG, PNG, WEBP, GIF, or BMP (max 3MB).</div>
+                </div>
+                <div class="col-12">
+                  <div class="d-flex align-items-center gap-3 p-3 border rounded-3">
+                    <img id="settingsAvatarPreview" class="rounded-circle d-none" alt="Avatar preview" style="width:64px;height:64px;object-fit:cover;" />
+                    <div id="settingsAvatarPreviewFallback" class="rounded-circle border d-flex align-items-center justify-content-center" style="width:64px;height:64px;">
+                      <i class="bi bi-person fs-3 text-body-secondary"></i>
+                    </div>
+                    <div class="small text-body-secondary">Preview updates when you choose a local image file.</div>
+                  </div>
+                </div>
+                <div class="col-12">
+                  <button id="settingsAvatarRemoveBtn" class="btn btn-outline-secondary btn-sm" type="button">
+                    <i class="bi bi-trash3 me-1"></i>Remove Profile Picture
+                  </button>
+                </div>
+                <div class="col-12">
                   <button class="btn btn-primary" type="submit"><i class="bi bi-check2-circle me-1"></i>Save Profile</button>
                 </div>
               </form>
+            </section>
+
+            <section class="rounded-4 border bg-body p-4 shadow-sm mb-4">
+              <div class="d-flex flex-column flex-lg-row justify-content-between align-items-start align-items-lg-center gap-3 mb-3">
+                <div>
+                  <div class="inline-flex items-center gap-2 px-3 py-2 rounded-full border border-primary/20 bg-primary/10 text-primary text-sm fw-semibold">
+                    <i class="bi bi-palette"></i>
+                    Theme Colors
+                  </div>
+                  <h2 class="h5 fw-bold mt-3 mb-1">Choose your accent palette</h2>
+                  <div class="text-body-secondary">This changes accent colors only and keeps light/dark base modes unchanged.</div>
+                </div>
+              </div>
+
+              <div class="row g-2" id="themePaletteGroup">
+                <div class="col-12 col-md-6 col-xl-4">
+                  <button class="btn btn-outline-primary w-100 d-flex justify-content-between align-items-center theme-palette-btn" type="button" data-theme-palette="default">
+                    <span>Default Blue</span>
+                    <span class="theme-swatch" style="background:#0d6efd"></span>
+                  </button>
+                </div>
+                <div class="col-12 col-md-6 col-xl-4">
+                  <button class="btn btn-outline-primary w-100 d-flex justify-content-between align-items-center theme-palette-btn" type="button" data-theme-palette="ocean">
+                    <span>Ocean</span>
+                    <span class="theme-swatch" style="background:#0ea5e9"></span>
+                  </button>
+                </div>
+                <div class="col-12 col-md-6 col-xl-4">
+                  <button class="btn btn-outline-primary w-100 d-flex justify-content-between align-items-center theme-palette-btn" type="button" data-theme-palette="emerald">
+                    <span>Emerald</span>
+                    <span class="theme-swatch" style="background:#16a34a"></span>
+                  </button>
+                </div>
+                <div class="col-12 col-md-6 col-xl-4">
+                  <button class="btn btn-outline-primary w-100 d-flex justify-content-between align-items-center theme-palette-btn" type="button" data-theme-palette="amber">
+                    <span>Amber</span>
+                    <span class="theme-swatch" style="background:#d97706"></span>
+                  </button>
+                </div>
+                <div class="col-12 col-md-6 col-xl-4">
+                  <button class="btn btn-outline-primary w-100 d-flex justify-content-between align-items-center theme-palette-btn" type="button" data-theme-palette="rose">
+                    <span>Rose</span>
+                    <span class="theme-swatch" style="background:#e11d48"></span>
+                  </button>
+                </div>
+                <div class="col-12 col-md-6 col-xl-4">
+                  <button class="btn btn-outline-primary w-100 d-flex justify-content-between align-items-center theme-palette-btn" type="button" data-theme-palette="slate">
+                    <span>Slate</span>
+                    <span class="theme-swatch" style="background:#475569"></span>
+                  </button>
+                </div>
+              </div>
+              <div class="d-flex align-items-center gap-2 mt-3">
+                <button id="resetThemePaletteBtn" class="btn btn-outline-secondary btn-sm" type="button">
+                  <i class="bi bi-arrow-counterclockwise me-1"></i>Reset to Default
+                </button>
+                <div id="themePaletteStatus" class="small text-body-secondary"></div>
+              </div>
             </section>
 
             <section id="saved" class="rounded-4 border bg-body p-4 shadow-sm">
@@ -166,6 +250,7 @@
   <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
   <script src="config.js"></script>
   <script src="app-client.js"></script>
+  <script src="app-theme.js"></script>
   <script>
     (function () {
       const client = window.APP_CLIENT?.create ? window.APP_CLIENT.create() : null;
@@ -180,16 +265,30 @@
       const email = document.getElementById("settingsEmail");
       const username = document.getElementById("settingsUsername");
       const role = document.getElementById("settingsRole");
+      const avatarFileInput = document.getElementById("settingsAvatarFile");
+      const avatarRemoveBtn = document.getElementById("settingsAvatarRemoveBtn");
+      const avatarPreview = document.getElementById("settingsAvatarPreview");
+      const avatarPreviewFallback = document.getElementById("settingsAvatarPreviewFallback");
+      const navAvatar = document.querySelector("[data-nav-avatar]");
+      const navAvatarFallback = document.querySelector("[data-nav-avatar-fallback]");
 
       const savedResourcesList = document.getElementById("savedResourcesList");
       const savedResourcesEmpty = document.getElementById("savedResourcesEmpty");
       const savedNewsList = document.getElementById("savedNewsList");
       const savedNewsEmpty = document.getElementById("savedNewsEmpty");
       const clearSavedBtn = document.getElementById("clearSavedBtn");
+      const themePaletteGroup = document.getElementById("themePaletteGroup");
+      const themePaletteButtons = Array.from(document.querySelectorAll(".theme-palette-btn"));
+      const resetThemePaletteBtn = document.getElementById("resetThemePaletteBtn");
+      const themePaletteStatus = document.getElementById("themePaletteStatus");
 
       const SAVED_RESOURCES_KEY = "libmanage_saved_resources";
       const SAVED_NEWS_KEY = "libmanage_saved_news";
       const SAVED_NEWS_META_KEY = "libmanage_saved_news_meta";
+      const AVATAR_MAX_BYTES = 3 * 1024 * 1024;
+
+      let selectedAvatarPreviewUrl = "";
+      let removeAvatarRequested = false;
 
       function showAlert(message, type) {
         alertBox.className = `alert alert-${type}`;
@@ -205,10 +304,132 @@
         themeIcon.className = theme === "dark" ? "bi bi-sun-fill" : "bi bi-moon-fill";
       }
 
+      function releaseAvatarPreviewUrl() {
+        if (selectedAvatarPreviewUrl) {
+          URL.revokeObjectURL(selectedAvatarPreviewUrl);
+          selectedAvatarPreviewUrl = "";
+        }
+      }
+
+      function isAvatarDisplayUrl(value) {
+        if (!value) return true;
+        const lower = String(value).trim().toLowerCase();
+        return (
+          lower.startsWith("http://") ||
+          lower.startsWith("https://") ||
+          lower.startsWith("blob:") ||
+          lower.startsWith("data:image/") ||
+          lower.startsWith("/") ||
+          lower.startsWith("media/")
+        );
+      }
+
+      function toAbsoluteAvatarUrl(value) {
+        const raw = String(value || "").trim();
+        if (!raw || !isAvatarDisplayUrl(raw)) return "";
+        const lower = raw.toLowerCase();
+        if (
+          lower.startsWith("http://") ||
+          lower.startsWith("https://") ||
+          lower.startsWith("blob:") ||
+          lower.startsWith("data:image/")
+        ) {
+          return raw;
+        }
+        const apiBase = String(client?.apiBase || window.APP_CONFIG?.apiBase || window.location.origin || "").replace(/\/+$/, "");
+        if (!apiBase) return raw;
+        if (raw.startsWith("/")) return `${apiBase}${raw}`;
+        return `${apiBase}/${raw}`;
+      }
+
+      function updateAvatarElements(url) {
+        const safeUrl = isAvatarDisplayUrl(url) ? url : "";
+        const resolvedUrl = toAbsoluteAvatarUrl(safeUrl);
+        if (avatarPreview && avatarPreviewFallback) {
+          if (resolvedUrl) {
+            avatarPreview.onerror = () => {
+              avatarPreview.removeAttribute("src");
+              avatarPreview.classList.add("d-none");
+              avatarPreviewFallback.classList.remove("d-none");
+            };
+            avatarPreview.src = resolvedUrl;
+            avatarPreview.classList.remove("d-none");
+            avatarPreviewFallback.classList.add("d-none");
+          } else {
+            avatarPreview.removeAttribute("src");
+            avatarPreview.classList.add("d-none");
+            avatarPreviewFallback.classList.remove("d-none");
+          }
+        }
+        if (navAvatar && navAvatarFallback) {
+          if (resolvedUrl) {
+            navAvatar.onerror = () => {
+              navAvatar.removeAttribute("src");
+              navAvatar.classList.add("d-none");
+              navAvatarFallback.classList.remove("d-none");
+            };
+            navAvatar.src = resolvedUrl;
+            navAvatar.classList.remove("d-none");
+            navAvatarFallback.classList.add("d-none");
+          } else {
+            navAvatar.removeAttribute("src");
+            navAvatar.classList.add("d-none");
+            navAvatarFallback.classList.remove("d-none");
+          }
+        }
+      }
+
+      function renderPaletteButtons(activePalette) {
+        themePaletteButtons.forEach((button) => {
+          const isActive = button.getAttribute("data-theme-palette") === activePalette;
+          button.classList.toggle("btn-primary", isActive);
+          button.classList.toggle("btn-outline-primary", !isActive);
+        });
+      }
+
+      function setPaletteStatus(text) {
+        if (!themePaletteStatus) return;
+        themePaletteStatus.textContent = text || "";
+      }
+
+      function initThemePalette() {
+        const themeApi = window.APP_THEME;
+        if (!themeApi) {
+          setPaletteStatus("Theme service unavailable.");
+          themePaletteButtons.forEach((button) => {
+            button.disabled = true;
+          });
+          if (resetThemePaletteBtn) resetThemePaletteBtn.disabled = true;
+          return;
+        }
+
+        const state = themeApi.init();
+        renderPaletteButtons(state.palette);
+        setPaletteStatus(`Current palette: ${state.palette}`);
+
+        themePaletteGroup?.addEventListener("click", (event) => {
+          const button = event.target.closest(".theme-palette-btn");
+          if (!button) return;
+          const nextPalette = button.getAttribute("data-theme-palette") || themeApi.DEFAULT_PALETTE;
+          const nextState = themeApi.setPalette(nextPalette);
+          renderPaletteButtons(nextState.palette);
+          setPaletteStatus(`Palette updated: ${nextState.palette}`);
+          showAlert("Theme palette updated.", "success");
+        });
+
+        resetThemePaletteBtn?.addEventListener("click", () => {
+          const nextState = themeApi.setPalette(themeApi.DEFAULT_PALETTE);
+          renderPaletteButtons(nextState.palette);
+          setPaletteStatus(`Current palette: ${nextState.palette}`);
+          showAlert("Theme palette reset to default.", "success");
+        });
+      }
+
       function initTheme() {
         const current = localStorage.getItem("theme") || "light";
         root.setAttribute("data-bs-theme", current);
         setThemeIcon(current);
+        window.APP_THEME?.init?.();
       }
 
       function loadSavedItems() {
@@ -341,6 +562,10 @@
         email.value = profile.email || "";
         username.value = profile.username || "";
         role.value = client.resolveRole(profile);
+        if (avatarFileInput) avatarFileInput.value = "";
+        removeAvatarRequested = false;
+        releaseAvatarPreviewUrl();
+        updateAvatarElements(profile.avatar_url || "");
         return profile;
       }
 
@@ -352,15 +577,21 @@
           return;
         }
 
-        const payload = {
-          first_name: (firstName.value || "").trim(),
-          last_name: (lastName.value || "").trim(),
-          email: (email.value || "").trim(),
-        };
+        const formData = new FormData();
+        formData.append("first_name", (firstName.value || "").trim());
+        formData.append("last_name", (lastName.value || "").trim());
+        formData.append("email", (email.value || "").trim());
+
+        const selectedAvatarFile = avatarFileInput?.files?.[0] || null;
+        if (selectedAvatarFile) {
+          formData.append("avatar_file", selectedAvatarFile);
+        } else if (removeAvatarRequested) {
+          formData.append("remove_avatar", "true");
+        }
 
         const res = await client.apiFetch("/api/me/", {
           method: "PATCH",
-          body: JSON.stringify(payload),
+          body: formData,
         });
         if (!res.ok) {
           const detail = await client.getErrorMessage(res, "Unable to update profile.");
@@ -368,7 +599,17 @@
           return;
         }
 
-        await client.fetchProfile();
+        const updated = await res.json().catch(() => null);
+        if (updated) {
+          client.setCurrentUser(updated);
+          updateAvatarElements(updated.avatar_url || "");
+        } else {
+          const refreshed = await client.fetchProfile();
+          updateAvatarElements(refreshed?.avatar_url || "");
+        }
+        removeAvatarRequested = false;
+        if (avatarFileInput) avatarFileInput.value = "";
+        releaseAvatarPreviewUrl();
         showAlert("Profile updated successfully.", "success");
       }
 
@@ -378,15 +619,54 @@
         root.setAttribute("data-bs-theme", next);
         localStorage.setItem("theme", next);
         setThemeIcon(next);
+        window.APP_THEME?.init?.();
       });
 
       logoutBtn.addEventListener("click", () => {
         client?.clearSession?.();
       });
 
+      avatarFileInput?.addEventListener("change", () => {
+        hideAlert();
+        const selectedFile = avatarFileInput.files?.[0] || null;
+        if (!selectedFile) {
+          if (removeAvatarRequested) {
+            updateAvatarElements("");
+          }
+          return;
+        }
+
+        if (selectedFile.size > AVATAR_MAX_BYTES) {
+          avatarFileInput.value = "";
+          showAlert("Profile picture must be 3MB or smaller.", "danger");
+          return;
+        }
+
+        if (selectedFile.type && !selectedFile.type.toLowerCase().startsWith("image/")) {
+          avatarFileInput.value = "";
+          showAlert("Please select an image file.", "danger");
+          return;
+        }
+
+        removeAvatarRequested = false;
+        releaseAvatarPreviewUrl();
+        selectedAvatarPreviewUrl = URL.createObjectURL(selectedFile);
+        updateAvatarElements(selectedAvatarPreviewUrl);
+      });
+
+      avatarRemoveBtn?.addEventListener("click", () => {
+        hideAlert();
+        if (avatarFileInput) avatarFileInput.value = "";
+        releaseAvatarPreviewUrl();
+        removeAvatarRequested = true;
+        updateAvatarElements("");
+        showAlert("Profile picture will be removed when you save.", "warning");
+      });
+
       form.addEventListener("submit", saveProfile);
       bindSavedActions();
       initTheme();
+      initThemePalette();
       loadSavedItems();
       loadProfile();
     })();

@@ -43,6 +43,8 @@ TOPIC_HINTS = {
     "self help",
     "business",
     "finance",
+    "law",
+    "legal",
     "economics",
     "philosophy",
     "science",
@@ -78,6 +80,29 @@ TOPIC_CANONICAL_MAP = {
     "non-fiction": "non fiction",
     "software development": "software engineering",
     "mental health": "psychology",
+    "psycology": "psychology",
+    "psycholgy": "psychology",
+    "children fantasy": "fantasy",
+    "kids fantasy": "fantasy",
+    "legal": "law",
+}
+
+DESCRIPTION_PHRASE_HINTS: Dict[Tuple[str, ...], str] = {
+    ("illuminati", "vatican"): "Angels & Demons",
+    ("stranded", "mars", "survive"): "The Martian",
+    ("wizard", "hogwarts"): "Harry Potter and the Sorcerer's Stone",
+    ("desert", "arrakis"): "Dune",
+    ("doublethink", "surveillance", "authoritarian"): "1984",
+    ("habit", "tiny", "daily", "improvement"): "Atomic Habits",
+    ("dual-process", "decision", "bias"): "Thinking, Fast and Slow",
+    ("derivatives", "hedging", "futures"): "Options, Futures, and Other Derivatives",
+    ("contracts", "liability", "governance"): "Law for Business Students",
+    ("mechanisms", "synthesis", "organic"): "Organic Chemistry",
+    ("spacetime", "relativity", "geometry"): "A First Course in General Relativity",
+    ("ecosystems", "pesticide", "impact"): "Silent Spring",
+    ("ux", "human factors", "affordance"): "The Design of Everyday Things",
+    ("persuasion", "reciprocity", "social proof"): "Influence: The Psychology of Persuasion",
+    ("physiology", "cardiovascular", "renal"): "Guyton and Hall Textbook of Medical Physiology",
 }
 
 MATCH_STOPWORDS = {
@@ -283,6 +308,9 @@ def _should_use_context_topic(text: str) -> bool:
     normalized = str(text or "").strip().lower()
     if not normalized:
         return False
+    # Explicit latest/new-arrivals asks should not be forced into previous topic context.
+    if re.search(r"\b(latest|new)\s+(arrivals?|books?|additions?)\b", normalized):
+        return False
     if re.search(
         r"\b(show me|show more|list (them|more)|give me more|what else|anything else|same topic|same subject|same genre|more like this)\b",
         normalized,
@@ -401,6 +429,10 @@ def _extract_topic_phrase(text: str) -> Optional[str]:
     normalized = str(text or "").strip().lower()
     if not normalized:
         return None
+    normalized = re.sub(r"\bpsycology\b", "psychology", normalized)
+    normalized = re.sub(r"\bpsycholgy\b", "psychology", normalized)
+    normalized = re.sub(r"\bchildren'?s?\b", "children", normalized)
+    normalized = re.sub(r"\bkids\b", "children", normalized)
     if _is_meta_topic_phrase(normalized):
         return None
     normalized = re.sub(r"\btheoretical\s+physics\b", "theoretical physics", normalized)
@@ -415,6 +447,9 @@ def _extract_topic_phrase(text: str) -> Optional[str]:
     phrase_match = re.search(r"\b(?:on|for|about)\s+([a-z0-9][a-z0-9\s&-]{2,80})", normalized)
     if phrase_match:
         phrase = phrase_match.group(1)
+        phrase = re.sub(r"\b([a-z0-9]{4,})books?\b", r"\1", phrase)
+        phrase = re.sub(r"\b(?:please|pls)\b", " ", phrase)
+        phrase = re.sub(r"\s+", " ", phrase).strip(" ?.,")
         phrase = re.sub(
             r"\b(?:beginner|beginners|intro|introduction|starter|popular|top|best|good)\b",
             " ",
@@ -498,6 +533,9 @@ def _looks_multi_intent_prompt(text: str) -> bool:
     normalized = str(text or "").strip().lower()
     if not normalized:
         return False
+    # Do not treat conditional guidance/instructions as multi-action user requests.
+    if re.match(r"^(if|when)\s+you\b", normalized):
+        return False
     actionable = re.compile(
         r"\b(recommend|suggest|find|search|show me|do you have|is .* available|what should i read|"
         r"renew|account status|latest arrivals?|new additions?)\b"
@@ -575,6 +613,31 @@ def _context_recommendation_title_pick(*, text: str, context: Dict[str, Any]) ->
     return title or None
 
 
+def _extract_requested_topics(text: str) -> List[str]:
+    normalized = str(text or "").strip().lower()
+    if not normalized:
+        return []
+    if not re.search(r"\b(recommend|suggest|read|books?|textbooks?|want|need|show me)\b", normalized):
+        return []
+    ordered_candidates: List[Tuple[int, str]] = []
+    seen: Set[str] = set()
+    topic_terms = sorted(
+        set(list(TOPIC_HINTS) + list(TOPIC_CANONICAL_MAP.keys())),
+        key=len,
+        reverse=True,
+    )
+    for term in topic_terms:
+        pattern = rf"\b{re.escape(term)}\b"
+        for match in re.finditer(pattern, normalized):
+            canonical = TOPIC_CANONICAL_MAP.get(term, term)
+            if canonical in seen:
+                continue
+            seen.add(canonical)
+            ordered_candidates.append((match.start(), canonical))
+    ordered_candidates.sort(key=lambda item: item[0])
+    return [item[1] for item in ordered_candidates]
+
+
 def rewrite_query_for_retrieval(
     *,
     text: str,
@@ -595,8 +658,12 @@ def rewrite_query_for_retrieval(
             return {"query": f"books on {prior_topic}", "rewritten": True, "strategy": "empty_reused_last_topic"}
         return {"query": "", "rewritten": False, "strategy": "empty"}
 
+    explicit_latest_arrivals = bool(re.search(r"\b(latest|new)\s+(arrivals?|books?|additions?)\b", normalized))
+
     # Vague follow-up should inherit recommendation context when available.
     if re.search(r"\b(show me|show more|list (them|more)|give me more|what else|anything else)\b", normalized):
+        if explicit_latest_arrivals:
+            return {"query": original, "rewritten": False, "strategy": "identity_latest_arrivals"}
         prior = str(context.get("lastRecommendationQuery") or "").strip()
         if prior:
             topic = _extract_topic_phrase(original)
@@ -662,7 +729,7 @@ def _should_use_context_book_title(text: str) -> bool:
     if re.search(r"[\"']|(?:\bby\b|\bnamed\b|\bcalled\b)", normalized):
         return False
     # Follow-up style pronouns indicate "same book as before".
-    if re.search(r"\b(it|that|this|that one|this one|that book|this book)\b", normalized):
+    if re.search(r"\b(it|that one|this one|that book|this book)\b", normalized):
         return True
     # If user asks for a fresh search/find query, avoid context carry-over.
     if re.search(r"\b(search|find|lookup|look up|catalog)\b", normalized):
@@ -685,6 +752,17 @@ def _extract_author_hint(text: str) -> Optional[str]:
     if possessive_match:
         return f"{possessive_match.group(1)} {possessive_match.group(2)}"
 
+    return None
+
+
+def _match_description_hint_title(text: str) -> Optional[str]:
+    normalized = _normalize_for_match(text)
+    if not normalized:
+        return None
+    for hint_tokens, title in DESCRIPTION_PHRASE_HINTS.items():
+        if all(_normalize_for_match(token) in normalized for token in hint_tokens):
+            if Book.objects.filter(title__iexact=title).exists():
+                return title
     return None
 
 
@@ -819,6 +897,10 @@ def infer_book_title_from_text(text: str) -> Optional[str]:
     if not normalized:
         return None
 
+    description_hint_title = _match_description_hint_title(text)
+    if description_hint_title:
+        return description_hint_title
+
     availability_title_match = re.search(
         r"\b(?:is|do you have)\s+(.+?)\s+(?:available|availability|in stock|on shelf)\b",
         normalized,
@@ -854,16 +936,8 @@ def infer_book_title_from_text(text: str) -> Optional[str]:
         and not re.search(r"[\"']|(?:\bby\b|\bnamed\b|\bcalled\b)", normalized)
     )
     if broad_topic_prompt:
-        ranked_for_disambiguation = _resolve_book_candidates(
-            user_text=text,
-            explicit_book_title=None,
-            min_score=0.55,
-        )
-        if ranked_for_disambiguation:
-            top = ranked_for_disambiguation[0]
-            second_score = ranked_for_disambiguation[1]["score"] if len(ranked_for_disambiguation) > 1 else 0.0
-            if top["score"] >= 0.86 and (top["score"] - second_score) >= 0.07:
-                return top["book"].title
+        # Topic/browse prompts should remain topic-driven. Inferring a specific title
+        # from these often causes stale or irrelevant carry-over results.
         return None
 
     catalog_signals = bool(
@@ -990,7 +1064,7 @@ def resolve_intent_with_rules(
         r"sci[- ]?fi|biography|autobiography|self[- ]?help|business|finance|economics|philosophy|"
         r"science|chemistry|physics|biology|math|mathematics|history|literature|ai|artificial intelligence|"
         r"machine learning|programming|software engineering|software development|computer science|data science|"
-        r"cybersecurity|network|database|security|psychology|mental health|productivity|investing)"
+        r"cybersecurity|network|database|security|law|legal|psychology|mental health|productivity|investing)"
     )
 
     if re.search(
@@ -999,6 +1073,9 @@ def resolve_intent_with_rules(
         normalized,
     ):
         return "fallback"
+
+    if re.search(r"\bif you (?:can(?:not|['’]t)|cannot) find\b", normalized):
+        return "help_faq"
 
     # Courtesy and out-of-domain operational asks should override model drift.
     if re.search(r"\b(thanks|thank you|thx|ty|appreciate it)\b", normalized):
@@ -1127,7 +1204,7 @@ def resolve_intent_with_rules(
             return "greeting"
 
     about_query = bool(
-        re.search(r"\b(what\s+is|what's|whats|tell me|summary|about)\b", normalized)
+        re.search(r"\b(what\s+is|what's|whats|tell me|summary)\b", normalized)
         and re.search(r"\b(about|summary)\b", normalized)
         and not re.search(r"\bwhat about\b", normalized)
     )
@@ -1136,6 +1213,20 @@ def resolve_intent_with_rules(
             return "book_info_request"
         if re.search(r"\b(it|that|this)\b", normalized) and has_last_title:
             return "book_info_request"
+
+    description_lookup_query = bool(
+        re.search(
+            r"\b(book|title|novel|story)\s+(about|where|that|with)\b",
+            normalized,
+        )
+        or re.search(r"\b(set in|about a|about an|about the)\b", normalized)
+    )
+    if (
+        description_lookup_query
+        and not has_availability_keyword
+        and not re.search(r"\b(recommend|suggest)\b", normalized)
+    ):
+        return "search_catalog"
 
     if re.search(r"\b(renew|extend)\b", normalized):
         if entities.get("loanId") is not None or "loan" in normalized:
@@ -1149,13 +1240,17 @@ def resolve_intent_with_rules(
     if re.search(
         r"\b(account status|my account|my loans?|loans? on my account|any loans on my account|"
         r"are there any loans|my fines?|what do i owe|due dates?|loan status|fines status|"
-        r"what books have i taken|books? i (?:have )?(?:taken|borrowed)|my borrowed books)\b",
+        r"what books have i (?:currently )?(?:taken|borrowed)|what have i borrowed|"
+        r"books? i (?:have )?(?:currently )?(?:taken|borrowed)|my borrowed books)\b",
         normalized,
     ):
         return "account_status"
 
     if entities.get("bookTitle"):
-        if re.search(r"\b(about|summary|what is it|what's it|whats it)\b", normalized):
+        if (
+            re.search(r"\b(about|summary|what is it|what's it|whats it)\b", normalized)
+            and not re.search(r"\b(find|search|lookup|look up)\b", normalized)
+        ):
             return "book_info_request"
         if has_topic_signal and has_search_keyword and not has_availability_keyword:
             # Generic topic+book prompts should stay in recommendation mode.
@@ -1595,6 +1690,54 @@ def execute_action(
         suggestions_qs = Book.objects.all().prefetch_related("copies", "subjects")
         suggestion_books = list(suggestions_qs)
         topic = str(entities.get("topic") or "").strip() or _extract_topic_phrase(query_for_recommendation)
+        requested_topics = _extract_requested_topics(original_query_text)
+
+        # Multi-topic request in one turn, e.g. "one finance, one law, one machine learning book".
+        if len(requested_topics) >= 2:
+            bundle_results: List[Dict[str, Any]] = []
+            seen_titles: Set[Tuple[str, str]] = set()
+            for requested_topic in requested_topics[:5]:
+                direct_rows = _direct_topic_recommendation_candidates(
+                    topic=requested_topic,
+                    books=suggestion_books,
+                    min_overlap=0.28,
+                    limit=8,
+                )
+                picked = None
+                for row in direct_rows:
+                    book = row["book"]
+                    key = (str(book.title).strip().lower(), str(book.author).strip().lower())
+                    if key in seen_titles:
+                        continue
+                    picked = row
+                    seen_titles.add(key)
+                    break
+                if not picked:
+                    continue
+                book = picked["book"]
+                bundle_results.append(
+                    {
+                        "id": book.id,
+                        "title": book.title,
+                        "author": book.author,
+                        "available_copies": book.copies.filter(status=BookCopy.Status.ON_SHELF).count(),
+                        "match_type": "topic_bundle",
+                        "match_confidence": picked.get("score"),
+                        "topic": requested_topic,
+                    }
+                )
+            if bundle_results:
+                payload = {
+                    "results": bundle_results,
+                    "query_used": query_for_recommendation,
+                    "topic_used": ", ".join(requested_topics[:5]),
+                    "topic_bundle": requested_topics[:5],
+                    "rewritten_query": rewrite.get("query"),
+                    "rewrite_strategy": "multi_topic_bundle",
+                    "query_rewritten": bool(rewrite.get("rewritten")),
+                }
+                grounded = _apply_grounded_contract(action_name=name, action_data=payload)
+                return True, grounded, ""
 
         original_query_normalized = str(original_query_text or "").strip().lower()
         explicit_latest_arrivals_request = bool(
@@ -1608,8 +1751,38 @@ def execute_action(
         )
 
         if latest_only_mode:
+            latest_pool = list(suggestion_books)
+            apply_this_month = bool(
+                re.search(r"\b(this month|current month)\b", original_query_normalized)
+                or re.search(r"\bfrom this month\b", original_query_normalized)
+            )
+            if apply_this_month:
+                now = timezone.now()
+                latest_pool = [
+                    book
+                    for book in latest_pool
+                    if (
+                        ((getattr(book, "updated_at", None) or getattr(book, "created_at", None) or now).year == now.year)
+                        and ((getattr(book, "updated_at", None) or getattr(book, "created_at", None) or now).month == now.month)
+                    )
+                ]
+
+            if topic:
+                topic_tokens = _expand_query_tokens(set(_tokenize_for_match(topic)))
+                specific_tokens = _topic_specific_tokens(topic)
+                topical_latest = []
+                for book in latest_pool:
+                    candidate_tokens = _book_candidate_tokens(book)
+                    if specific_tokens and not (specific_tokens & candidate_tokens):
+                        continue
+                    overlap = _book_topic_overlap(book, topic_tokens)
+                    if overlap >= 0.22:
+                        topical_latest.append(book)
+                if topical_latest:
+                    latest_pool = topical_latest
+
             latest_books = sorted(
-                suggestion_books,
+                latest_pool,
                 key=lambda b: (
                     getattr(b, "updated_at", None) or getattr(b, "created_at", None) or timezone.now(),
                     getattr(b, "created_at", None) or timezone.now(),
@@ -1631,6 +1804,7 @@ def execute_action(
             payload = {
                 "results": suggestions,
                 "query_used": query_for_recommendation,
+                "topic_used": topic,
                 "rewritten_query": rewrite.get("query"),
                 "rewrite_strategy": rewrite_strategy,
                 "query_rewritten": bool(rewrite.get("rewritten")),
@@ -2005,8 +2179,15 @@ def reply_for_result(
     if name == "account_status":
         loan_count = action_data.get("active_loans_count", 0)
         fines_total = action_data.get("unpaid_fines_total", "0.00")
+        loans = action_data.get("active_loans") or []
+        titles = [str(item.get("book_title") or "").strip() for item in loans if str(item.get("book_title") or "").strip()]
+        preview = "; ".join(titles[:4])
+        if preview:
+            detail = f" Active loans: {preview}."
+        else:
+            detail = ""
         return (
-            f"You have {loan_count} active loan(s) and unpaid fines totaling {fines_total}.",
+            f"You have {loan_count} active loan(s) and unpaid fines totaling {fines_total}.{detail}",
             False,
             "",
         )

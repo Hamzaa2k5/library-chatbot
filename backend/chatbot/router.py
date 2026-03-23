@@ -23,6 +23,8 @@ TOPIC_TERMS = (
     "history",
     "literature",
     "finance",
+    "law",
+    "legal",
     "business",
     "fiction",
     "non fiction",
@@ -38,6 +40,8 @@ def _normalize(text: str) -> str:
     normalized = re.sub(r"\bavaliability\b", "availability", normalized)
     normalized = re.sub(r"\bavailablity\b", "availability", normalized)
     normalized = re.sub(r"\bmaths\b", "mathematics", normalized)
+    normalized = re.sub(r"\bpsycology\b", "psychology", normalized)
+    normalized = re.sub(r"\bpsycholgy\b", "psychology", normalized)
     normalized = re.sub(r"\s+", " ", normalized).strip()
     return normalized
 
@@ -141,7 +145,8 @@ def route_intent_bucket(
     if re.search(
         r"\b(account status|my account|my loans?|loans? on my account|any loans on my account|"
         r"are there any loans|my fines?|what do i owe|due dates?|loan status|fines status|"
-        r"what books have i taken|books? i (?:have )?(?:taken|borrowed)|my borrowed books)\b",
+        r"what books have i (?:currently )?(?:taken|borrowed)|what have i borrowed|"
+        r"books? i (?:have )?(?:currently )?(?:taken|borrowed)|my borrowed books)\b",
         normalized,
     ):
         return {
@@ -186,7 +191,13 @@ def route_intent_bucket(
             "reason": "what_about_topic_pivot",
         }
 
-    if re.search(r"\b(what is it about|what's it about|whats it about|summary|about)\b", normalized):
+    if re.search(
+        r"\b(what is it about|what's it about|whats it about|summary)\b",
+        normalized,
+    ) or (
+        re.search(r"\b(what\s+is|what's|whats|tell me)\b", normalized)
+        and re.search(r"\babout\b", normalized)
+    ):
         if re.search(r"\bwhat about\b", normalized) and has_topic:
             return {
                 "bucket": "catalog",
@@ -194,7 +205,7 @@ def route_intent_bucket(
                 "confidence": 0.82,
                 "reason": "what_about_topic_not_book_info",
             }
-        if has_book or has_last_title:
+        if (has_book or has_last_title) and not re.search(r"\b(find|search|lookup|look up|catalog)\b", normalized):
             return {
                 "bucket": "catalog",
                 "intent": "book_info_request",

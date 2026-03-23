@@ -9,6 +9,7 @@
   <link href="vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet" />
   <!-- Linking Bootstrap Icons Elements -->
   <link href="vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="app-theme.css" rel="stylesheet" />
 
   <!-- Linking Tailwind Elements -->
   <script src="vendor/tailwind/tailwindcss-cdn.js"></script>
@@ -82,7 +83,8 @@
 
           <div class="dropdown">
             <button class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown">
-              <i class="bi bi-person-circle me-1"></i>
+              <img data-nav-avatar class="rounded-circle d-none me-1" alt="Profile picture" style="width:24px;height:24px;object-fit:cover;" />
+              <i data-nav-avatar-fallback class="bi bi-person-circle me-1"></i>
               <span class="d-none d-sm-inline">Student</span>
             </button>
             <ul class="dropdown-menu dropdown-menu-end">
@@ -300,6 +302,7 @@
 
   <!-- Linking Bootstrap JS Elements -->
   <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="app-theme.js"></script>
 
   <script>
 
@@ -308,6 +311,44 @@
     const htmlEl = document.documentElement;
     const toggleBtn = document.getElementById("themeToggle");
     const icon = document.getElementById("themeIcon");
+    const navAvatar = document.querySelector("[data-nav-avatar]");
+    const navAvatarFallback = document.querySelector("[data-nav-avatar-fallback]");
+
+    function updateNavAvatarFromStorage() {
+      if (!navAvatar || !navAvatarFallback) return;
+      let profile = null;
+      try {
+        profile = JSON.parse(localStorage.getItem("currentUser") || "null");
+      } catch (_err) {
+        profile = null;
+      }
+      const avatarUrl = String(profile?.avatar_url || "").trim();
+      const lower = avatarUrl.toLowerCase();
+      const valid =
+        lower.startsWith("http://") ||
+        lower.startsWith("https://") ||
+        lower.startsWith("/") ||
+        lower.startsWith("media/");
+      const apiBase = String(window.APP_CONFIG?.apiBase || window.location.origin || "").replace(/\/+$/, "");
+      const resolvedUrl =
+        valid && (lower.startsWith("http://") || lower.startsWith("https://"))
+          ? avatarUrl
+          : (valid ? (avatarUrl.startsWith("/") ? `${apiBase}${avatarUrl}` : `${apiBase}/${avatarUrl}`) : "");
+      if (valid) {
+        navAvatar.onerror = () => {
+          navAvatar.removeAttribute("src");
+          navAvatar.classList.add("d-none");
+          navAvatarFallback.classList.remove("d-none");
+        };
+        navAvatar.src = resolvedUrl;
+        navAvatar.classList.remove("d-none");
+        navAvatarFallback.classList.add("d-none");
+      } else {
+        navAvatar.removeAttribute("src");
+        navAvatar.classList.add("d-none");
+        navAvatarFallback.classList.remove("d-none");
+      }
+    }
 
     function setTheme(theme) {
       htmlEl.setAttribute("data-bs-theme", theme);
@@ -321,12 +362,15 @@
       localStorage.setItem("theme", theme);
     }
 
-    const savedTheme = localStorage.getItem("theme");
-    if (savedTheme) setTheme(savedTheme);
+    const savedTheme = localStorage.getItem("theme") || "light";
+    setTheme(savedTheme);
+    window.APP_THEME?.init?.();
+    updateNavAvatarFromStorage();
 
     toggleBtn.addEventListener("click", () => {
       const current = htmlEl.getAttribute("data-bs-theme") || "light";
       setTheme(current === "light" ? "dark" : "light");
+      window.APP_THEME?.init?.();
     });
 
 

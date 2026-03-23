@@ -10,6 +10,8 @@ from catalog.models import Book, Subject
 COMMON_TEXT_NORMALIZATIONS: Tuple[Tuple[str, str], ...] = (
     (r"\bavaliability\b", "availability"),
     (r"\bavailablity\b", "availability"),
+    (r"\bpsycology\b", "psychology"),
+    (r"\bpsycholgy\b", "psychology"),
     (r"\breccomend\b", "recommend"),
     (r"\breccomendation\b", "recommendation"),
     (r"\bwhats\b", "what's"),
@@ -26,6 +28,11 @@ BOOK_TITLE_ALIASES: Dict[str, str] = {
     "angels and demons": "Angels & Demons",
     "demons and angels": "Angels & Demons",
     "demons & angels": "Angels & Demons",
+    "demon and angels": "Angels & Demons",
+    "demon n angels": "Angels & Demons",
+    "demons n angels": "Angels & Demons",
+    "angles demons": "Angels & Demons",
+    "dan browns angles demon something": "Angels & Demons",
     "atomic habit": "Atomic Habits",
     "organic chemistry by bruice": "Organic Chemistry",
 }
@@ -41,6 +48,12 @@ TOPIC_ALIASES: Dict[str, str] = {
     "software dev": "software engineering",
     "software development": "software engineering",
     "mental health": "psychology",
+    "psycology": "psychology",
+    "psycholgy": "psychology",
+    "children fantasy": "fantasy",
+    "kids fantasy": "fantasy",
+    "legal": "law",
+    "legal studies": "law",
     "self-help": "self help",
     "nonfiction": "non fiction",
     "sci fi": "science fiction",
@@ -61,6 +74,7 @@ TOPIC_HINTS = (
     "history",
     "literature",
     "finance",
+    "law",
     "business",
     "fiction",
     "non fiction",
@@ -234,20 +248,31 @@ def _canonicalize_topic(normalized_text: str) -> Optional[str]:
         if re.search(rf"\b{re.escape(alias)}\b", normalized_text):
             return None if _is_operational_topic_phrase(canonical) else canonical
     for hint in _catalog_topic_hints():
-        if hint in normalized_text:
+        if re.search(rf"\b{re.escape(hint)}\b", normalized_text):
             return None if _is_operational_topic_phrase(hint) else hint
     match = re.search(r"\b(?:on|for|about)\s+([a-z0-9][a-z0-9\s&-]{2,80})", normalized_text)
     if not match:
-        # Short prompt like "cybersecurity?" should still map to known topics.
+        # Only allow compact fuzzy mapping for short topic-like prompts.
         compact = normalized_text.strip(" ?.!")
         if compact:
             if _is_meta_topic_phrase(compact):
                 return None
-            fuzzy = _fuzzy_topic_match(compact)
-            if fuzzy:
-                return fuzzy
+            token_count = len(re.findall(r"[a-z0-9]+", compact))
+            has_action_language = bool(
+                re.search(
+                    r"\b(recommend|suggest|show|find|search|have|available|availability|latest|new|books?|catalog)\b",
+                    compact,
+                )
+            )
+            if token_count <= 4 and not has_action_language:
+                fuzzy = _fuzzy_topic_match(compact)
+                if fuzzy:
+                    return fuzzy
         return None
     phrase = _normalize_topic_value(match.group(1))
+    phrase = re.sub(r"\b([a-z0-9]{4,})books?\b", r"\1", phrase)
+    phrase = re.sub(r"\b(?:please|pls)\b", " ", phrase)
+    phrase = re.sub(r"\s+", " ", phrase).strip(" ?.,")
     phrase = re.split(r"\b(?:book|books|recommend|recommendation|available|availability)\b", phrase)[0].strip(" ?.,")
     if not phrase:
         return None
@@ -357,6 +382,12 @@ def _canonicalize_book_title(raw_book_title: Optional[str], normalized_text: str
         metadata["book_link_method"] = "alias"
         metadata["book_match_score"] = 0.99
         return canonical, metadata
+    for alias, canonical in BOOK_TITLE_ALIASES.items():
+        if re.search(rf"\b{re.escape(alias)}\b", normalized_candidate):
+            metadata["book_alias_hit"] = alias
+            metadata["book_link_method"] = "alias_contains"
+            metadata["book_match_score"] = 0.97
+            return canonical, metadata
 
     best_title, score = _best_title_match(candidate)
     if best_title and score >= 0.74:
@@ -374,9 +405,19 @@ def _canonicalize_book_title(raw_book_title: Optional[str], normalized_text: str
     return candidate, metadata
 
 
+def _contains_book_alias_phrase(normalized_text: str) -> bool:
+    for alias in BOOK_TITLE_ALIASES:
+        if re.search(rf"\b{re.escape(alias)}\b", normalized_text):
+            return True
+    return False
+
+
 def _resolve_ordinal_recommendation_reference(normalized_text: str, context: Dict[str, Any]) -> Optional[str]:
     titles = context.get("lastRecommendationTitles") or []
     if not isinstance(titles, list) or not titles:
+        return None
+    # Do not treat explicit title alias queries as ordinal follow-ups.
+    if _contains_book_alias_phrase(normalized_text):
         return None
     ordinal_match = re.search(
         r"\b(first|1st|one|1|second|2nd|two|2|third|3rd|three|3|fourth|4th|four|4|fifth|5th|five|5|last)\b",
@@ -385,9 +426,25 @@ def _resolve_ordinal_recommendation_reference(normalized_text: str, context: Dic
     if not ordinal_match:
         return None
 
-    if not re.search(r"\b(one|book|title|option|result|recommendation|recommendations?)\b", normalized_text):
-        if ordinal_match.group(1) != "last":
-            return None
+    explicit_ordinal_reference = bool(
+        re.search(
+            r"\b(?:what about\s+)?(?:the\s+|this\s+|that\s+)?"
+            r"(first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|last)\s+"
+            r"(?:one|book|title|option|result|recommendation|recommendations?)\b",
+            normalized_text,
+        )
+    )
+    standalone_ordinal_reference = bool(
+        re.fullmatch(
+            r"(?:first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|last)(?:\s+one)?",
+            normalized_text,
+        )
+    )
+    if not (explicit_ordinal_reference or standalone_ordinal_reference):
+        return None
+    # Bare "one"/"1" is too ambiguous and often appears in natural title queries.
+    if ordinal_match.group(1) in {"one", "1"}:
+        return None
 
     ordinal = ORDINAL_ALIASES.get(ordinal_match.group(1))
     if ordinal is None:
@@ -427,7 +484,7 @@ def link_entities(
         linked["topic"] = topic
 
     if not linked.get("bookTitle") and context.get("lastBookTitle"):
-        if re.search(r"\b(it|that|this|that one|this one|that book|this book|same one)\b", normalized_text):
+        if re.search(r"\b(it|that one|this one|that book|this book|same one)\b", normalized_text):
             linked["bookTitle"] = str(context["lastBookTitle"])
 
     metadata: Dict[str, Any] = {

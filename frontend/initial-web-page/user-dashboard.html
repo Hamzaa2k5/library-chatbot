@@ -9,6 +9,7 @@
   <link href="vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet" />
   <!-- Bootstrap Icons -->
   <link href="vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="app-theme.css" rel="stylesheet" />
 
   <!-- Tailwind (CDN for quick prototype) -->
   <script src="vendor/tailwind/tailwindcss-cdn.js"></script>
@@ -46,7 +47,8 @@
 
           <div class="dropdown">
             <button class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown">
-              <i class="bi bi-person-circle me-1"></i>
+              <img data-nav-avatar class="rounded-circle d-none me-1" alt="Profile picture" style="width:24px;height:24px;object-fit:cover;" />
+              <i data-nav-avatar-fallback class="bi bi-person-circle me-1"></i>
               <span class="d-none d-sm-inline">Student</span>
             </button>
             <ul class="dropdown-menu dropdown-menu-end">
@@ -376,6 +378,7 @@
 
   <script src="config.js"></script>
   <script src="app-client.js"></script>
+  <script src="app-theme.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

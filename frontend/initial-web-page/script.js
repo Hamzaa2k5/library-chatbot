@@ -2,6 +2,8 @@
   const root = document.documentElement;
   const themeToggle = document.getElementById("themeToggle");
   const themeIcon = document.getElementById("themeIcon");
+  const navAvatar = document.querySelector("[data-nav-avatar]");
+  const navAvatarFallback = document.querySelector("[data-nav-avatar-fallback]");
 
   const config = window.APP_CONFIG || {};
   const authMode = config.authMode || "api";
@@ -34,9 +36,61 @@
     themeIcon.className = theme === "dark" ? "bi bi-sun-fill" : "bi bi-moon-fill";
   }
 
+  function isAvatarUrlAllowed(value) {
+    const raw = String(value || "").trim().toLowerCase();
+    return (
+      raw.startsWith("http://") ||
+      raw.startsWith("https://") ||
+      raw.startsWith("blob:") ||
+      raw.startsWith("data:image/") ||
+      raw.startsWith("/") ||
+      raw.startsWith("media/")
+    );
+  }
+
+  function toAbsoluteAvatarUrl(value) {
+    const raw = String(value || "").trim();
+    if (!isAvatarUrlAllowed(raw)) return "";
+    const lower = raw.toLowerCase();
+    if (
+      lower.startsWith("http://") ||
+      lower.startsWith("https://") ||
+      lower.startsWith("blob:") ||
+      lower.startsWith("data:image/")
+    ) {
+      return raw;
+    }
+
+    const apiBase = String(client?.apiBase || config.apiBase || window.location.origin || "").replace(/\/+$/, "");
+    if (!apiBase) return raw;
+    if (raw.startsWith("/")) return `${apiBase}${raw}`;
+    return `${apiBase}/${raw}`;
+  }
+
+  function updateNavAvatar(profile) {
+    if (!navAvatar || !navAvatarFallback) return;
+    const avatarUrl = String(profile?.avatar_url || "").trim();
+    if (isAvatarUrlAllowed(avatarUrl)) {
+      navAvatar.onerror = () => {
+        navAvatar.removeAttribute("src");
+        navAvatar.classList.add("d-none");
+        navAvatarFallback.classList.remove("d-none");
+      };
+      navAvatar.src = toAbsoluteAvatarUrl(avatarUrl);
+      navAvatar.classList.remove("d-none");
+      navAvatarFallback.classList.add("d-none");
+    } else {
+      navAvatar.removeAttribute("src");
+      navAvatar.classList.add("d-none");
+      navAvatarFallback.classList.remove("d-none");
+    }
+  }
+
   const savedTheme = localStorage.getItem("theme") || "light";
   root.setAttribute("data-bs-theme", savedTheme);
   setThemeIcon(savedTheme);
+  window.APP_THEME?.init?.();
+  updateNavAvatar(client.getCurrentUser ? client.getCurrentUser() : null);
 
   themeToggle?.addEventListener("click", () => {
     const current = root.getAttribute("data-bs-theme") || "light";
@@ -44,6 +98,18 @@
     root.setAttribute("data-bs-theme", next);
     localStorage.setItem("theme", next);
     setThemeIcon(next);
+    window.APP_THEME?.init?.();
+  });
+
+  window.addEventListener("storage", (event) => {
+    if (event.key === "theme") {
+      const theme = localStorage.getItem("theme") || "light";
+      root.setAttribute("data-bs-theme", theme);
+      setThemeIcon(theme);
+    }
+    if (event.key === window.APP_THEME?.KEY) {
+      window.APP_THEME?.init?.();
+    }
   });
 
   function showAlert(id, msg, type) {
@@ -737,6 +803,7 @@
       window.location.href = "login.html";
       return;
     }
+    updateNavAvatar(profile);
 
     const role = client.resolveRole(profile);
     if (role === "LIBRARIAN") {
@@ -765,6 +832,12 @@
   (async function init() {
     const access = await applyRouteGuard();
     if (!access.ok) return;
+    if (access.profile) {
+      updateNavAvatar(access.profile);
+    } else if (localStorage.getItem(client.storageKeys.ACCESS_KEY)) {
+      const profile = await client.fetchProfile();
+      if (profile) updateNavAvatar(profile);
+    }
 
     bindLogoutButton();
     await handleSignup();

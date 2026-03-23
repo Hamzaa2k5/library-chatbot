@@ -1,3 +1,5 @@
+import re
+
 from django.conf import settings
 from django.core.cache import cache
 from drf_spectacular.types import OpenApiTypes
@@ -76,10 +78,37 @@ def _resolve_intent_with_router(
     source = "rules"
     reason = "rules_default"
     if router_intent:
-        if base_intent == "fallback":
+        router_reason = str(router.get("reason") or "")
+        help_rule_locked = bool(
+            base_intent == "help_faq"
+            and re.search(r"\bif you (?:can(?:not|['’]t)|cannot) find\b", str(text or "").strip().lower())
+        )
+        force_override_reasons = {
+            "what_about_topic_pivot",
+            "availability_topic",
+            "new_arrivals_pattern",
+            "new_arrivals_shorthand",
+            "book_topic_generic",
+            "account_status_pattern",
+            "renewal_request_pattern",
+            "named_book_pattern",
+        }
+        if help_rule_locked:
+            final_intent = base_intent
+            source = "rules"
+            reason = "help_rule_locked"
+        elif base_intent == "fallback":
             final_intent = router_intent
             source = "router"
             reason = "router_on_rules_fallback"
+        elif (
+            router_reason in force_override_reasons
+            and router_conf >= 0.78
+            and router_intent != base_intent
+        ):
+            final_intent = router_intent
+            source = "router"
+            reason = "router_reason_override"
         elif model_fallback or model_conf < 0.66:
             if router_conf >= 0.62:
                 final_intent = router_intent
