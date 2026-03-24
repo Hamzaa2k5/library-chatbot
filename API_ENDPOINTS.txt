@@ -126,6 +126,16 @@ Notes:
 - Student status values: `ACTIVE` or `SUSPENDED`.
 - All routes above are admin-only (staff JWT required).
 
+Events and Registration Flow (Milestone 4)
+------------------------------------------
+GET  /api/events-news/                 (public feed for events/news page)
+GET  /api/events-registrations/        (auth required; students get own, admin/librarian get all)
+POST /api/events-registrations/        (auth required; student event registration)
+
+Notes:
+- `POST /api/events-registrations/` requires `eventId` and accepts optional `note`.
+- Duplicate registration returns `409 Conflict` with existing registration payload.
+
 Role Expectations (high-level)
 ------------------------------
 - Student: auth, /api/me, catalog read/search, student dashboard.

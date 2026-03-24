@@ -11,7 +11,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from accounts.models import Profile
+from accounts.models import EventRegistration, Profile
 from catalog.models import BookCopy
 from circulation.models import Loan
 from fines.models import Fine
@@ -156,6 +156,7 @@ def admin_dashboard(request):
     active_loans = Loan.objects.filter(returned_at__isnull=True).count()
     new_users_30d = User.objects.filter(date_joined__gte=now - timedelta(days=30)).count()
     fines_total = Fine.objects.filter(paid=False).aggregate(total=Sum("amount")).get("total") or 0
+    event_registrations = EventRegistration.objects.filter(status=EventRegistration.Status.REGISTERED).count()
 
     return Response(
         {
@@ -163,6 +164,7 @@ def admin_dashboard(request):
                 "active_loans": active_loans,
                 "new_users_30d": new_users_30d,
                 "fines_total_unpaid": float(fines_total),
+                "event_registrations": event_registrations,
             },
             "integrations": {
                 "notifications": "enabled" if cache.get("holds_notification_dispatch_last_run") else "pending_worker",

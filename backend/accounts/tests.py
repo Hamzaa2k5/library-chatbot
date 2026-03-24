@@ -13,7 +13,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from accounts.models import BorrowBlock, Profile, StudentAdminNote, SystemSetting
+from accounts.models import BorrowBlock, EventRegistration, Profile, StudentAdminNote, SystemSetting
 from accounts.sso_adapter import SSOAdapter
 from catalog.models import AuditLog, Book, BookCopy
 from circulation.models import Loan
@@ -852,4 +852,92 @@ class PublicEventsFeedTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIn("upcomingEvents", response.data)
         self.assertIn("news", response.data)
+
+
+class EventRegistrationApiTests(APITestCase):
+    def setUp(self):
+        self.student = User.objects.create_user(
+            username="event_student",
+            email="event.student@example.com",
+            password="pass12345",
+            first_name="Event",
+            last_name="Student",
+        )
+        Profile.objects.get_or_create(user=self.student, defaults={"role": Profile.Role.STUDENT})
+
+        self.admin = User.objects.create_user(
+            username="event_admin",
+            email="event.admin@example.com",
+            password="pass12345",
+            is_staff=True,
+        )
+        Profile.objects.get_or_create(user=self.admin, defaults={"role": Profile.Role.ADMIN})
+
+    def test_event_registration_requires_authentication(self):
+        post_response = self.client.post(
+            "/api/events-registrations/",
+            {"eventId": "evt-research-workshop"},
+            format="json",
+        )
+        self.assertEqual(post_response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        get_response = self.client.get("/api/events-registrations/")
+        self.assertEqual(get_response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_student_can_register_and_list_own_registrations(self):
+        self.client.force_authenticate(self.student)
+        post_response = self.client.post(
+            "/api/events-registrations/",
+            {"eventId": "evt-research-workshop", "note": "Please reserve a seat."},
+            format="json",
+        )
+        self.assertEqual(post_response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(post_response.data["eventId"], "evt-research-workshop")
+
+        list_response = self.client.get("/api/events-registrations/")
+        self.assertEqual(list_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(list_response.data["scope"], "mine")
+        self.assertEqual(list_response.data["count"], 1)
+        self.assertEqual(list_response.data["results"][0]["eventId"], "evt-research-workshop")
+
+    def test_duplicate_registration_returns_conflict(self):
+        self.client.force_authenticate(self.student)
+        first = self.client.post(
+            "/api/events-registrations/",
+            {"eventId": "evt-library-orientation"},
+            format="json",
+        )
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED)
+
+        duplicate = self.client.post(
+            "/api/events-registrations/",
+            {"eventId": "evt-library-orientation"},
+            format="json",
+        )
+        self.assertEqual(duplicate.status_code, status.HTTP_409_CONFLICT)
+        self.assertIn("registration", duplicate.data)
+
+    def test_unknown_event_rejected(self):
+        self.client.force_authenticate(self.student)
+        response = self.client.post(
+            "/api/events-registrations/",
+            {"eventId": "evt-does-not-exist"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_admin_can_view_all_registrations(self):
+        EventRegistration.objects.create(
+            user=self.student,
+            event_id="evt-research-workshop",
+            event_title="Research Workshop",
+            event_location="Academic Writing Lab",
+        )
+
+        self.client.force_authenticate(self.admin)
+        response = self.client.get("/api/events-registrations/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["scope"], "all")
+        self.assertEqual(response.data["count"], 1)
+        self.assertIn("student", response.data["results"][0])
 

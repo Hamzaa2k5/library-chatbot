@@ -125,10 +125,12 @@
             <div class="row g-3">
               <aside class="col-lg-4">
                 <div class="rounded-4 border bg-body shadow-sm h-100">
-                  <div class="p-3 border-bottom fw-semibold">
-                    <i class="bi bi-calendar-check me-2 text-primary"></i>Upcoming Events
+                  <div class="p-3 border-bottom fw-semibold d-flex justify-content-between align-items-center gap-2">
+                    <span><i class="bi bi-calendar-check me-2 text-primary"></i>Upcoming Events</span>
+                    <span class="badge text-bg-primary-subtle border border-primary-subtle">Registration open</span>
                   </div>
                   <div id="eventsUpcomingList" class="list-group list-group-flush"></div>
+                  <div id="eventsRegisterStatus" class="list-group-item small d-none" aria-live="polite"></div>
                   <div id="eventsUpcomingEmpty" class="list-group-item text-body-secondary small d-none">
                     No upcoming events available.
                   </div>

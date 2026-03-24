@@ -58,6 +58,31 @@ class StudentAdminNote(models.Model):
         return f"Note {self.id} for {self.user.username}"
 
 
+class EventRegistration(models.Model):
+    class Status(models.TextChoices):
+        REGISTERED = "REGISTERED", "Registered"
+        CANCELLED = "CANCELLED", "Cancelled"
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="event_registrations")
+    event_id = models.CharField(max_length=80)
+    event_title = models.CharField(max_length=200)
+    event_date = models.DateField(null=True, blank=True)
+    event_location = models.CharField(max_length=180, blank=True)
+    note = models.TextField(blank=True)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.REGISTERED)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "event_id"], name="uniq_event_registration_per_user"),
+        ]
+
+    def __str__(self):
+        return f"{self.user.username} -> {self.event_id} ({self.status})"
+
+
 class SystemSetting(models.Model):
     library_name = models.CharField(max_length=120, default="LibManage")
     overdue_days_limit = models.PositiveIntegerField(default=14)
