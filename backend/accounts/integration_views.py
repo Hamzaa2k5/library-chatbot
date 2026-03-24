@@ -1,3 +1,4 @@
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 import re
 import secrets
@@ -17,7 +18,7 @@ from fines.models import Fine
 from circulation.models import Loan
 from circulation.services import return_loan
 
-from .models import BorrowBlock, Profile, StudentAdminNote, SystemSetting
+from .models import BorrowBlock, EventRegistration, Profile, StudentAdminNote, SystemSetting
 
 DEMO_UPCOMING_EVENTS = [
     {
@@ -218,6 +219,51 @@ DEMO_NEWS_ITEMS = [
         "discoverableOnly": True,
     },
 ]
+
+
+def _event_definitions_by_id():
+    return {str(item.get("id", "")).strip(): item for item in DEMO_UPCOMING_EVENTS if item.get("id")}
+
+
+def _is_librarian_or_admin(user):
+    if not user or not getattr(user, "is_authenticated", False):
+        return False
+    if user.is_staff or user.is_superuser:
+        return True
+    profile = getattr(user, "profile", None)
+    return bool(profile and profile.role in {Profile.Role.LIBRARIAN, Profile.Role.ADMIN})
+
+
+def _parse_event_date(value):
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        return datetime.strptime(text, "%Y-%m-%d").date()
+    except ValueError:
+        return None
+
+
+def _event_registration_payload(registration, include_user=False):
+    payload = {
+        "registrationId": registration.id,
+        "eventId": registration.event_id,
+        "eventTitle": registration.event_title,
+        "eventDate": registration.event_date.isoformat() if registration.event_date else None,
+        "eventLocation": registration.event_location,
+        "note": registration.note,
+        "status": registration.status,
+        "createdAt": registration.created_at.isoformat() if registration.created_at else None,
+    }
+    if include_user:
+        user = registration.user
+        payload["student"] = {
+            "id": user.id,
+            "username": user.username,
+            "email": user.email,
+            "fullName": f"{user.first_name} {user.last_name}".strip() or user.username,
+        }
+    return payload
 
 
 def _loan_payload(loan):
@@ -1014,6 +1060,74 @@ def fine_patch_view(request, fine_id: int):
     )
 
     return Response(_fine_payload(fine), status=status.HTTP_200_OK)
+
+
+@extend_schema(exclude=True)
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def event_registrations_view(request):
+    if request.method == "GET":
+        include_all = _is_librarian_or_admin(request.user)
+        registrations = EventRegistration.objects.select_related("user").order_by("-created_at", "-id")
+        if not include_all:
+            registrations = registrations.filter(user=request.user)
+
+        return Response(
+            {
+                "scope": "all" if include_all else "mine",
+                "count": registrations.count(),
+                "results": [
+                    _event_registration_payload(reg, include_user=include_all)
+                    for reg in registrations
+                ],
+            },
+            status=status.HTTP_200_OK,
+        )
+
+    event_id = str(request.data.get("eventId", "")).strip()
+    note = str(request.data.get("note", "")).strip()
+    if not event_id:
+        return Response({"detail": "eventId is required"}, status=status.HTTP_400_BAD_REQUEST)
+
+    event_map = _event_definitions_by_id()
+    event_data = event_map.get(event_id)
+    if not event_data:
+        return Response({"detail": "Unknown eventId"}, status=status.HTTP_400_BAD_REQUEST)
+
+    registration_defaults = {
+        "event_title": str(event_data.get("title", "")).strip() or event_id,
+        "event_date": _parse_event_date(event_data.get("date")),
+        "event_location": str(event_data.get("location", "")).strip(),
+        "note": note,
+        "status": EventRegistration.Status.REGISTERED,
+    }
+
+    registration, created = EventRegistration.objects.get_or_create(
+        user=request.user,
+        event_id=event_id,
+        defaults=registration_defaults,
+    )
+
+    if not created:
+        if registration.status == EventRegistration.Status.CANCELLED:
+            registration.status = EventRegistration.Status.REGISTERED
+            registration.note = note
+            registration.event_title = registration_defaults["event_title"]
+            registration.event_date = registration_defaults["event_date"]
+            registration.event_location = registration_defaults["event_location"]
+            registration.save(
+                update_fields=["status", "note", "event_title", "event_date", "event_location", "updated_at"]
+            )
+            return Response(_event_registration_payload(registration), status=status.HTTP_200_OK)
+        return Response(
+            {
+                "detail": "Already registered for this event",
+                "registration": _event_registration_payload(registration),
+            },
+            status=status.HTTP_409_CONFLICT,
+        )
+
+    return Response(_event_registration_payload(registration), status=status.HTTP_201_CREATED)
 
 
 @extend_schema(exclude=True)

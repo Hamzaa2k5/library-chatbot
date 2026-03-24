@@ -481,6 +481,7 @@
   async function handleEventsPage() {
     const eventsList = document.getElementById("eventsUpcomingList");
     const eventsEmpty = document.getElementById("eventsUpcomingEmpty");
+    const eventsRegisterStatus = document.getElementById("eventsRegisterStatus");
     const newsGrid = document.getElementById("eventsNewsGrid");
     const newsEmpty = document.getElementById("eventsNewsEmpty");
     const topSearch = document.getElementById("eventsTopSearch");
@@ -488,6 +489,35 @@
     const clearBtn = document.getElementById("eventsSearchClearBtn");
     const searchSummary = document.getElementById("eventsSearchSummary");
     if (!eventsList && !newsGrid) return;
+    let registeredEventIds = new Set();
+
+    function escapeHtml(value) {
+      return String(value || "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll("\"", "&quot;");
+    }
+
+    function setRegistrationStatus(message, tone = "muted") {
+      if (!eventsRegisterStatus) return;
+      if (!message) {
+        eventsRegisterStatus.classList.add("d-none");
+        eventsRegisterStatus.textContent = "";
+        eventsRegisterStatus.className = "list-group-item small d-none";
+        return;
+      }
+      const toneClass = tone === "success"
+        ? "text-success"
+        : tone === "danger"
+          ? "text-danger"
+          : tone === "warning"
+            ? "text-warning"
+            : "text-body-secondary";
+      eventsRegisterStatus.className = `list-group-item small ${toneClass}`;
+      eventsRegisterStatus.textContent = message;
+      eventsRegisterStatus.classList.remove("d-none");
+    }
 
     function norm(value) {
       return String(value || "")
@@ -507,14 +537,29 @@
 
       eventsEmpty?.classList.add("d-none");
       items.forEach((event) => {
+        const eventId = String(event.id || "");
+        const isRegistered = registeredEventIds.has(eventId);
         const item = document.createElement("div");
         item.className = "list-group-item";
         item.innerHTML = `
-          <div class="fw-semibold">${event.title || "Untitled Event"}</div>
-          <div class="small text-body-secondary">
-            ${event.date ? new Date(event.date).toLocaleDateString() : "TBA"}${event.location ? ` - ${event.location}` : ""}
+          <div class="d-flex flex-column flex-md-row justify-content-between align-items-start gap-2">
+            <div class="pe-md-3">
+              <div class="fw-semibold">${escapeHtml(event.title || "Untitled Event")}</div>
+              <div class="small text-body-secondary">
+                ${event.date ? new Date(event.date).toLocaleDateString() : "TBA"}${event.location ? ` - ${escapeHtml(event.location)}` : ""}
+              </div>
+            </div>
+            <button
+              class="btn btn-sm ${isRegistered ? "btn-success" : "btn-outline-primary"}"
+              type="button"
+              data-action="register-event"
+              data-event-id="${escapeHtml(eventId)}"
+              ${isRegistered ? "disabled" : ""}
+            >
+              <i class="bi ${isRegistered ? "bi-check2-circle" : "bi-calendar-plus"} me-1"></i>${isRegistered ? "Registered" : "Register"}
+            </button>
           </div>
-          <div class="small mt-1">${event.summary || ""}</div>
+          <div class="small mt-1">${escapeHtml(event.summary || "")}</div>
         `;
         eventsList.appendChild(item);
       });
@@ -608,6 +653,26 @@
     const events = Array.isArray(payload.upcomingEvents) ? payload.upcomingEvents : [];
     const news = Array.isArray(payload.news) ? payload.news : [];
 
+    async function loadRegistrations() {
+      setRegistrationStatus("", "muted");
+      try {
+        const registrationRes = await client.apiFetch("/api/events-registrations/", { method: "GET" });
+        if (!registrationRes.ok) return;
+        const registrationPayload = await registrationRes.json().catch(() => ({}));
+        const rows = Array.isArray(registrationPayload.results) ? registrationPayload.results : [];
+        registeredEventIds = new Set(
+          rows
+            .filter((row) => String(row.status || "").toUpperCase() === "REGISTERED")
+            .map((row) => String(row.eventId || ""))
+            .filter(Boolean)
+        );
+      } catch (_err) {
+        // Keep page usable for public/demo mode without auth.
+      }
+    }
+
+    await loadRegistrations();
+
     applySearch(events, news);
     topSearch?.addEventListener("input", () => applySearch(events, news));
     topSearch?.addEventListener("keydown", (event) => {
@@ -620,6 +685,60 @@
     clearBtn?.addEventListener("click", () => {
       if (topSearch) topSearch.value = "";
       applySearch(events, news);
+    });
+
+    eventsList?.addEventListener("click", async (event) => {
+      const button = event.target.closest("button[data-action='register-event']");
+      if (!button) return;
+      event.preventDefault();
+
+      const eventId = String(button.getAttribute("data-event-id") || "").trim();
+      if (!eventId) return;
+      const selectedEvent = events.find((row) => String(row.id || "") === eventId);
+      if (!selectedEvent) return;
+
+      const originalHtml = button.innerHTML;
+      button.disabled = true;
+      button.innerHTML = `<i class="bi bi-arrow-repeat me-1"></i>Registering...`;
+
+      try {
+        const registerRes = await client.apiFetch("/api/events-registrations/", {
+          method: "POST",
+          body: JSON.stringify({
+            eventId,
+            note: "Registered from student events page",
+          }),
+        });
+
+        if (registerRes.status === 401 || registerRes.status === 403) {
+          setRegistrationStatus("Login as a student account to register for events.", "warning");
+          button.disabled = false;
+          button.innerHTML = originalHtml;
+          return;
+        }
+
+        if (registerRes.status === 409) {
+          registeredEventIds.add(eventId);
+          applySearch(events, news);
+          setRegistrationStatus(`Already registered for ${selectedEvent.title || "this event"}.`, "warning");
+          return;
+        }
+
+        if (!registerRes.ok) {
+          setRegistrationStatus("Registration failed. Please try again.", "danger");
+          button.disabled = false;
+          button.innerHTML = originalHtml;
+          return;
+        }
+
+        registeredEventIds.add(eventId);
+        applySearch(events, news);
+        setRegistrationStatus(`Registered for ${selectedEvent.title || "event"}.`, "success");
+      } catch (_err) {
+        setRegistrationStatus("Registration request failed. Please try again.", "danger");
+        button.disabled = false;
+        button.innerHTML = originalHtml;
+      }
     });
 
     const suggestForm = document.getElementById("eventsSuggestForm");
