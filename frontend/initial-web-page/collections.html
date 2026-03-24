@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-bs-theme="dark">
+<html lang="en" data-bs-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,6 +7,7 @@
 
   <link href="vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet" />
   <link href="vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="app-theme.css" rel="stylesheet" />
 
   <style>
     :root {
@@ -17,7 +18,7 @@
       --text-subtle: rgba(255,255,255,0.55);
       --surface-card: #1b1b1b;
       --surface-border: rgba(255,255,255,0.07);
-      --accent: #ff4d5a;
+      --accent: var(--app-primary);
       --nav-grad-start: rgba(0,0,0,0.9);
       --nav-grad-end: rgba(0,0,0,0.2);
       --hero-overlay-1: linear-gradient(to top, #141414 8%, rgba(20,20,20,0.25) 45%, rgba(20,20,20,0.08) 100%);
@@ -41,7 +42,7 @@
       --text-subtle: rgba(17,24,39,0.55);
       --surface-card: #ffffff;
       --surface-border: rgba(17,24,39,0.08);
-      --accent: #dc3545;
+      --accent: var(--app-primary);
       --nav-grad-start: rgba(255,255,255,0.95);
       --nav-grad-end: rgba(255,255,255,0.7);
       --hero-overlay-1: linear-gradient(to top, #f6f7fb 8%, rgba(246,247,251,0.18) 45%, rgba(246,247,251,0.02) 100%);
@@ -348,6 +349,44 @@
       border-color: var(--theme-btn-border);
     }
 
+    .page-nav-strip {
+      border-color: var(--surface-border) !important;
+      background: color-mix(in srgb, var(--surface-card) 70%, transparent);
+    }
+
+    .page-nav-links .btn {
+      border-radius: 999px;
+      border: 1px solid color-mix(in srgb, var(--text-main) 24%, transparent);
+      color: var(--text-main);
+      background: color-mix(in srgb, var(--surface-card) 84%, transparent);
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    }
+
+    .page-nav-links .btn:hover {
+      color: var(--text-main);
+      border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+      background: color-mix(in srgb, var(--accent) 13%, var(--surface-card));
+    }
+
+    .page-nav-links .btn.btn-primary,
+    .page-nav-links .btn.btn-primary:hover {
+      color: #fff;
+      border-color: var(--accent);
+      background: var(--accent);
+    }
+
+    html[data-bs-theme="light"] .page-nav-links .btn {
+      border-color: rgba(15, 23, 42, 0.17);
+      background: #ffffff;
+      color: #0f172a;
+    }
+
+    html[data-bs-theme="light"] .page-nav-links .btn:hover {
+      border-color: color-mix(in srgb, var(--accent) 55%, #e2e8f0);
+      background: color-mix(in srgb, var(--accent) 12%, #ffffff);
+      color: #0f172a;
+    }
+
     @media (max-width: 768px) {
       .hero-banner {
         min-height: 58vh;
@@ -369,10 +408,14 @@
     }
   </style>
 </head>
-<body>
+<body class="bg-body">
 
   <nav class="navbar navbar-expand-lg sticky-top px-2 px-md-3">
     <div class="container-fluid">
+      <button class="btn btn-outline-light d-lg-none me-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar" aria-label="Open menu">
+        <i class="bi bi-list"></i>
+      </button>
+
       <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="index.html" style="color: var(--text-main);">
         <span class="brand-icon">
           <i class="bi bi-book-half"></i>
@@ -385,20 +428,62 @@
           <span class="input-group-text">
             <i class="bi bi-search"></i>
           </span>
-          <input id="topResourceSearch" type="search" class="form-control" placeholder="Search resources..." />
+          <input id="topResourceSearch" type="search" class="form-control" placeholder="Search resources..." aria-label="Search resources" />
         </div>
 
         <button class="btn theme-toggle-btn" id="themeToggle" type="button" aria-label="Toggle theme">
-          <i class="bi bi-sun-fill" id="themeIcon"></i>
+          <i class="bi bi-moon-fill" id="themeIcon"></i>
         </button>
 
-        <a class="btn btn-outline-light" href="news.html" title="News"><i class="bi bi-bell"></i></a>
-        <a class="btn btn-outline-light" href="student-settings.html#saved" title="Saved Items"><i class="bi bi-bookmark-star"></i></a>
-        <a class="btn btn-outline-light" href="student-settings.html" title="Settings"><i class="bi bi-gear"></i></a>
-        <a class="btn btn-outline-light" href="user-dashboard.html" title="Dashboard"><i class="bi bi-person-circle"></i></a>
+        <div class="dropdown">
+          <button class="btn btn-outline-light dropdown-toggle btn-sm" data-bs-toggle="dropdown" type="button" aria-label="Open profile menu">
+            <img data-nav-avatar class="rounded-circle d-none me-1" alt="Profile picture" style="width:24px;height:24px;object-fit:cover;" />
+            <i data-nav-avatar-fallback class="bi bi-person-circle me-1"></i>
+            <span class="d-none d-sm-inline">Student</span>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="user-dashboard.html"><i class="bi bi-person-badge me-2"></i>My Profile</a></li>
+            <li><a class="dropdown-item" href="student-settings.html#saved"><i class="bi bi-bookmark-star me-2"></i>Saved Items</a></li>
+            <li><a class="dropdown-item" href="student-settings.html"><i class="bi bi-gear me-2"></i>Settings/Edit Profile</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item text-danger d-none" id="logoutBtn" href="login.html"><i class="bi bi-box-arrow-right me-2"></i>Logout</a></li>
+          </ul>
+        </div>
       </div>
     </div>
   </nav>
+
+  <div class="offcanvas offcanvas-start" tabindex="-1" id="mobileSidebar">
+    <div class="offcanvas-header">
+      <h5 class="offcanvas-title fw-bold">Menu</h5>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
+    </div>
+    <div class="offcanvas-body">
+      <div class="list-group">
+        <a class="list-group-item list-group-item-action" href="user-dashboard.html"><i class="bi bi-speedometer2 me-2"></i>Dashboard</a>
+        <a class="list-group-item list-group-item-action" href="events.html"><i class="bi bi-calendar-event me-2"></i>Events</a>
+        <a class="list-group-item list-group-item-action" href="news.html"><i class="bi bi-newspaper me-2"></i>News</a>
+        <a class="list-group-item list-group-item-action active" aria-current="page" href="collections.html"><i class="bi bi-stars me-2"></i>New Books</a>
+        <a class="list-group-item list-group-item-action" href="user-dashboard.html#loans"><i class="bi bi-bookmark-heart me-2"></i>My Loans</a>
+        <a class="list-group-item list-group-item-action" href="chatbot.html"><i class="bi bi-chat-dots me-2"></i>Chatbot</a>
+        <a class="list-group-item list-group-item-action" href="student-settings.html"><i class="bi bi-gear me-2"></i>Settings</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="border-bottom d-none d-lg-block page-nav-strip">
+    <div class="container-fluid px-3 py-2">
+      <div class="d-flex flex-wrap gap-2 page-nav-links">
+        <a class="btn btn-sm" href="user-dashboard.html"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a>
+        <a class="btn btn-sm" href="events.html"><i class="bi bi-calendar-event me-1"></i>Events</a>
+        <a class="btn btn-sm" href="news.html"><i class="bi bi-newspaper me-1"></i>News</a>
+        <a class="btn btn-sm btn-primary" aria-current="page" href="collections.html"><i class="bi bi-stars me-1"></i>New Books</a>
+        <a class="btn btn-sm" href="user-dashboard.html#loans"><i class="bi bi-bookmark-heart me-1"></i>My Loans</a>
+        <a class="btn btn-sm" href="chatbot.html"><i class="bi bi-chat-dots me-1"></i>Chatbot</a>
+        <a class="btn btn-sm" href="student-settings.html"><i class="bi bi-gear me-1"></i>Settings</a>
+      </div>
+    </div>
+  </div>
 
   <section class="hero-banner">
     <div class="hero-content">
@@ -431,7 +516,7 @@
           </div>
           <form class="d-flex gap-2 w-100 w-lg-auto" id="apiCatalogSearchForm">
             <input id="apiCatalogQuery" type="text" class="form-control" placeholder="Try: organic chemistry, dan brown..." style="min-width: 260px;">
-            <button class="btn btn-danger" type="submit">Search</button>
+            <button class="btn btn-primary" type="submit">Search</button>
           </form>
         </div>
         <div class="mt-3 small d-none" id="apiCatalogStatus"></div>
@@ -443,6 +528,9 @@
       </div>
     </section>
 
+    <section class="px-3 px-md-4 mb-4" id="dbCatalogRows" aria-live="polite"></section>
+
+    <div id="staticResourceRows">
     <!-- All Videos Rsources -->
     <section class="resource-row">
       <div class="row-title">Videos</div>
@@ -1173,6 +1261,7 @@
       </div>
     </section>
 
+    </div>
     <div class="footer-note">
       © 2026 LibManage • New Resources
     </div>
@@ -1192,7 +1281,10 @@
         </div>
         <div class="modal-footer" style="border-top-color: var(--surface-border);">
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
-          <button type="button" class="btn btn-danger" id="resourceSearchBtn">Search in Catalog</button>
+          <button type="button" class="btn btn-outline-light d-none" id="resourceReadBtn">Read eBook</button>
+          <button type="button" class="btn btn-outline-light d-none" id="resourceDownloadBtn">Download PDF</button>
+          <button type="button" class="btn btn-outline-primary d-none" id="resourceDetailPageBtn">Book Details</button>
+          <button type="button" class="btn btn-primary" id="resourceSearchBtn">Search in Catalog</button>
         </div>
       </div>
     </div>
@@ -1209,43 +1301,13 @@
 
   <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
   <script src="config.js"></script>
+  <script src="app-client.js"></script>
+  <script src="app-theme.js"></script>
+  <script src="script.js"></script>
 
   <script>
-    const htmlEl = document.documentElement;
-    const themeToggle = document.getElementById("themeToggle");
-    const themeIcon = document.getElementById("themeIcon");
-
-    function setTheme(theme) {
-      htmlEl.setAttribute("data-bs-theme", theme);
-      localStorage.setItem("libmanage-theme", theme);
-      if (theme === "light") {
-        themeIcon.classList.remove("bi-sun-fill");
-        themeIcon.classList.add("bi-moon-fill");
-      } else {
-        themeIcon.classList.remove("bi-moon-fill");
-        themeIcon.classList.add("bi-sun-fill");
-      }
-    }
-
-    const savedTheme = localStorage.getItem("libmanage-theme") || "dark";
-    setTheme(savedTheme);
-
-    themeToggle.addEventListener("click", () => {
-      const currentTheme = htmlEl.getAttribute("data-bs-theme") || "dark";
-      setTheme(currentTheme === "dark" ? "light" : "dark");
-    });
-
     const scrollAmount = window.innerWidth < 768 ? 260 : 780;
-
-    document.querySelectorAll(".carousel-btn").forEach((button) => {
-      button.addEventListener("click", () => {
-        const targetId = button.getAttribute("data-target");
-        const track = document.getElementById(targetId);
-        if (!track) return;
-        const delta = button.classList.contains("next") ? scrollAmount : -scrollAmount;
-        track.scrollBy({ left: delta, behavior: "smooth" });
-      });
-    });
+    const SAVED_RESOURCES_KEY = "libmanage_saved_resources";
 
     const toastEl = document.getElementById("collectionsToast");
     const toastBody = document.getElementById("collectionsToastBody");
@@ -1257,6 +1319,14 @@
       toast.show();
     }
 
+    function esc(v) {
+      return String(v ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll("\"", "&quot;");
+    }
+
     const modalEl = document.getElementById("resourceDetailModal");
     const resourceModal = modalEl ? bootstrap.Modal.getOrCreateInstance(modalEl) : null;
     const detailTitle = document.getElementById("resourceDetailTitle");
@@ -1264,10 +1334,12 @@
     const detailMeta = document.getElementById("resourceDetailMeta");
     const detailDesc = document.getElementById("resourceDetailDesc");
     const resourceSearchBtn = document.getElementById("resourceSearchBtn");
+    const resourceReadBtn = document.getElementById("resourceReadBtn");
+    const resourceDownloadBtn = document.getElementById("resourceDownloadBtn");
+    const resourceDetailPageBtn = document.getElementById("resourceDetailPageBtn");
     const topSearch = document.getElementById("topResourceSearch");
 
-    let activeResourceTitle = "";
-    const SAVED_RESOURCES_KEY = "libmanage_saved_resources";
+    let activeResource = { title: "", bookId: "", readUrl: "", pdfUrl: "" };
     let savedResources = [];
 
     try {
@@ -1282,11 +1354,15 @@
         title: card.querySelector(".resource-title")?.textContent?.trim() || "Untitled",
         type: card.querySelector(".resource-type")?.textContent?.trim() || "Resource",
         meta: card.querySelector(".resource-meta")?.textContent?.trim() || "",
-        desc: card.querySelector(".resource-desc")?.textContent?.trim() || "No description available."
+        desc: card.querySelector(".resource-desc")?.textContent?.trim() || "No description available.",
+        bookId: card.getAttribute("data-book-id") || "",
+        readUrl: card.getAttribute("data-read-url") || "",
+        pdfUrl: card.getAttribute("data-pdf-url") || "",
       };
     }
 
     function toResourceId(data) {
+      if (data.bookId) return `book-${data.bookId}`;
       const base = `${data.type}|${data.title}|${data.meta}`.toLowerCase().trim();
       return base.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
     }
@@ -1318,14 +1394,38 @@
       root.querySelectorAll(".resource-card").forEach((card) => syncSavedResourceButton(card));
     }
 
+    function applyResourceA11yMetadata(scope) {
+      const root = scope || document;
+      root.querySelectorAll(".resource-card").forEach((card) => {
+        const data = cardData(card);
+        const title = data.title || "resource";
+        const buttons = card.querySelectorAll(".quick-actions .btn");
+        if (buttons[0]) buttons[0].setAttribute("aria-label", `Open ${title}`);
+        if (buttons[1]) buttons[1].setAttribute("aria-label", `Add ${title} to list`);
+        if (buttons[2]) buttons[2].setAttribute("aria-label", `Save ${title}`);
+      });
+      root.querySelectorAll("img.resource-image").forEach((image) => {
+        image.setAttribute("loading", "lazy");
+        image.setAttribute("decoding", "async");
+      });
+    }
+
     function openResourceDetails(card) {
       if (!resourceModal) return;
       const data = cardData(card);
-      activeResourceTitle = data.title;
+      activeResource = {
+        title: data.title,
+        bookId: data.bookId,
+        readUrl: data.readUrl || data.pdfUrl,
+        pdfUrl: data.pdfUrl,
+      };
       detailTitle.textContent = data.title;
       detailType.textContent = data.type;
       detailMeta.textContent = data.meta;
       detailDesc.textContent = data.desc;
+      resourceReadBtn?.classList.toggle("d-none", !activeResource.readUrl);
+      resourceDownloadBtn?.classList.toggle("d-none", !activeResource.pdfUrl);
+      resourceDetailPageBtn?.classList.toggle("d-none", !activeResource.bookId);
       resourceModal.show();
     }
 
@@ -1340,14 +1440,26 @@
         card.setAttribute("tabindex", "0");
       });
       syncSavedResourceButtons(document);
+      applyResourceA11yMetadata(document);
     }
 
     document.addEventListener("click", (event) => {
+      const carouselBtn = event.target.closest(".carousel-btn");
+      if (carouselBtn) {
+        const targetId = carouselBtn.getAttribute("data-target");
+        const track = document.getElementById(targetId);
+        if (!track) return;
+        const delta = carouselBtn.classList.contains("next") ? scrollAmount : -scrollAmount;
+        track.scrollBy({ left: delta, behavior: "smooth" });
+        return;
+      }
+
       const quickBtn = event.target.closest(".quick-actions .btn");
       if (quickBtn) {
         event.stopPropagation();
+        const action = quickBtn.getAttribute("data-action") || "";
         const kind = iconName(quickBtn);
-        if (kind === "bi-plus" || kind === "bi-check2") {
+        if (action === "toggle-list" || kind === "bi-plus" || kind === "bi-check2") {
           const icon = quickBtn.querySelector("i");
           const isActive = quickBtn.classList.toggle("btn-success");
           quickBtn.classList.toggle("btn-outline-secondary", !isActive);
@@ -1355,7 +1467,7 @@
           showToast(isActive ? "Added to your list." : "Removed from your list.");
           return;
         }
-        if (kind === "bi-bookmark" || kind === "bi-bookmark-fill") {
+        if (action === "save-item" || kind === "bi-bookmark" || kind === "bi-bookmark-fill") {
           const card = quickBtn.closest(".resource-card");
           if (!card) return;
           const data = cardData(card);
@@ -1368,6 +1480,7 @@
               id,
               ...data,
               sourcePage: "collections.html",
+              sourcePath: window.location.pathname,
               savedAt: new Date().toISOString(),
             });
           } else {
@@ -1422,6 +1535,109 @@
         const hasVisible = cards.some((c) => c.style.display !== "none");
         section.style.display = !query || hasVisible ? "" : "none";
       });
+    }
+
+    function renderCatalogCard(book) {
+      const title = esc(book.title || "Untitled");
+      const author = esc(book.author || "Unknown");
+      const subjects = Array.isArray(book.subjects) ? book.subjects.map((s) => s.name).filter(Boolean) : [];
+      const yearPart = book.publication_date ? new Date(book.publication_date).getFullYear() : (book.year || "");
+      const subjectText = subjects.slice(0, 2).join(", ");
+      const availability = Object.values(book.availability_by_branch || {}).reduce(
+        (sum, branch) => sum + Number(branch?.on_shelf || 0), 0
+      );
+      const typeLabel = esc(book.genre || book.format || "Catalog");
+      const metaText = esc(`${author}${yearPart ? ` • ${yearPart}` : ""}${subjectText ? ` • ${subjectText}` : ""}${availability >= 0 ? ` • ${availability} on shelf` : ""}`);
+      const description = esc((book.summary || "").slice(0, 180) || "No summary available.");
+      const cover = esc(book.cover_image_url || "Pictures_Evnt/placeholder_image.jpg");
+      const readUrl = esc(book.ebook_read_url || book.ebook_pdf_url || "");
+      const pdfUrl = esc(book.ebook_pdf_url || "");
+
+      return `
+        <div class="resource-card" data-book-id="${esc(book.id)}" data-read-url="${readUrl}" data-pdf-url="${pdfUrl}">
+          <img src="${cover}" class="resource-image" alt="${title} cover" onerror="this.src='Pictures_Evnt/placeholder_image.jpg'">
+          <div class="resource-body">
+            <div class="resource-type">${typeLabel}</div>
+            <div class="resource-title">${title}</div>
+            <div class="resource-meta">${metaText}</div>
+            <div class="resource-desc">${description}</div>
+            <div class="quick-actions">
+              <button class="btn btn-light" type="button" data-action="open-details"><i class="bi bi-book"></i></button>
+              <button class="btn btn-outline-secondary" type="button" data-action="toggle-list"><i class="bi bi-plus"></i></button>
+              <button class="btn btn-outline-secondary" type="button" data-action="save-item"><i class="bi bi-bookmark"></i></button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCatalogRow(container, title, note, rowId, books) {
+      const section = document.createElement("section");
+      section.className = "resource-row";
+      section.innerHTML = `
+        <div class="row-title">${esc(title)}</div>
+        <div class="section-note">${esc(note)}</div>
+        <div class="carousel-shell">
+          <button class="carousel-btn prev" data-target="${esc(rowId)}"><i class="bi bi-chevron-left"></i></button>
+          <div class="carousel-track" id="${esc(rowId)}">
+            ${books.map((book) => renderCatalogCard(book)).join("")}
+          </div>
+          <button class="carousel-btn next" data-target="${esc(rowId)}"><i class="bi bi-chevron-right"></i></button>
+        </div>
+      `;
+      container.appendChild(section);
+    }
+
+    async function setupDbCatalogSections() {
+      const rows = document.getElementById("dbCatalogRows");
+      if (!rows) return;
+      rows.innerHTML = `<div class="rounded-4 border p-3" style="background: color-mix(in srgb, var(--surface-card) 85%, transparent); border-color: var(--surface-border);">Loading full catalog from database...</div>`;
+      try {
+        const [searchResponse, arrivalsResponse] = await Promise.all([
+          apiFetch("/api/v1/catalog/search/?page_size=240&sort=title"),
+          apiFetch("/api/v1/catalog/feeds/new-arrivals/?page_size=24"),
+        ]);
+        if (!searchResponse.ok) throw new Error(`search ${searchResponse.status}`);
+
+        const searchData = await searchResponse.json().catch(() => ({}));
+        const arrivalsData = arrivalsResponse.ok ? await arrivalsResponse.json().catch(() => ({})) : {};
+        const books = Array.isArray(searchData.results) ? searchData.results : [];
+        const arrivals = Array.isArray(arrivalsData.results) ? arrivalsData.results : [];
+
+        if (!books.length) {
+          rows.innerHTML = `<div class="rounded-4 border p-3 text-body-secondary">Catalog is currently empty.</div>`;
+          return;
+        }
+
+        rows.innerHTML = "";
+        document.getElementById("staticResourceRows")?.classList.add("d-none");
+
+        renderCatalogRow(rows, "Database New Arrivals", "Newest books from the live backend catalog.", "dbNewArrivalsRow", arrivals.slice(0, 20));
+
+        const ebooks = books.filter((b) => (b.format || "").toLowerCase().includes("e-book") || b.ebook_pdf_url || b.ebook_read_url);
+        if (ebooks.length) {
+          renderCatalogRow(rows, "E-Books and PDFs", "Read online or download free/public resources.", "dbEbooksRow", ebooks.slice(0, 24));
+        }
+
+        const genreMap = {};
+        books.forEach((book) => {
+          const label = (book.genre || (book.subjects?.[0]?.name) || "General Collection").trim();
+          if (!genreMap[label]) genreMap[label] = [];
+          genreMap[label].push(book);
+        });
+
+        Object.entries(genreMap)
+          .sort((a, b) => b[1].length - a[1].length)
+          .slice(0, 8)
+          .forEach(([label, list], idx) => {
+            renderCatalogRow(rows, label, `Live selection from backend catalog (${list.length} books).`, `dbGenreRow${idx + 1}`, list.slice(0, 24));
+          });
+
+        applyResourceA11yMetadata(rows);
+        syncSavedResourceButtons(rows);
+      } catch (_err) {
+        rows.innerHTML = `<div class="rounded-4 border p-3 text-body-secondary">Could not load full database catalog. Showing fallback sections below.</div>`;
+      }
     }
 
     if (topSearch) {
@@ -1492,42 +1708,17 @@
       const arrivalsMini = document.getElementById("apiNewArrivalsMini");
       if (!form || !queryInput || !results || !empty || !status || !arrivalsMini) return;
 
-      const esc = (v) =>
-        String(v ?? "")
-          .replaceAll("&", "&amp;")
-          .replaceAll("<", "&lt;")
-          .replaceAll(">", "&gt;")
-          .replaceAll("\"", "&quot;");
-
       function renderBooks(target, list) {
         target.innerHTML = "";
         (list || []).slice(0, 12).forEach((item) => {
-          const book = item.book || item;
-          const title = esc(book.title || "Untitled");
-          const author = esc(book.author || "Unknown");
-          const year = book.year ? ` (${esc(book.year)})` : "";
-          const score = item.score ? ` - score ${Number(item.score).toFixed(2)}` : "";
           const col = document.createElement("div");
           col.className = "col-12 col-md-6 col-xl-4";
-          col.innerHTML = `
-            <div class="resource-card" style="min-width:100%;max-width:100%;">
-              <div class="resource-body">
-                <div class="resource-type">Book${score}</div>
-                <div class="resource-title">${title}${year}</div>
-                <div class="resource-meta">${author}</div>
-                <div class="resource-desc">Click for details and search actions.</div>
-                <div class="quick-actions">
-                  <button class="btn btn-light" type="button"><i class="bi bi-book"></i></button>
-                  <button class="btn btn-outline-secondary" type="button"><i class="bi bi-plus"></i></button>
-                  <button class="btn btn-outline-secondary" type="button"><i class="bi bi-bookmark"></i></button>
-                </div>
-              </div>
-            </div>
-          `;
+          col.innerHTML = renderCatalogCard(item.book || item);
           target.appendChild(col);
         });
         wireCardAccessibility();
         syncSavedResourceButtons(target);
+        applyResourceA11yMetadata(target);
       }
 
       async function loadArrivals() {
@@ -1583,16 +1774,45 @@
       resourceSearchBtn.addEventListener("click", () => {
         const apiInput = document.getElementById("apiCatalogQuery");
         const apiForm = document.getElementById("apiCatalogSearchForm");
-        if (!activeResourceTitle || !apiInput || !apiForm) return;
-        apiInput.value = activeResourceTitle;
+        if (!activeResource.title || !apiInput || !apiForm) return;
+        apiInput.value = activeResource.title;
         apiForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
         apiForm.scrollIntoView({ behavior: "smooth", block: "center" });
         if (resourceModal) resourceModal.hide();
       });
     }
 
+    resourceReadBtn?.addEventListener("click", () => {
+      if (!activeResource.readUrl) return;
+      window.open(activeResource.readUrl, "_blank", "noopener,noreferrer");
+    });
+
+    resourceDownloadBtn?.addEventListener("click", () => {
+      if (!activeResource.pdfUrl) return;
+      window.open(activeResource.pdfUrl, "_blank", "noopener,noreferrer");
+    });
+
+    resourceDetailPageBtn?.addEventListener("click", () => {
+      if (!activeResource.bookId) return;
+      window.location.href = `book-details.html?id=${encodeURIComponent(activeResource.bookId)}`;
+    });
+
     wireCardAccessibility();
+    applyResourceA11yMetadata(document);
     setupApiCatalogPanel();
+    setupDbCatalogSections();
+
+    window.addEventListener("storage", (event) => {
+      if (event.key === SAVED_RESOURCES_KEY) {
+        try {
+          const rawSaved = JSON.parse(localStorage.getItem(SAVED_RESOURCES_KEY) || "[]");
+          savedResources = Array.isArray(rawSaved) ? rawSaved : [];
+        } catch (_err) {
+          savedResources = [];
+        }
+        syncSavedResourceButtons(document);
+      }
+    });
   </script>
 </body>
 </html>
