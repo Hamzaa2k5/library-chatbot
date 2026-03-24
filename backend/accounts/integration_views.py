@@ -19,6 +19,7 @@ from circulation.models import Loan
 from circulation.services import return_loan
 
 from .models import BorrowBlock, EventRegistration, Profile, StudentAdminNote, SystemSetting
+from .permissions import IsAdminOrLibrarian
 
 DEMO_UPCOMING_EVENTS = [
     {
