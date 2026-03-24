@@ -29,11 +29,11 @@
 
         <div class="d-none d-md-flex flex-grow-1 mx-3">
           <div class="input-group">
-            <button class="input-group-text" id="eventsSearchBtn" type="button" aria-label="Search events">
+            <button class="input-group-text" id="eventsSearchBtn" type="button" aria-label="Search events and updates">
               <i class="bi bi-search"></i>
             </button>
-            <input class="form-control" id="eventsTopSearch" type="search" placeholder="Search events and updates..." />
-            <button class="btn btn-outline-secondary" id="eventsSearchClearBtn" type="button">Clear</button>
+            <input class="form-control" id="eventsTopSearch" type="search" placeholder="Search events and updates..." aria-label="Search events and updates" />
+            <button class="btn btn-outline-secondary" id="eventsSearchClearBtn" type="button" aria-label="Clear events search">Clear</button>
           </div>
         </div>
 
@@ -67,11 +67,12 @@
       <div class="offcanvas-body">
         <div class="list-group">
           <a class="list-group-item list-group-item-action" href="user-dashboard.html"><i class="bi bi-speedometer2 me-2"></i>Dashboard</a>
-          <a class="list-group-item list-group-item-action active" href="events.html"><i class="bi bi-calendar-event me-2"></i>Events</a>
+          <a class="list-group-item list-group-item-action active" aria-current="page" href="events.html"><i class="bi bi-calendar-event me-2"></i>Events</a>
           <a class="list-group-item list-group-item-action" href="news.html"><i class="bi bi-newspaper me-2"></i>News</a>
           <a class="list-group-item list-group-item-action" href="collections.html"><i class="bi bi-stars me-2"></i>New Books</a>
           <a class="list-group-item list-group-item-action" href="user-dashboard.html#loans"><i class="bi bi-bookmark-heart me-2"></i>My Loans</a>
           <a class="list-group-item list-group-item-action" href="chatbot.html"><i class="bi bi-chat-dots me-2"></i>Chatbot</a>
+          <a class="list-group-item list-group-item-action" href="student-settings.html"><i class="bi bi-gear me-2"></i>Settings</a>
         </div>
       </div>
     </div>
@@ -84,11 +85,12 @@
             <div class="text-body-secondary small mb-2">Student</div>
             <div class="list-group">
               <a class="list-group-item list-group-item-action" href="user-dashboard.html"><i class="bi bi-speedometer2 me-2"></i>Dashboard</a>
-              <a class="list-group-item list-group-item-action active" href="events.html"><i class="bi bi-calendar-event me-2"></i>Events</a>
+              <a class="list-group-item list-group-item-action active" aria-current="page" href="events.html"><i class="bi bi-calendar-event me-2"></i>Events</a>
               <a class="list-group-item list-group-item-action" href="news.html"><i class="bi bi-newspaper me-2"></i>News</a>
               <a class="list-group-item list-group-item-action" href="collections.html"><i class="bi bi-stars me-2"></i>New Books</a>
               <a class="list-group-item list-group-item-action" href="user-dashboard.html#loans"><i class="bi bi-bookmark-heart me-2"></i>My Loans</a>
               <a class="list-group-item list-group-item-action" href="chatbot.html"><i class="bi bi-chat-dots me-2"></i>Chatbot</a>
+              <a class="list-group-item list-group-item-action" href="student-settings.html"><i class="bi bi-gear me-2"></i>Settings</a>
             </div>
 
             <div class="mt-4 p-3 rounded-3 border bg-body-tertiary">
@@ -117,6 +119,7 @@
                   <a href="chatbot.html" class="btn btn-primary"><i class="bi bi-chat-dots me-1"></i> Ask Chatbot</a>
                 </div>
               </div>
+              <div id="eventsSearchSummary" class="small text-body-secondary mt-3" aria-live="polite"></div>
             </div>
 
             <div class="row g-3">

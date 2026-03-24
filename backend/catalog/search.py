@@ -10,7 +10,7 @@ from django.utils import timezone
 from .models import AuditLog, Book, BookCopy
 
 
-SEARCHABLE_FIELDS = ["title", "author", "summary"]
+SEARCHABLE_FIELDS = ["title", "author", "summary", "genre", "publisher"]
 
 
 def tokenize(text):
@@ -118,6 +118,8 @@ class SQLiteSearchBackend(SearchBackend):
             "title": book.title or "",
             "author": book.author or "",
             "summary": book.summary or "",
+            "genre": book.genre or "",
+            "publisher": book.publisher or "",
             "subject": " ".join(sub.name for sub in book.subjects.all()),
         }
         lowered = {key: value.lower() for key, value in fields.items()}
@@ -132,6 +134,12 @@ class SQLiteSearchBackend(SearchBackend):
             if q.lower() in lowered["summary"]:
                 score += 1
                 matched_fields.add("summary")
+            if q.lower() in lowered["genre"]:
+                score += 1
+                matched_fields.add("genre")
+            if q.lower() in lowered["publisher"]:
+                score += 1
+                matched_fields.add("publisher")
             if q.lower() in lowered["subject"]:
                 score += 1
                 matched_fields.add("subject")
@@ -148,6 +156,14 @@ class SQLiteSearchBackend(SearchBackend):
             if term in lowered["summary"]:
                 score += 1
                 matched_fields.add("summary")
+                matched_terms.add(term)
+            if term in lowered["genre"]:
+                score += 1
+                matched_fields.add("genre")
+                matched_terms.add(term)
+            if term in lowered["publisher"]:
+                score += 1
+                matched_fields.add("publisher")
                 matched_terms.add(term)
             if term in lowered["subject"]:
                 score += 1

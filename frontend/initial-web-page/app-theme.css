@@ -97,3 +97,16 @@ html {
   border: 1px solid rgba(0, 0, 0, 0.12);
   display: inline-block;
 }
+
+:focus-visible {
+  outline: 2px solid rgba(var(--app-primary-rgb), 0.9);
+  outline-offset: 2px;
+}
+
+.btn:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible,
+.list-group-item:focus-visible,
+a:focus-visible {
+  box-shadow: 0 0 0 0.25rem rgba(var(--app-primary-rgb), 0.25) !important;
+}

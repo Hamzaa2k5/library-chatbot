@@ -486,6 +486,7 @@
     const topSearch = document.getElementById("eventsTopSearch");
     const searchBtn = document.getElementById("eventsSearchBtn");
     const clearBtn = document.getElementById("eventsSearchClearBtn");
+    const searchSummary = document.getElementById("eventsSearchSummary");
     if (!eventsList && !newsGrid) return;
 
     function norm(value) {
@@ -558,6 +559,9 @@
         if (newsEmpty) {
           newsEmpty.textContent = "No news updates available.";
         }
+        if (searchSummary) {
+          searchSummary.textContent = `Showing ${baseEvents.length} event(s) and ${baseNews.length} update(s).`;
+        }
         return;
       }
 
@@ -587,6 +591,9 @@
       }
       if (newsEmpty) {
         newsEmpty.textContent = `No matching updates for "${topSearch?.value || ""}".`;
+      }
+      if (searchSummary) {
+        searchSummary.textContent = `Found ${filteredEvents.length} event(s) and ${filteredNews.length} update(s) for "${topSearch?.value || ""}".`;
       }
     }
 

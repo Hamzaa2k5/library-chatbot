@@ -68,9 +68,15 @@ class BookListSerializer(serializers.Serializer):
     title = serializers.CharField()
     author = serializers.CharField()
     year = serializers.IntegerField(allow_null=True)
+    publication_date = serializers.DateField(allow_null=True)
+    publisher = serializers.CharField(allow_blank=True)
     format = serializers.CharField(allow_blank=True)
+    genre = serializers.CharField(allow_blank=True)
     isbn = serializers.CharField(allow_null=True, allow_blank=True)
     summary = serializers.CharField()
+    author_description = serializers.CharField()
+    ebook_pdf_url = serializers.CharField(allow_blank=True)
+    ebook_read_url = serializers.CharField(allow_blank=True)
     cover_image_url = serializers.CharField()
     subjects = SubjectSerializer(many=True)
     availability_by_branch = serializers.DictField(child=serializers.DictField())
@@ -83,9 +89,15 @@ class BookListSerializer(serializers.Serializer):
             "title": book.title,
             "author": book.author,
             "year": book.year,
+            "publication_date": book.publication_date,
+            "publisher": book.publisher,
             "format": book.format,
+            "genre": book.genre,
             "isbn": book.isbn,
-            "summary": (book.summary or "")[:200],
+            "summary": (book.summary or "")[:600],
+            "author_description": (book.author_description or "")[:600],
+            "ebook_pdf_url": book.ebook_pdf_url or "",
+            "ebook_read_url": book.ebook_read_url or "",
             "cover_image_url": _book_cover_url(book.isbn),
             "subjects": SubjectSerializer(book.subjects.all(), many=True).data,
             "availability_by_branch": instance.get("availability_by_branch", {}),
@@ -110,9 +122,13 @@ class BookDetailSerializer(serializers.ModelSerializer):
             "isbn",
             "publisher",
             "year",
+            "publication_date",
             "format",
             "genre",
             "summary",
+            "author_description",
+            "ebook_pdf_url",
+            "ebook_read_url",
             "cover_image_url",
             "call_number",
             "loan_rule",
@@ -157,9 +173,13 @@ class BookCreateUpdateSerializer(serializers.ModelSerializer):
             "isbn",
             "publisher",
             "year",
+            "publication_date",
             "format",
             "genre",
             "summary",
+            "author_description",
+            "ebook_pdf_url",
+            "ebook_read_url",
             "call_number",
             "loan_rule",
             "subjects",

@@ -4,6 +4,8 @@
 }
 
 (site_handlers) {
+  encode zstd gzip
+
   handle /api/* {
     reverse_proxy backend:8000
   }
@@ -18,16 +20,19 @@
 
   handle_path /static/* {
     root * /srv/static
+    header Cache-Control "public, max-age=31536000, immutable"
     file_server
   }
 
   handle_path /media/* {
     root * /srv/media
+    header Cache-Control "public, max-age=3600"
     file_server
   }
 
   handle {
     root * /srv/frontend
+    header *.html Cache-Control "no-cache"
     file_server
   }
 }

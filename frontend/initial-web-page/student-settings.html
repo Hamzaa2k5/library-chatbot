@@ -46,7 +46,7 @@
               <li><a class="dropdown-item active" href="student-settings.html"><i class="bi bi-gear me-2"></i>Settings/Edit Profile</a></li>
               <li><a class="dropdown-item" href="student-settings.html#saved"><i class="bi bi-bookmark-star me-2"></i>Saved Items</a></li>
               <li><hr class="dropdown-divider"></li>
-              <li><a class="dropdown-item text-danger" id="logoutBtn" href="login.html"><i class="bi bi-box-arrow-right me-2"></i>Logout</a></li>
+              <li><a class="dropdown-item text-danger d-none" id="logoutBtn" href="login.html"><i class="bi bi-box-arrow-right me-2"></i>Logout</a></li>
             </ul>
           </div>
         </div>
@@ -66,7 +66,7 @@
           <a class="list-group-item list-group-item-action" href="collections.html"><i class="bi bi-stars me-2"></i>New Books</a>
           <a class="list-group-item list-group-item-action" href="user-dashboard.html#loans"><i class="bi bi-bookmark-heart me-2"></i>My Loans</a>
           <a class="list-group-item list-group-item-action" href="chatbot.html"><i class="bi bi-chat-dots me-2"></i>Chatbot</a>
-          <a class="list-group-item list-group-item-action active" href="student-settings.html"><i class="bi bi-gear me-2"></i>Settings</a>
+          <a class="list-group-item list-group-item-action active" aria-current="page" href="student-settings.html"><i class="bi bi-gear me-2"></i>Settings</a>
         </div>
       </div>
     </div>
@@ -83,7 +83,7 @@
               <a class="list-group-item list-group-item-action" href="collections.html"><i class="bi bi-stars me-2"></i>New Books</a>
               <a class="list-group-item list-group-item-action" href="user-dashboard.html#loans"><i class="bi bi-bookmark-heart me-2"></i>My Loans</a>
               <a class="list-group-item list-group-item-action" href="chatbot.html"><i class="bi bi-chat-dots me-2"></i>Chatbot</a>
-              <a class="list-group-item list-group-item-action active" href="student-settings.html"><i class="bi bi-gear me-2"></i>Settings</a>
+              <a class="list-group-item list-group-item-action active" aria-current="page" href="student-settings.html"><i class="bi bi-gear me-2"></i>Settings</a>
             </div>
 
             <div class="mt-4 p-3 rounded-3 border bg-body-tertiary">
@@ -464,14 +464,17 @@
         } else {
           savedResourcesEmpty.classList.add("d-none");
           resources.forEach((item) => {
+            const sourceLabel = String(item.sourcePage || "collections.html").replace(".html", "");
+            const savedAt = item.savedAt ? new Date(item.savedAt).toLocaleString() : "Unknown time";
             const row = document.createElement("div");
             row.className = "list-group-item d-flex justify-content-between align-items-start";
             row.innerHTML = `
               <div class="me-3">
                 <div class="fw-semibold">${item.title || "Untitled"}</div>
                 <div class="small text-body-secondary">${item.type || "Resource"} | ${item.meta || "-"}</div>
+                <div class="small text-body-secondary">Saved from ${sourceLabel} on ${savedAt}</div>
               </div>
-              <button type="button" class="btn btn-sm btn-outline-danger" data-remove-resource="${item.id}"><i class="bi bi-trash"></i></button>
+              <button type="button" class="btn btn-sm btn-outline-danger" data-remove-resource="${item.id || ""}" aria-label="Remove saved resource"><i class="bi bi-trash"></i></button>
             `;
             savedResourcesList.appendChild(row);
           });
@@ -484,14 +487,16 @@
           savedNewsEmpty.classList.add("d-none");
           savedNewsIds.forEach((id) => {
             const meta = savedNewsMeta[id] || { title: id, subtitle: "Saved item" };
+            const savedAt = meta.savedAt ? new Date(meta.savedAt).toLocaleString() : "Unknown time";
             const row = document.createElement("div");
             row.className = "list-group-item d-flex justify-content-between align-items-start";
             row.innerHTML = `
               <div class="me-3">
                 <div class="fw-semibold">${meta.title || id}</div>
                 <div class="small text-body-secondary">${meta.subtitle || "News update"}</div>
+                <div class="small text-body-secondary">Saved on ${savedAt}</div>
               </div>
-              <button type="button" class="btn btn-sm btn-outline-danger" data-remove-news="${id}"><i class="bi bi-trash"></i></button>
+              <button type="button" class="btn btn-sm btn-outline-danger" data-remove-news="${id}" aria-label="Remove saved news"><i class="bi bi-trash"></i></button>
             `;
             savedNewsList.appendChild(row);
           });
@@ -503,6 +508,7 @@
           const btn = event.target.closest("button[data-remove-resource]");
           if (!btn) return;
           const targetId = btn.getAttribute("data-remove-resource");
+          const fallbackTitle = btn.closest(".list-group-item")?.querySelector(".fw-semibold")?.textContent?.trim() || "";
           let resources = [];
           try {
             resources = JSON.parse(localStorage.getItem(SAVED_RESOURCES_KEY) || "[]");
@@ -510,7 +516,10 @@
           } catch (_err) {
             resources = [];
           }
-          const next = resources.filter((item) => item.id !== targetId);
+          const next = resources.filter((item) => {
+            if (targetId) return item.id !== targetId;
+            return String(item.title || "").trim() !== fallbackTitle;
+          });
           localStorage.setItem(SAVED_RESOURCES_KEY, JSON.stringify(next));
           loadSavedItems();
         });
@@ -562,6 +571,7 @@
         email.value = profile.email || "";
         username.value = profile.username || "";
         role.value = client.resolveRole(profile);
+        logoutBtn?.classList.remove("d-none");
         if (avatarFileInput) avatarFileInput.value = "";
         removeAvatarRequested = false;
         releaseAvatarPreviewUrl();
@@ -669,6 +679,12 @@
       initThemePalette();
       loadSavedItems();
       loadProfile();
+
+      window.addEventListener("storage", (event) => {
+        if (event.key === SAVED_RESOURCES_KEY || event.key === SAVED_NEWS_KEY || event.key === SAVED_NEWS_META_KEY) {
+          loadSavedItems();
+        }
+      });
     })();
   </script>
 </body>

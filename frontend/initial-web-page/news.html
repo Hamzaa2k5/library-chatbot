@@ -72,7 +72,8 @@
             <button class="input-group-text" id="topSearchBtn" type="button" aria-label="Search news">
               <i class="bi bi-search"></i>
             </button>
-            <input class="form-control" id="topSearch" type="search" placeholder="Search news, announcements, articles..." />
+            <input class="form-control" id="topSearch" type="search" placeholder="Search news, announcements, articles..." aria-label="Search news, announcements, articles" />
+            <button class="btn btn-outline-secondary" id="topSearchClearBtn" type="button" aria-label="Clear search">Clear</button>
           </div>
         </div>
 
@@ -92,7 +93,7 @@
               <li><a class="dropdown-item" href="student-settings.html"><i class="bi bi-gear me-2"></i>Settings/Edit Profile</a></li>
               <li><a class="dropdown-item" href="student-settings.html#saved"><i class="bi bi-bookmark-star me-2"></i>Saved Items</a></li>
               <li><hr class="dropdown-divider"></li>
-              <li><a class="dropdown-item text-danger" id="logoutBtn" href="login.html"><i class="bi bi-box-arrow-right me-2"></i>Logout</a></li>
+              <li><a class="dropdown-item text-danger d-none" id="logoutBtn" href="login.html"><i class="bi bi-box-arrow-right me-2"></i>Logout</a></li>
             </ul>
           </div>
         </div>
@@ -110,10 +111,11 @@
         <div class="list-group">
           <a class="list-group-item list-group-item-action" href="user-dashboard.html"><i class="bi bi-speedometer2 me-2"></i>Dashboard</a>
           <a class="list-group-item list-group-item-action" href="events.html"><i class="bi bi-calendar-event me-2"></i>Events</a>
-          <a class="list-group-item list-group-item-action active" href="news.html"><i class="bi bi-newspaper me-2"></i>News</a>
+          <a class="list-group-item list-group-item-action active" aria-current="page" href="news.html"><i class="bi bi-newspaper me-2"></i>News</a>
           <a class="list-group-item list-group-item-action" href="collections.html"><i class="bi bi-stars me-2"></i>New Books</a>
           <a class="list-group-item list-group-item-action" href="user-dashboard.html#loans"><i class="bi bi-bookmark-heart me-2"></i>My Loans</a>
           <a class="list-group-item list-group-item-action" href="chatbot.html"><i class="bi bi-chat-dots me-2"></i>Chatbot</a>
+          <a class="list-group-item list-group-item-action" href="student-settings.html"><i class="bi bi-gear me-2"></i>Settings</a>
         </div>
       </div>
     </div>
@@ -130,10 +132,11 @@
             <div class="list-group">
               <a class="list-group-item list-group-item-action" href="user-dashboard.html"><i class="bi bi-speedometer2 me-2"></i>Dashboard</a>
               <a class="list-group-item list-group-item-action" href="events.html"><i class="bi bi-calendar-event me-2"></i>Events</a>
-              <a class="list-group-item list-group-item-action active" href="news.html"><i class="bi bi-newspaper me-2"></i>News</a>
+              <a class="list-group-item list-group-item-action active" aria-current="page" href="news.html"><i class="bi bi-newspaper me-2"></i>News</a>
               <a class="list-group-item list-group-item-action" href="collections.html"><i class="bi bi-stars me-2"></i>New Books</a>
               <a class="list-group-item list-group-item-action" href="user-dashboard.html#loans"><i class="bi bi-bookmark-heart me-2"></i>My Loans</a>
               <a class="list-group-item list-group-item-action" href="chatbot.html"><i class="bi bi-chat-dots me-2"></i>Chatbot</a>
+              <a class="list-group-item list-group-item-action" href="student-settings.html"><i class="bi bi-gear me-2"></i>Settings</a>
             </div>
 
             <div class="mt-4 p-3 rounded-3 border bg-body-tertiary">
@@ -184,7 +187,7 @@
                     <button class="input-group-text" id="searchInputBtn" type="button" aria-label="Apply search">
                       <i class="bi bi-search"></i>
                     </button>
-                    <input class="form-control" id="searchInput" type="text" placeholder="e.g., library update, new resources..." />
+                    <input class="form-control" id="searchInput" type="text" placeholder="e.g., library update, new resources..." aria-label="Filter news by keywords" />
                   </div>
                 </div>
 
@@ -227,7 +230,7 @@
                     <i class="bi bi-arrow-counterclockwise me-1"></i> Reset
                   </button>
 
-                  <div class="ms-auto text-body-secondary small align-self-center" id="resultsMeta"></div>
+                  <div class="ms-auto text-body-secondary small align-self-center" id="resultsMeta" aria-live="polite"></div>
                 </div>
               </div>
             </section>
@@ -302,77 +305,12 @@
 
   <!-- Linking Bootstrap JS Elements -->
   <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="config.js"></script>
+  <script src="app-client.js"></script>
   <script src="app-theme.js"></script>
+  <script src="script.js"></script>
 
   <script>
-
-    // This section for the theme toggle from dark to light mode an vise-versa.
-    
-    const htmlEl = document.documentElement;
-    const toggleBtn = document.getElementById("themeToggle");
-    const icon = document.getElementById("themeIcon");
-    const navAvatar = document.querySelector("[data-nav-avatar]");
-    const navAvatarFallback = document.querySelector("[data-nav-avatar-fallback]");
-
-    function updateNavAvatarFromStorage() {
-      if (!navAvatar || !navAvatarFallback) return;
-      let profile = null;
-      try {
-        profile = JSON.parse(localStorage.getItem("currentUser") || "null");
-      } catch (_err) {
-        profile = null;
-      }
-      const avatarUrl = String(profile?.avatar_url || "").trim();
-      const lower = avatarUrl.toLowerCase();
-      const valid =
-        lower.startsWith("http://") ||
-        lower.startsWith("https://") ||
-        lower.startsWith("/") ||
-        lower.startsWith("media/");
-      const apiBase = String(window.APP_CONFIG?.apiBase || window.location.origin || "").replace(/\/+$/, "");
-      const resolvedUrl =
-        valid && (lower.startsWith("http://") || lower.startsWith("https://"))
-          ? avatarUrl
-          : (valid ? (avatarUrl.startsWith("/") ? `${apiBase}${avatarUrl}` : `${apiBase}/${avatarUrl}`) : "");
-      if (valid) {
-        navAvatar.onerror = () => {
-          navAvatar.removeAttribute("src");
-          navAvatar.classList.add("d-none");
-          navAvatarFallback.classList.remove("d-none");
-        };
-        navAvatar.src = resolvedUrl;
-        navAvatar.classList.remove("d-none");
-        navAvatarFallback.classList.add("d-none");
-      } else {
-        navAvatar.removeAttribute("src");
-        navAvatar.classList.add("d-none");
-        navAvatarFallback.classList.remove("d-none");
-      }
-    }
-
-    function setTheme(theme) {
-      htmlEl.setAttribute("data-bs-theme", theme);
-      if (theme === "dark") {
-        icon.classList.remove("bi-moon-fill");
-        icon.classList.add("bi-sun-fill");
-      } else {
-        icon.classList.remove("bi-sun-fill");
-        icon.classList.add("bi-moon-fill");
-      }
-      localStorage.setItem("theme", theme);
-    }
-
-    const savedTheme = localStorage.getItem("theme") || "light";
-    setTheme(savedTheme);
-    window.APP_THEME?.init?.();
-    updateNavAvatarFromStorage();
-
-    toggleBtn.addEventListener("click", () => {
-      const current = htmlEl.getAttribute("data-bs-theme") || "light";
-      setTheme(current === "light" ? "dark" : "light");
-      window.APP_THEME?.init?.();
-    });
-
 
     // ---------------------------
     // This the logic of how the events with the fucntion startOfDay and isSameDay
@@ -615,6 +553,7 @@
     const topSearch = document.getElementById("topSearch");
     const searchInputBtn = document.getElementById("searchInputBtn");
     const topSearchBtn = document.getElementById("topSearchBtn");
+    const topSearchClearBtn = document.getElementById("topSearchClearBtn");
     const categoryFilter = document.getElementById("categoryFilter");
     const dateFilter = document.getElementById("dateFilter");
     const regionFilter = document.getElementById("regionFilter");
@@ -640,15 +579,6 @@
       savedModal.show();
     });
 
-    const openSavedFromMenu = document.getElementById("openSavedFromMenu");
-    if (openSavedFromMenu) {
-      openSavedFromMenu.addEventListener("click", (e) => {
-        e.preventDefault();
-        renderSavedModal();
-        savedModal.show();
-      });
-    }
-
     function persistSavedState() {
       localStorage.setItem(SAVED_KEY, JSON.stringify(Array.from(savedSet)));
       localStorage.setItem(SAVED_META_KEY, JSON.stringify(savedMeta));
@@ -662,46 +592,42 @@
         .trim();
     }
 
-    // Search bar synic to the news this allow the serch to Sync with current page and in call order to be able to macth the searchbar input
-    topSearch.addEventListener("input", () => {
-      searchInput.value = topSearch.value;
-      currentPage = 1;
-      render();
-    });
+    function syncSearchInputs(source) {
+      if (source === "top") {
+        searchInput.value = topSearch.value;
+      } else {
+        topSearch.value = searchInput.value;
+      }
+    }
 
-    searchInput.addEventListener("input", () => {
-      topSearch.value = searchInput.value;
+    function applySearch(source) {
+      syncSearchInputs(source);
       currentPage = 1;
       render();
-    });
+    }
 
-    topSearchBtn.addEventListener("click", () => {
-      searchInput.value = topSearch.value;
-      currentPage = 1;
-      render();
-    });
-
-    searchInputBtn.addEventListener("click", () => {
-      topSearch.value = searchInput.value;
-      currentPage = 1;
-      render();
+    // Search bar sync between top bar and filters section.
+    topSearch.addEventListener("input", () => applySearch("top"));
+    searchInput.addEventListener("input", () => applySearch("main"));
+    topSearchBtn.addEventListener("click", () => applySearch("top"));
+    searchInputBtn.addEventListener("click", () => applySearch("main"));
+    topSearchClearBtn?.addEventListener("click", () => {
+      topSearch.value = "";
+      applySearch("top");
+      topSearch.focus();
     });
 
     topSearch.addEventListener("keydown", (event) => {
       if (event.key === "Enter") {
         event.preventDefault();
-        searchInput.value = topSearch.value;
-        currentPage = 1;
-        render();
+        applySearch("top");
       }
     });
 
     searchInput.addEventListener("keydown", (event) => {
       if (event.key === "Enter") {
         event.preventDefault();
-        topSearch.value = searchInput.value;
-        currentPage = 1;
-        render();
+        applySearch("main");
       }
     });
 
@@ -809,6 +735,18 @@
 
       resultsMeta.textContent = `Showing ${total === 0 ? 0 : startIndex + 1}-${Math.min(startIndex + PAGE_SIZE, total)} of ${total} news articles`;
 
+      if (total === 0) {
+        newsGrid.innerHTML = `
+          <div class="col-12">
+            <div class="rounded-4 border bg-body p-4 text-center text-body-secondary">
+              No matching news found. Try a different keyword or reset filters.
+            </div>
+          </div>
+        `;
+        paginationEl.innerHTML = "";
+        return;
+      }
+
       newsGrid.innerHTML = pageItems.map((item) => {
         const when = getWhenLabel(item);
         const isSaved = savedSet.has(item.id);
@@ -827,6 +765,8 @@
               <div class="news-thumb-wrap">
                 <img src="${item.image}"
                      class="news-thumb"
+                     loading="lazy"
+                     decoding="async"
                      alt="${item.title} image"
                      onerror="this.src='Pictures_Evnt/placeholder_image.jpg'">
               </div>
@@ -1018,15 +958,13 @@
       renderPagination(filtered.length);
     }
 
-    render(); // loads eveyting in the page
-  </script>
-  <script src="config.js"></script>
-  <script src="app-client.js"></script>
-  <script>
-    document.getElementById("logoutBtn")?.addEventListener("click", () => {
-      const client = window.APP_CLIENT?.create ? window.APP_CLIENT.create() : null;
-      client?.clearSession?.();
+    window.addEventListener("storage", (event) => {
+      if (event.key === SAVED_KEY || event.key === SAVED_META_KEY) {
+        render();
+      }
     });
+
+    render(); // loads eveyting in the page
   </script>
 </body>
 </html>

@@ -88,3 +88,23 @@
 - Frontend signoff owner
 - QA signoff owner
 - Release manager final approval
+
+## 7) Frontend Regression Gate (Non-ML)
+- Rebuild static stack after frontend changes:
+  - `docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod up -d --build`
+- Hard refresh browser to avoid stale JS/CSS:
+  - Windows/Linux: `Ctrl + F5`
+  - macOS: `Cmd + Shift + R`
+- Verify student navigation consistency on:
+  - `user-dashboard.html`
+  - `events.html`
+  - `news.html`
+  - `collections.html`
+  - `student-settings.html`
+- Verify search UX:
+  - Events top search icon + Enter + clear
+  - News top search + filter search + clear + no-results state
+- Verify saved-items sync:
+  - Save from News + Collections
+  - Confirm entries appear in `student-settings.html#saved`
+  - Remove in Settings and confirm removed on source pages after refresh
