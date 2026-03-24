@@ -1,147 +1,388 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en" data-bs-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>User Dashboard | LibManage</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <title>LibManage | Student Dashboard</title>
+
+  <!-- Bootstrap CSS -->
+  <link href="vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet" />
+  <!-- Bootstrap Icons -->
+  <link href="vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="app-theme.css" rel="stylesheet" />
+
+  <!-- Tailwind (CDN for quick prototype) -->
+  <script src="vendor/tailwind/tailwindcss-cdn.js"></script>
 </head>
+
 <body class="bg-body" id="userDashboardPage">
-  <nav class="navbar navbar-expand-lg bg-body border-bottom sticky-top">
-    <div class="container">
-      <a class="navbar-brand fw-semibold" href="index.html">LibManage</a>
-      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#userNav">
-        <span class="navbar-toggler-icon"></span>
-      </button>
-      <div class="collapse navbar-collapse" id="userNav">
-        <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-          <li class="nav-item"><a class="nav-link" href="index.html">Home</a></li>
-          <li class="nav-item"><a class="nav-link" href="collections.html">Collections</a></li>
-          <li class="nav-item"><a class="nav-link" href="events.html">Events</a></li>
-          <li class="nav-item"><a class="nav-link active" href="user-dashboard.html">Dashboard</a></li>
-        </ul>
-        <div class="d-flex gap-2">
-          <button class="btn btn-outline-secondary btn-sm" id="themeToggle" type="button" aria-label="Toggle theme">
+  <div class="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900">
+
+    <!-- TOP NAV -->
+    <nav class="navbar navbar-expand-lg bg-body border-bottom sticky-top">
+      <div class="container-fluid px-3">
+
+        <button class="btn btn-outline-secondary d-lg-none me-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar">
+          <i class="bi bi-list"></i>
+        </button>
+
+        <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="index.html">
+          <span class="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-primary/20 bg-primary/10 text-primary">
+            <i class="bi bi-book-half"></i>
+          </span>
+          <span>LibManage</span>
+        </a>
+
+        <div class="d-none d-md-flex flex-grow-1 mx-3">
+          <div class="input-group">
+            <span class="input-group-text"><i class="bi bi-search"></i></span>
+            <input class="form-control" id="dashboardSearchInput" type="search" placeholder="Search this page (events, news, loans)..." />
+          </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+          <button class="btn btn-outline-secondary" id="themeToggle" type="button" aria-label="Toggle theme">
             <i class="bi bi-moon-fill" id="themeIcon"></i>
           </button>
-          <button class="btn btn-outline-danger btn-sm d-none" id="logoutBtn" type="button">Logout</button>
-        </div>
-      </div>
-    </div>
-  </nav>
 
-  <main class="container py-4">
-    <div id="userDashAlert" class="alert d-none"></div>
-
-    <div class="row g-3">
-      <div class="col-lg-4">
-        <div class="card shadow-sm h-100">
-          <div class="card-header bg-body fw-semibold">Profile</div>
-          <div class="card-body">
-            <div class="mb-2"><span class="text-body-secondary">Name:</span> <span id="profileName">-</span></div>
-            <div class="mb-2"><span class="text-body-secondary">Username:</span> <span id="profileUsername">-</span></div>
-            <div class="mb-2"><span class="text-body-secondary">Email:</span> <span id="profileEmail">-</span></div>
-            <div><span class="text-body-secondary">Role:</span> <span id="profileRole">-</span></div>
+          <div class="dropdown">
+            <button class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown">
+              <img data-nav-avatar class="rounded-circle d-none me-1" alt="Profile picture" style="width:24px;height:24px;object-fit:cover;" />
+              <i data-nav-avatar-fallback class="bi bi-person-circle me-1"></i>
+              <span class="d-none d-sm-inline">Student</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+              <li><a class="dropdown-item" href="user-dashboard.html"><i class="bi bi-person-badge me-2"></i>My Profile</a></li>
+              <li><a class="dropdown-item" href="student-settings.html"><i class="bi bi-gear me-2"></i>Settings/Edit Profile</a></li>
+              <li><a class="dropdown-item" href="student-settings.html#saved"><i class="bi bi-bookmark-star me-2"></i>Saved Items</a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><a class="dropdown-item text-danger d-none" id="logoutBtn" href="login.html"><i class="bi bi-box-arrow-right me-2"></i>Logout</a></li>
+            </ul>
           </div>
         </div>
-      </div>
 
-      <div class="col-lg-8">
-        <div class="row g-3">
-          <div class="col-md-4">
-            <div class="card shadow-sm h-100">
-              <div class="card-body">
-                <div class="text-body-secondary small">Loans / Due Today</div>
-                <div class="fs-3 fw-semibold" id="statLoans">0</div>
-              </div>
-            </div>
-          </div>
-          <div class="col-md-4">
-            <div class="card shadow-sm h-100">
-              <div class="card-body">
-                <div class="text-body-secondary small">Holds / Ready</div>
-                <div class="fs-3 fw-semibold" id="statHolds">0</div>
-              </div>
-            </div>
-          </div>
-          <div class="col-md-4">
-            <div class="card shadow-sm h-100">
-              <div class="card-body">
-                <div class="text-body-secondary small">Fines / Overdues</div>
-                <div class="fs-3 fw-semibold" id="statFines">0</div>
-              </div>
-            </div>
-          </div>
+      </div>
+    </nav>
+
+    <!-- MOBILE SIDEBAR -->
+    <div class="offcanvas offcanvas-start" tabindex="-1" id="mobileSidebar">
+      <div class="offcanvas-header">
+        <h5 class="offcanvas-title fw-bold">Menu</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
+      </div>
+      <div class="offcanvas-body">
+        <div class="list-group">
+          <a class="list-group-item list-group-item-action active" aria-current="page" href="user-dashboard.html"><i class="bi bi-speedometer2 me-2"></i>Dashboard</a>
+          <a class="list-group-item list-group-item-action" href="events.html"><i class="bi bi-calendar-event me-2"></i>Events</a>
+          <a class="list-group-item list-group-item-action" href="news.html"><i class="bi bi-newspaper me-2"></i>News</a>
+          <a class="list-group-item list-group-item-action" href="collections.html"><i class="bi bi-stars me-2"></i>New Books</a>
+          <a class="list-group-item list-group-item-action" href="user-dashboard.html#loans"><i class="bi bi-bookmark-heart me-2"></i>My Loans</a>
+          <a class="list-group-item list-group-item-action" href="chatbot.html"><i class="bi bi-chat-dots me-2"></i>Chatbot</a>
+          <a class="list-group-item list-group-item-action" href="student-settings.html"><i class="bi bi-gear me-2"></i>Settings</a>
         </div>
       </div>
     </div>
 
-    <div class="row g-3 mt-1">
-      <div class="col-lg-6">
-        <div class="card shadow-sm h-100">
-          <div class="card-header bg-body fw-semibold">Loans</div>
-          <div class="table-responsive">
-            <table class="table table-sm mb-0">
-              <thead>
-                <tr>
-                  <th>Title</th>
-                  <th>Due</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody id="loansBody">
-                <tr><td colspan="3" class="text-body-secondary">Loading...</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
+    <!-- PAGE -->
+    <div class="container-fluid">
+      <div class="row">
 
-      <div class="col-lg-6">
-        <div class="card shadow-sm mb-3">
-          <div class="card-header bg-body fw-semibold">Holds</div>
-          <div class="table-responsive">
-            <table class="table table-sm mb-0">
-              <thead>
-                <tr>
-                  <th>Title</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody id="holdsBody">
-                <tr><td colspan="2" class="text-body-secondary">Loading...</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <!-- DESKTOP SIDEBAR -->
+        <aside class="col-lg-2 d-none d-lg-block border-end bg-body min-vh-100">
+          <div class="p-3">
+            <div class="text-body-secondary small mb-2">Student</div>
 
-        <div class="card shadow-sm">
-          <div class="card-header bg-body fw-semibold">Fines</div>
-          <div class="table-responsive">
-            <table class="table table-sm mb-0">
-              <thead>
-                <tr>
-                  <th>Reason</th>
-                  <th>Amount</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody id="finesBody">
-                <tr><td colspan="3" class="text-body-secondary">Loading...</td></tr>
-              </tbody>
-            </table>
+            <div class="list-group">
+              <a class="list-group-item list-group-item-action active" aria-current="page" href="user-dashboard.html"><i class="bi bi-speedometer2 me-2"></i>Dashboard</a>
+              <a class="list-group-item list-group-item-action" href="events.html"><i class="bi bi-calendar-event me-2"></i>Events</a>
+              <a class="list-group-item list-group-item-action" href="news.html"><i class="bi bi-newspaper me-2"></i>News</a>
+              <a class="list-group-item list-group-item-action" href="collections.html"><i class="bi bi-stars me-2"></i>New Books</a>
+              <a class="list-group-item list-group-item-action" href="user-dashboard.html#loans"><i class="bi bi-bookmark-heart me-2"></i>My Loans</a>
+              <a class="list-group-item list-group-item-action" href="chatbot.html"><i class="bi bi-chat-dots me-2"></i>Chatbot</a>
+              <a class="list-group-item list-group-item-action" href="student-settings.html"><i class="bi bi-gear me-2"></i>Settings</a>
+            </div>
+
+            <div class="mt-4 p-3 rounded-3 border bg-body-tertiary">
+              <div class="fw-semibold mb-1">Welcome!</div>
+              <div class="text-body-secondary small">
+                Explore announcements, events, and the latest arrivals.
+              </div>
+            </div>
           </div>
-        </div>
+        </aside>
+
+        <!-- MAIN CONTENT -->
+        <main class="col-12 col-lg-10" id="dashboardMain">
+          <div class="p-3 p-md-4">
+            <div id="userDashAlert" class="alert d-none"></div>
+
+            <!-- WELCOME BANNER -->
+            <div class="rounded-4 border bg-body p-4 shadow-sm mb-4">
+              <div class="d-flex flex-column flex-lg-row justify-content-between align-items-start align-items-lg-center gap-3">
+                <div>
+                  <div class="inline-flex items-center gap-2 px-3 py-2 rounded-full border border-primary/20 bg-primary/10 text-primary text-sm fw-semibold">
+                    <i class="bi bi-stars"></i>
+                    Student Dashboard
+                  </div>
+                  <h1 class="h3 fw-bold mt-3 mb-1">Welcome back</h1>
+                  <div class="text-body-secondary">
+                    Here's what's happening in the library this week - events, news, and new arrivals.
+                  </div>
+                  <div class="small text-body-secondary mt-2">
+                    Logged in as <span id="profileName">-</span> (<span id="profileRole">-</span>) | <span id="profileEmail">-</span>
+                    <span id="profileUsername" class="d-none">-</span>
+                  </div>
+                </div>
+
+                <div class="d-flex gap-2">
+                  <a href="student-settings.html#saved" class="btn btn-outline-primary">
+                    <i class="bi bi-bookmark-star me-1"></i> Saved Items
+                  </a>
+                  <a href="collections.html" class="btn btn-primary">
+                    <i class="bi bi-search me-1"></i> Browse Catalog
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            <!-- QUICK STATS -->
+            <section class="mb-4">
+              <div class="row g-3">
+                <div class="col-12 col-md-6 col-xl-3">
+                  <div class="rounded-4 border bg-body p-4 shadow-sm hover:shadow-md transition">
+                    <div class="d-flex align-items-center justify-content-between">
+                      <div>
+                        <div class="text-body-secondary small">Books Borrowed</div>
+                        <div class="fs-3 fw-bold" id="statLoans">0</div>
+                      </div>
+                      <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl border border-primary/20 bg-primary/10 text-primary">
+                        <i class="bi bi-book"></i>
+                      </div>
+                    </div>
+                    <div class="text-body-secondary small mt-2">Track your current loans</div>
+                  </div>
+                </div>
+
+                <div class="col-12 col-md-6 col-xl-3">
+                  <div class="rounded-4 border bg-body p-4 shadow-sm hover:shadow-md transition">
+                    <div class="d-flex align-items-center justify-content-between">
+                      <div>
+                        <div class="text-body-secondary small">Due Soon</div>
+                        <div class="fs-3 fw-bold" id="statHolds">0</div>
+                      </div>
+                      <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl border border-warning/20 bg-warning/10 text-warning">
+                        <i class="bi bi-calendar-check"></i>
+                      </div>
+                    </div>
+                    <div class="text-body-secondary small mt-2">Avoid late returns</div>
+                  </div>
+                </div>
+
+                <div class="col-12 col-md-6 col-xl-3">
+                  <div class="rounded-4 border bg-body p-4 shadow-sm hover:shadow-md transition">
+                    <div class="d-flex align-items-center justify-content-between">
+                      <div>
+                        <div class="text-body-secondary small">Announcements</div>
+                        <div class="fs-3 fw-bold" id="statFines">0</div>
+                      </div>
+                      <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl border border-success/20 bg-success/10 text-success">
+                        <i class="bi bi-megaphone"></i>
+                      </div>
+                    </div>
+                    <div class="text-body-secondary small mt-2">Latest library updates</div>
+                  </div>
+                </div>
+
+                <div class="col-12 col-md-6 col-xl-3">
+                  <div class="rounded-4 border bg-body p-4 shadow-sm hover:shadow-md transition">
+                    <div class="d-flex align-items-center justify-content-between">
+                      <div>
+                        <div class="text-body-secondary small">New Arrivals</div>
+                        <div class="fs-3 fw-bold">12</div>
+                      </div>
+                      <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl border border-info/20 bg-info/10 text-info">
+                        <i class="bi bi-stars"></i>
+                      </div>
+                    </div>
+                    <div class="text-body-secondary small mt-2">Fresh books added</div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- CONTENT GRID -->
+            <section class="row g-3" id="dashboardContentGrid">
+              <!-- EVENTS -->
+              <div class="col-12 col-xl-4">
+                <div class="rounded-4 border bg-body shadow-sm h-100">
+                  <div class="p-3 p-md-4 border-bottom d-flex align-items-center justify-content-between">
+                    <div class="fw-semibold"><i class="bi bi-calendar-event me-2 text-primary"></i>Upcoming Events</div>
+                    <a href="events.html" class="btn btn-sm btn-outline-secondary">View</a>
+                  </div>
+                  <div class="p-3 p-md-4">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                      <div>
+                        <div class="fw-semibold">Study Skills Workshop</div>
+                        <div class="text-body-secondary small">Library Room A | 3:00 PM</div>
+                      </div>
+                      <span class="badge text-bg-primary">Today</span>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                      <div>
+                        <div class="fw-semibold">Research Database Tour</div>
+                        <div class="text-body-secondary small">Online Session | 1:00 PM</div>
+                      </div>
+                      <span class="badge text-bg-secondary">Tomorrow</span>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-start">
+                      <div>
+                        <div class="fw-semibold">Quiet Hour (Extended)</div>
+                        <div class="text-body-secondary small">All Floors | Evening</div>
+                      </div>
+                      <span class="badge text-bg-success">This week</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- NEWS -->
+              <div class="col-12 col-xl-4">
+                <div class="rounded-4 border bg-body shadow-sm h-100">
+                  <div class="p-3 p-md-4 border-bottom d-flex align-items-center justify-content-between">
+                    <div class="fw-semibold"><i class="bi bi-newspaper me-2 text-primary"></i>Library News</div>
+                    <a href="news.html" class="btn btn-sm btn-outline-secondary">All</a>
+                  </div>
+                  <div class="p-3 p-md-4">
+                    <div class="mb-3">
+                      <div class="fw-semibold">New database access available</div>
+                      <div class="text-body-secondary small">Explore academic journals with improved search tools.</div>
+                      <div class="text-body-secondary small mt-1"><i class="bi bi-clock me-1"></i>Posted recently</div>
+                    </div>
+                    <hr />
+                    <div class="mb-3">
+                      <div class="fw-semibold">Extended weekend hours</div>
+                      <div class="text-body-secondary small">More time for group work and quiet study.</div>
+                      <div class="text-body-secondary small mt-1"><i class="bi bi-clock me-1"></i>Posted recently</div>
+                    </div>
+                    <hr />
+                    <div>
+                      <div class="fw-semibold">Printing & scanning tips</div>
+                      <div class="text-body-secondary small">Quick guide for smoother printing during busy periods.</div>
+                      <div class="text-body-secondary small mt-1"><i class="bi bi-clock me-1"></i>Posted recently</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- NEW BOOKS -->
+              <div class="col-12 col-xl-4">
+                <div class="rounded-4 border bg-body shadow-sm h-100">
+                  <div class="p-3 p-md-4 border-bottom d-flex align-items-center justify-content-between">
+                    <div class="fw-semibold"><i class="bi bi-stars me-2 text-primary"></i>New Books</div>
+                    <a href="collections.html" class="btn btn-sm btn-outline-secondary">Browse</a>
+                  </div>
+                  <div class="p-3 p-md-4">
+                    <div class="d-flex align-items-start gap-3 mb-3">
+                      <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl border border-primary/20 bg-primary/10 text-primary">
+                        <i class="bi bi-book"></i>
+                      </div>
+                      <div class="flex-grow-1">
+                        <div class="fw-semibold">New Arrival Title</div>
+                        <div class="text-body-secondary small">Category | Author</div>
+                      </div>
+                      <button class="btn btn-sm btn-outline-primary">Save</button>
+                    </div>
+
+                    <div class="d-flex align-items-start gap-3 mb-3">
+                      <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl border border-primary/20 bg-primary/10 text-primary">
+                        <i class="bi bi-book"></i>
+                      </div>
+                      <div class="flex-grow-1">
+                        <div class="fw-semibold">New Arrival Title</div>
+                        <div class="text-body-secondary small">Category | Author</div>
+                      </div>
+                      <button class="btn btn-sm btn-outline-primary">Save</button>
+                    </div>
+
+                    <div class="d-flex align-items-start gap-3">
+                      <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl border border-primary/20 bg-primary/10 text-primary">
+                        <i class="bi bi-book"></i>
+                      </div>
+                      <div class="flex-grow-1">
+                        <div class="fw-semibold">New Arrival Title</div>
+                        <div class="text-body-secondary small">Category | Author</div>
+                      </div>
+                      <button class="btn btn-sm btn-outline-primary">Save</button>
+                    </div>
+
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="row g-3 mt-1" id="loans">
+              <div class="col-lg-6">
+                <div class="rounded-4 border bg-body shadow-sm h-100">
+                  <div class="p-3 border-bottom fw-semibold">Loans</div>
+                  <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                      <thead><tr><th>Title</th><th>Due</th><th>Status</th></tr></thead>
+                      <tbody id="loansBody">
+                        <tr><td colspan="3" class="text-body-secondary">Loading...</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+              <div class="col-lg-6">
+                <div class="rounded-4 border bg-body shadow-sm mb-3">
+                  <div class="p-3 border-bottom fw-semibold">Holds</div>
+                  <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                      <thead><tr><th>Title</th><th>Status</th></tr></thead>
+                      <tbody id="holdsBody">
+                        <tr><td colspan="2" class="text-body-secondary">Loading...</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                <div class="rounded-4 border bg-body shadow-sm">
+                  <div class="p-3 border-bottom fw-semibold">Fines</div>
+                  <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                      <thead><tr><th>Reason</th><th>Amount</th><th>Status</th></tr></thead>
+                      <tbody id="finesBody">
+                        <tr><td colspan="3" class="text-body-secondary">Loading...</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </section>
+            <div id="librarianPanel" class="d-none"></div>
+
+            <!-- FOOTER -->
+            <div class="text-body-secondary small mt-4 pb-3">
+              Copyright 2026 LibManage | Student Dashboard
+            </div>
+
+          </div>
+        </main>
+
       </div>
     </div>
+  </div>
 
-    <div id="librarianPanel" class="d-none"></div>
-  </main>
+  <!-- Bootstrap JS -->
+  <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
 
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="config.js"></script>
   <script src="app-client.js"></script>
+  <script src="app-theme.js"></script>
   <script src="script.js"></script>
 </body>
 </html>
+ 
+

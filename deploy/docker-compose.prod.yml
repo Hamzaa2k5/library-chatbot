@@ -76,6 +76,7 @@ services:
       OPENAI_BASE_URL: ${OPENAI_BASE_URL}
     volumes:
       - staticfiles:/app/staticfiles
+      - mediafiles:/app/media
       - ../backups:/app/backups
       - ../ml_artifacts:/app/ml_artifacts:ro
     depends_on:
@@ -133,10 +134,12 @@ services:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ../frontend/initial-web-page:/srv/frontend:ro
       - staticfiles:/srv/static:ro
+      - mediafiles:/srv/media:ro
       - caddy_data:/data
       - caddy_config:/config
     environment:
       APP_DOMAIN: ${APP_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
     depends_on:
       - backend
 
@@ -144,5 +147,6 @@ volumes:
   postgres_data:
   redis_data:
   staticfiles:
+  mediafiles:
   caddy_data:
   caddy_config:

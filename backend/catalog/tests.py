@@ -1,3 +1,5 @@
+from datetime import date
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APIClient
@@ -29,6 +31,10 @@ class CatalogApiTests(TestCase):
             author="Andy Weir",
             isbn="9780143127550",
             summary="A stranded astronaut fights to survive on Mars.",
+            author_description="Andy Weir writes hard-science fiction with engineering detail.",
+            publication_date=date(2014, 2, 11),
+            ebook_pdf_url="https://example.com/martian.pdf",
+            ebook_read_url="https://example.com/martian-read",
             loan_rule=self.loan_rule,
         )
         self.book.subjects.add(self.subject)
@@ -55,6 +61,9 @@ class CatalogApiTests(TestCase):
         self.assertTrue(data["results"])
         self.assertIn("facets", data)
         self.assertIn("why_this_result", data["results"][0])
+        self.assertIn("ebook_pdf_url", data["results"][0])
+        self.assertIn("publication_date", data["results"][0])
+        self.assertIn("author_description", data["results"][0])
 
     def test_search_filters_include_why_this_result(self):
         response = self.client.get("/api/v1/catalog/search/?title=Martian")
@@ -77,6 +86,10 @@ class CatalogApiTests(TestCase):
         self.assertIn("call_number", data)
         self.assertIn("copies", data)
         self.assertIn("loan_rule", data)
+        self.assertIn("author_description", data)
+        self.assertIn("publication_date", data)
+        self.assertIn("ebook_pdf_url", data)
+        self.assertIn("ebook_read_url", data)
 
     def test_scan_by_barcode_and_isbn_and_shelf_range(self):
         response = self.client.get("/api/v1/catalog/scan/?code=COPY-001")
@@ -156,3 +169,23 @@ class CatalogApiTests(TestCase):
         response = self.client.get("/api/v1/catalog/feeds/new-arrivals/")
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.json()["results"])
+
+    def test_staff_create_allows_extended_book_metadata(self):
+        self.client.force_authenticate(user=self.staff)
+        payload = {
+            "title": "Extended Metadata Book",
+            "author": "Metadata Author",
+            "summary": "Detailed summary text.",
+            "author_description": "Author background text.",
+            "publication_date": "2020-05-01",
+            "ebook_pdf_url": "https://example.com/sample.pdf",
+            "ebook_read_url": "https://example.com/sample-read",
+            "subjects": ["Testing", "Metadata"],
+        }
+        response = self.client.post("/api/v1/catalog/books/", payload, format="json")
+        self.assertEqual(response.status_code, 201)
+        data = response.json()
+        self.assertEqual(data["author_description"], payload["author_description"])
+        self.assertEqual(data["publication_date"], payload["publication_date"])
+        self.assertEqual(data["ebook_pdf_url"], payload["ebook_pdf_url"])
+        self.assertEqual(data["ebook_read_url"], payload["ebook_read_url"])

@@ -1,13 +1,25 @@
+from datetime import date, datetime
+
 from django.forms.models import model_to_dict
 
 from .models import AuditLog, Book
+
+
+def _json_ready(value):
+    if isinstance(value, dict):
+        return {key: _json_ready(val) for key, val in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_ready(item) for item in value]
+    if isinstance(value, (date, datetime)):
+        return value.isoformat()
+    return value
 
 
 def _snapshot(instance):
     data = model_to_dict(instance)
     if isinstance(instance, Book):
         data["subjects"] = list(instance.subjects.values_list("name", flat=True))
-    return data
+    return _json_ready(data)
 
 
 def log_audit(action, instance, actor=None, before=None, after=None, reason=""):

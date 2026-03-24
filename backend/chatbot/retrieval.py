@@ -52,6 +52,40 @@ BM25_B = float(os.getenv("CHATBOT_BM25_B", "0.75"))
 RRF_K = int(os.getenv("CHATBOT_RRF_K", "60"))
 FIRST_STAGE_TOP_K = int(os.getenv("CHATBOT_FIRST_STAGE_TOP_K", "24"))
 
+PHRASE_NORMALIZATIONS: Sequence[Tuple[str, str]] = (
+    (r"\bangles?\s+demon(?:s)?\b", "angels and demons"),
+    (r"\bartifical\b", "artificial"),
+    (r"\bcyber[\s-]?sec(?:urity)?\b", "cybersecurity"),
+    (r"\bnonfiction\b", "non fiction"),
+    (r"\bpsych\b", "psychology"),
+    (r"\bcomp\s*sci\b", "computer science"),
+)
+
+QUERY_SYNONYMS: Dict[str, Sequence[str]] = {
+    "cybersecurity": ("information security", "network security", "computer security"),
+    "software engineering": ("software design", "clean code", "design patterns"),
+    "organic chemistry": ("chemistry", "reaction mechanisms", "synthesis"),
+    "machine learning": ("artificial intelligence", "data science", "predictive models"),
+    "artificial intelligence": ("machine learning", "deep learning", "intelligent systems"),
+    "computer science": ("algorithms", "programming", "systems"),
+    "psychology": ("behavioral science", "mental health"),
+    "mental health": ("psychology", "wellbeing", "behavioral science"),
+    "finance": ("investing", "economics", "money"),
+    "history": ("historical", "civilization", "world history"),
+    "fantasy": ("fiction", "epic fantasy"),
+    "thriller": ("mystery", "suspense"),
+}
+
+TOKEN_SYNONYMS: Dict[str, Sequence[str]] = {
+    "ai": ("artificial intelligence", "machine learning"),
+    "ml": ("machine learning", "artificial intelligence"),
+    "organic": ("organic chemistry",),
+    "chem": ("chemistry",),
+    "psy": ("psychology",),
+    "db": ("database",),
+    "infosec": ("cybersecurity", "information security"),
+}
+
 
 @dataclass
 class _SemanticIndex:
@@ -131,7 +165,37 @@ def _book_document(book: Book) -> str:
 def _normalize_query(text: str) -> str:
     normalized = str(text or "").strip().lower()
     normalized = re.sub(r"\s+", " ", normalized)
+    for pattern, replacement in PHRASE_NORMALIZATIONS:
+        normalized = re.sub(pattern, replacement, normalized)
+    normalized = re.sub(r"\s+", " ", normalized).strip()
     return normalized
+
+
+def _expand_query_text(query: str) -> str:
+    normalized = _normalize_query(query)
+    if not normalized:
+        return ""
+
+    extras: List[str] = []
+    padded = f" {normalized} "
+    for key, values in QUERY_SYNONYMS.items():
+        if f" {key} " in padded:
+            extras.extend(values)
+
+    for token in _tokenize(normalized):
+        extras.extend(TOKEN_SYNONYMS.get(token, ()))
+
+    deduped: List[str] = []
+    seen: set[str] = set()
+    for part in [normalized, *extras]:
+        item = str(part or "").strip()
+        if not item:
+            continue
+        if item in seen:
+            continue
+        seen.add(item)
+        deduped.append(item)
+    return " ".join(deduped)
 
 
 def _build_bm25_idf(token_counters: Sequence[Counter]) -> Dict[str, float]:
@@ -337,6 +401,7 @@ def rank_books_semantic(
     query = _normalize_query(query_text)
     if not query:
         return []
+    expanded_query = _expand_query_text(query)
 
     if books is None:
         book_list = list(Book.objects.all().prefetch_related("subjects"))
@@ -346,7 +411,7 @@ def rank_books_semantic(
     if index is None:
         return []
 
-    q_tfidf = index.tfidf_vectorizer.transform([query])
+    q_tfidf = index.tfidf_vectorizer.transform([expanded_query])
     tfidf_scores = (index.tfidf_matrix @ q_tfidf.T).toarray().ravel()
     if index.svd is not None:
         query_dense = index.svd.transform(q_tfidf)
@@ -354,7 +419,7 @@ def rank_books_semantic(
         query_dense = q_tfidf.toarray()
     query_dense = normalize(query_dense, norm="l2")
     dense_scores = (index.dense_matrix @ query_dense.T).ravel()
-    bm25_scores = _bm25_scores(_tokenize(query), index)
+    bm25_scores = _bm25_scores(_tokenize(expanded_query), index)
 
     dense_rank = _build_rank_map(dense_scores)
     bm25_rank = _build_rank_map(bm25_scores)

@@ -41,6 +41,89 @@ DEMO_UPCOMING_EVENTS = [
         "location": "Online Databases Lab",
         "summary": "Hands-on walkthrough for journal portals and research databases.",
     },
+    {
+        "id": "evt-thesis-clinic",
+        "title": "Thesis Clinic: Methods and Citations",
+        "date": "2026-03-20",
+        "location": "Research Commons",
+        "summary": "One-on-one support for thesis structure, references, and source quality.",
+    },
+    {
+        "id": "evt-career-literacy",
+        "title": "Career Literacy Session",
+        "date": "2026-03-22",
+        "location": "Learning Studio B",
+        "summary": "How to use library resources for CV writing and interview preparation.",
+    },
+    {
+        "id": "evt-data-visualization",
+        "title": "Data Visualization Essentials",
+        "date": "2026-03-24",
+        "location": "Computer Lab 2",
+        "summary": "Intro session on charts, storytelling, and dashboard design basics.",
+    },
+    {
+        "id": "evt-archive-tour",
+        "title": "Special Collections Archive Tour",
+        "date": "2026-03-26",
+        "location": "Archive Room",
+        "summary": "Guided tour of rare collections and historical academic material.",
+    },
+    {
+        "id": "evt-writing-bootcamp",
+        "title": "Academic Writing Bootcamp",
+        "date": "2026-03-28",
+        "location": "Seminar Room 4",
+        "summary": "Focused writing sprint with peer review and librarian mentoring.",
+    },
+    {
+        "id": "evt-cybersecurity-lab-night",
+        "title": "Cybersecurity Lab Night",
+        "date": "2026-04-02",
+        "location": "Innovation Lab",
+        "summary": "Hands-on challenge labs on password security and phishing defense.",
+        "discoverableOnly": True,
+    },
+    {
+        "id": "evt-econometrics-problem-clinic",
+        "title": "Econometrics Problem Clinic",
+        "date": "2026-04-03",
+        "location": "Quant Study Hall",
+        "summary": "Solve regression and hypothesis-testing questions with guided support.",
+        "discoverableOnly": True,
+    },
+    {
+        "id": "evt-psychology-review-circle",
+        "title": "Psychology Review Circle",
+        "date": "2026-04-04",
+        "location": "Quiet Floor Group Pod",
+        "summary": "Weekly review group for cognitive and behavioral psychology modules.",
+        "discoverableOnly": True,
+    },
+    {
+        "id": "evt-finance-case-night",
+        "title": "Finance Case Night",
+        "date": "2026-04-05",
+        "location": "Business Learning Hub",
+        "summary": "Case-based discussion on valuation, risk, and portfolio choices.",
+        "discoverableOnly": True,
+    },
+    {
+        "id": "evt-biomed-journal-club",
+        "title": "Biomedical Journal Club",
+        "date": "2026-04-06",
+        "location": "Science Commons",
+        "summary": "Student-led journal discussion on current biomedical publications.",
+        "discoverableOnly": True,
+    },
+    {
+        "id": "evt-legal-research-hour",
+        "title": "Legal Research Office Hour",
+        "date": "2026-04-07",
+        "location": "Law Resource Desk",
+        "summary": "Drop-in help for legal databases, citations, and case law tracking.",
+        "discoverableOnly": True,
+    },
 ]
 
 DEMO_NEWS_ITEMS = [
@@ -67,6 +150,72 @@ DEMO_NEWS_ITEMS = [
         "title": "Study Space Expansion",
         "publishedAt": "2026-02-12",
         "summary": "New quiet study desks and collaborative zones are now available.",
+    },
+    {
+        "id": "news-cyber-lab-kits",
+        "title": "Cybersecurity Lab Kits Added",
+        "publishedAt": "2026-03-01",
+        "summary": "Practice kits for secure coding, packet analysis, and threat modeling are now available.",
+    },
+    {
+        "id": "news-physics-bundle",
+        "title": "Theoretical Physics Reference Bundle Released",
+        "publishedAt": "2026-03-02",
+        "summary": "New advanced titles in relativity, quantum mechanics, and field theory were added.",
+    },
+    {
+        "id": "news-accessibility-upgrade",
+        "title": "Catalog Accessibility Upgrade",
+        "publishedAt": "2026-03-03",
+        "summary": "Improved keyboard navigation and contrast updates rolled out to search pages.",
+    },
+    {
+        "id": "news-faculty-picks",
+        "title": "Faculty Picks Shelf Live",
+        "publishedAt": "2026-03-04",
+        "summary": "A rotating shelf of faculty-recommended books now appears in new arrivals.",
+    },
+    {
+        "id": "news-psychology-reading-list",
+        "title": "Psychology Reading List Updated",
+        "publishedAt": "2026-03-12",
+        "summary": "Core and elective reading lists for behavioral psychology are refreshed for this term.",
+        "discoverableOnly": True,
+    },
+    {
+        "id": "news-finance-handbook-drop",
+        "title": "Finance Handbook Collection Expanded",
+        "publishedAt": "2026-03-14",
+        "summary": "New derivative pricing and portfolio risk handbooks are available in catalog.",
+        "discoverableOnly": True,
+    },
+    {
+        "id": "news-medicine-atlas-update",
+        "title": "Medical Atlas Set Update",
+        "publishedAt": "2026-03-15",
+        "summary": "Latest edition anatomy and pathology atlases are now in the library holdings.",
+        "discoverableOnly": True,
+    },
+    {
+        "id": "news-environmental-briefs",
+        "title": "Environmental Briefs Collection Added",
+        "publishedAt": "2026-03-16",
+        "summary": "Policy and climate briefing documents were added for environmental sciences.",
+        "discoverableOnly": True,
+    },
+    {
+        "id": "news-law-report-digest",
+        "title": "Law Report Digest Uploaded",
+        "publishedAt": "2026-03-17",
+        "summary": "A searchable digest of recent law reports is now available to students.",
+        "discoverableOnly": True,
+    },
+    {
+        "id": "news-design-spotlight",
+        "title": "Design Collection Spotlight",
+        "publishedAt": "2026-03-18",
+        "summary": "Featured design and human factors titles are now grouped for faster discovery.",
+        "discoverableOnly": True,
     },
 ]
 
@@ -205,11 +354,16 @@ def _book_status_for_dashboard(book):
 
 
 def _book_payload(book):
+    cover_image_url = ""
+    if book.isbn:
+        cover_image_url = f"https://covers.openlibrary.org/b/isbn/{book.isbn}-L.jpg"
     return {
         "id": book.id,
         "title": book.title,
         "author": book.author,
         "status": _book_status_for_dashboard(book),
+        "summary": (book.summary or "")[:240],
+        "coverImageUrl": cover_image_url,
     }
 
 

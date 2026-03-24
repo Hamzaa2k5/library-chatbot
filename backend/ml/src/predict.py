@@ -1,9 +1,12 @@
 import os
+import logging
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict
 
 import joblib
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "intent_model_v1.joblib"
 MODEL_VERSION = os.getenv("ML_MODEL_VERSION", "intent_model_v1")
@@ -34,12 +37,21 @@ def predict_intent(text: str, threshold: float = LOW_CONFIDENCE_THRESHOLD) -> Di
         raise ValueError("Input text cannot be empty.")
 
     model = load_model()
-    predicted_intent = model.predict([clean_text])[0]
+    try:
+        predicted_intent = model.predict([clean_text])[0]
 
-    confidence = 1.0
-    if hasattr(model, "predict_proba"):
-        probs = model.predict_proba([clean_text])[0]
-        confidence = float(max(probs))
+        confidence = 1.0
+        if hasattr(model, "predict_proba"):
+            probs = model.predict_proba([clean_text])[0]
+            confidence = float(max(probs))
+    except Exception as exc:  # pragma: no cover - defensive runtime guard
+        logger.exception("Intent prediction failed; falling back to deterministic routing: %s", exc)
+        return {
+            "intent": FALLBACK_INTENT,
+            "confidence": 0.0,
+            "fallback_used": True,
+            "model_version": MODEL_VERSION,
+        }
 
     fallback_used = confidence < threshold
     response_intent = FALLBACK_INTENT if fallback_used else str(predicted_intent)

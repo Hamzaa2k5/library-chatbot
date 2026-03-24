@@ -231,9 +231,13 @@ def _snapshot_book(book):
         "isbn": book.isbn,
         "publisher": book.publisher,
         "year": book.year,
+        "publication_date": book.publication_date.isoformat() if book.publication_date else None,
         "format": book.format,
         "genre": book.genre,
         "summary": book.summary,
+        "author_description": book.author_description,
+        "ebook_pdf_url": book.ebook_pdf_url,
+        "ebook_read_url": book.ebook_read_url,
         "call_number": book.call_number,
         "loan_rule_id": book.loan_rule_id,
         "subjects": list(book.subjects.values_list("name", flat=True)),
@@ -273,7 +277,7 @@ class SearchView(APIView):
         backend = get_search_backend()
         results = backend.search(request.query_params)
         page = _parse_positive_int(request.query_params.get("page"), 1)
-        page_size = _parse_positive_int(request.query_params.get("page_size"), 10, 50)
+        page_size = _parse_positive_int(request.query_params.get("page_size"), 10, 500)
 
         hits = []
         for hit in results.hits:
@@ -299,7 +303,7 @@ class NewArrivalsView(APIView):
     @extend_schema(responses={200: OpenApiTypes.OBJECT})
     def get(self, request):
         page = _parse_positive_int(request.query_params.get("page"), 1)
-        page_size = _parse_positive_int(request.query_params.get("page_size"), 10, 50)
+        page_size = _parse_positive_int(request.query_params.get("page_size"), 10, 500)
         books = list(
             Book.objects.all()
             .prefetch_related("subjects", "copies__branch", "copies__shelf")
@@ -325,7 +329,7 @@ class TrendingView(APIView):
     @extend_schema(responses={200: OpenApiTypes.OBJECT})
     def get(self, request):
         page = _parse_positive_int(request.query_params.get("page"), 1)
-        page_size = _parse_positive_int(request.query_params.get("page_size"), 10, 50)
+        page_size = _parse_positive_int(request.query_params.get("page_size"), 10, 500)
         since = timezone.now() - timedelta(days=30)
         logs = AuditLog.objects.filter(
             target_model="BookCopy", timestamp__gte=since

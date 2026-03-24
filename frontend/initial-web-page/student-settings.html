@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LibManage | Settings</title>
+  <link href="vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="app-theme.css" rel="stylesheet" />
+  <script src="vendor/tailwind/tailwindcss-cdn.js"></script>
+</head>
+<body class="bg-body">
+  <div class="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900">
+    <nav class="navbar navbar-expand-lg bg-body border-bottom sticky-top">
+      <div class="container-fluid px-3">
+        <button class="btn btn-outline-secondary d-lg-none me-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar">
+          <i class="bi bi-list"></i>
+        </button>
+
+        <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="index.html">
+          <span class="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-primary/20 bg-primary/10 text-primary">
+            <i class="bi bi-book-half"></i>
+          </span>
+          <span>LibManage</span>
+        </a>
+
+        <div class="d-none d-md-flex flex-grow-1 mx-3">
+          <div class="input-group">
+            <span class="input-group-text"><i class="bi bi-search"></i></span>
+            <input class="form-control" type="search" placeholder="Search settings..." disabled />
+          </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+          <button class="btn btn-outline-secondary" id="themeToggle" type="button" aria-label="Toggle theme">
+            <i class="bi bi-moon-fill" id="themeIcon"></i>
+          </button>
+          <div class="dropdown">
+            <button class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" type="button">
+              <img data-nav-avatar class="rounded-circle d-none me-1" alt="Profile picture" style="width:24px;height:24px;object-fit:cover;" />
+              <i data-nav-avatar-fallback class="bi bi-person-circle me-1"></i>
+              <span class="d-none d-sm-inline">Student</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+              <li><a class="dropdown-item" href="user-dashboard.html"><i class="bi bi-person-badge me-2"></i>My Profile</a></li>
+              <li><a class="dropdown-item active" href="student-settings.html"><i class="bi bi-gear me-2"></i>Settings/Edit Profile</a></li>
+              <li><a class="dropdown-item" href="student-settings.html#saved"><i class="bi bi-bookmark-star me-2"></i>Saved Items</a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><a class="dropdown-item text-danger d-none" id="logoutBtn" href="login.html"><i class="bi bi-box-arrow-right me-2"></i>Logout</a></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </nav>
+
+    <div class="offcanvas offcanvas-start" tabindex="-1" id="mobileSidebar">
+      <div class="offcanvas-header">
+        <h5 class="offcanvas-title fw-bold">Menu</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
+      </div>
+      <div class="offcanvas-body">
+        <div class="list-group">
+          <a class="list-group-item list-group-item-action" href="user-dashboard.html"><i class="bi bi-speedometer2 me-2"></i>Dashboard</a>
+          <a class="list-group-item list-group-item-action" href="events.html"><i class="bi bi-calendar-event me-2"></i>Events</a>
+          <a class="list-group-item list-group-item-action" href="news.html"><i class="bi bi-newspaper me-2"></i>News</a>
+          <a class="list-group-item list-group-item-action" href="collections.html"><i class="bi bi-stars me-2"></i>New Books</a>
+          <a class="list-group-item list-group-item-action" href="user-dashboard.html#loans"><i class="bi bi-bookmark-heart me-2"></i>My Loans</a>
+          <a class="list-group-item list-group-item-action" href="chatbot.html"><i class="bi bi-chat-dots me-2"></i>Chatbot</a>
+          <a class="list-group-item list-group-item-action active" aria-current="page" href="student-settings.html"><i class="bi bi-gear me-2"></i>Settings</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="container-fluid">
+      <div class="row">
+        <aside class="col-lg-2 d-none d-lg-block border-end bg-body min-vh-100">
+          <div class="p-3">
+            <div class="text-body-secondary small mb-2">Student</div>
+            <div class="list-group">
+              <a class="list-group-item list-group-item-action" href="user-dashboard.html"><i class="bi bi-speedometer2 me-2"></i>Dashboard</a>
+              <a class="list-group-item list-group-item-action" href="events.html"><i class="bi bi-calendar-event me-2"></i>Events</a>
+              <a class="list-group-item list-group-item-action" href="news.html"><i class="bi bi-newspaper me-2"></i>News</a>
+              <a class="list-group-item list-group-item-action" href="collections.html"><i class="bi bi-stars me-2"></i>New Books</a>
+              <a class="list-group-item list-group-item-action" href="user-dashboard.html#loans"><i class="bi bi-bookmark-heart me-2"></i>My Loans</a>
+              <a class="list-group-item list-group-item-action" href="chatbot.html"><i class="bi bi-chat-dots me-2"></i>Chatbot</a>
+              <a class="list-group-item list-group-item-action active" aria-current="page" href="student-settings.html"><i class="bi bi-gear me-2"></i>Settings</a>
+            </div>
+
+            <div class="mt-4 p-3 rounded-3 border bg-body-tertiary">
+              <div class="fw-semibold mb-1">Profile</div>
+              <div class="text-body-secondary small">Update your personal details and manage saved content.</div>
+            </div>
+          </div>
+        </aside>
+
+        <main class="col-12 col-lg-10">
+          <div class="p-3 p-md-4">
+            <div id="settingsAlert" class="alert d-none"></div>
+
+            <section class="rounded-4 border bg-body p-4 shadow-sm mb-4">
+              <div class="d-flex flex-column flex-lg-row justify-content-between align-items-start align-items-lg-center gap-3 mb-3">
+                <div>
+                  <div class="inline-flex items-center gap-2 px-3 py-2 rounded-full border border-primary/20 bg-primary/10 text-primary text-sm fw-semibold">
+                    <i class="bi bi-gear"></i>
+                    Settings and Profile
+                  </div>
+                  <h1 class="h3 fw-bold mt-3 mb-1">Edit your profile</h1>
+                  <div class="text-body-secondary">Changes are saved to your account and reflected across the student pages.</div>
+                </div>
+              </div>
+
+              <form id="settingsProfileForm" class="row g-3">
+                <div class="col-12 col-md-6">
+                  <label for="settingsFirstName" class="form-label fw-semibold">First Name</label>
+                  <input id="settingsFirstName" class="form-control" type="text" />
+                </div>
+                <div class="col-12 col-md-6">
+                  <label for="settingsLastName" class="form-label fw-semibold">Last Name</label>
+                  <input id="settingsLastName" class="form-control" type="text" />
+                </div>
+                <div class="col-12 col-md-6">
+                  <label for="settingsEmail" class="form-label fw-semibold">Email</label>
+                  <input id="settingsEmail" class="form-control" type="email" />
+                </div>
+                <div class="col-12 col-md-3">
+                  <label for="settingsUsername" class="form-label fw-semibold">Username</label>
+                  <input id="settingsUsername" class="form-control" type="text" disabled />
+                </div>
+                <div class="col-12 col-md-3">
+                  <label for="settingsRole" class="form-label fw-semibold">Role</label>
+                  <input id="settingsRole" class="form-control" type="text" disabled />
+                </div>
+                <div class="col-12">
+                  <label for="settingsAvatarFile" class="form-label fw-semibold">Profile Picture</label>
+                  <input
+                    id="settingsAvatarFile"
+                    class="form-control"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif,image/bmp"
+                  />
+                  <div class="form-text">Upload JPG, PNG, WEBP, GIF, or BMP (max 3MB).</div>
+                </div>
+                <div class="col-12">
+                  <div class="d-flex align-items-center gap-3 p-3 border rounded-3">
+                    <img id="settingsAvatarPreview" class="rounded-circle d-none" alt="Avatar preview" style="width:64px;height:64px;object-fit:cover;" />
+                    <div id="settingsAvatarPreviewFallback" class="rounded-circle border d-flex align-items-center justify-content-center" style="width:64px;height:64px;">
+                      <i class="bi bi-person fs-3 text-body-secondary"></i>
+                    </div>
+                    <div class="small text-body-secondary">Preview updates when you choose a local image file.</div>
+                  </div>
+                </div>
+                <div class="col-12">
+                  <button id="settingsAvatarRemoveBtn" class="btn btn-outline-secondary btn-sm" type="button">
+                    <i class="bi bi-trash3 me-1"></i>Remove Profile Picture
+                  </button>
+                </div>
+                <div class="col-12">
+                  <button class="btn btn-primary" type="submit"><i class="bi bi-check2-circle me-1"></i>Save Profile</button>
+                </div>
+              </form>
+            </section>
+
+            <section class="rounded-4 border bg-body p-4 shadow-sm mb-4">
+              <div class="d-flex flex-column flex-lg-row justify-content-between align-items-start align-items-lg-center gap-3 mb-3">
+                <div>
+                  <div class="inline-flex items-center gap-2 px-3 py-2 rounded-full border border-primary/20 bg-primary/10 text-primary text-sm fw-semibold">
+                    <i class="bi bi-palette"></i>
+                    Theme Colors
+                  </div>
+                  <h2 class="h5 fw-bold mt-3 mb-1">Choose your accent palette</h2>
+                  <div class="text-body-secondary">This changes accent colors only and keeps light/dark base modes unchanged.</div>
+                </div>
+              </div>
+
+              <div class="row g-2" id="themePaletteGroup">
+                <div class="col-12 col-md-6 col-xl-4">
+                  <button class="btn btn-outline-primary w-100 d-flex justify-content-between align-items-center theme-palette-btn" type="button" data-theme-palette="default">
+                    <span>Default Blue</span>
+                    <span class="theme-swatch" style="background:#0d6efd"></span>
+                  </button>
+                </div>
+                <div class="col-12 col-md-6 col-xl-4">
+                  <button class="btn btn-outline-primary w-100 d-flex justify-content-between align-items-center theme-palette-btn" type="button" data-theme-palette="ocean">
+                    <span>Ocean</span>
+                    <span class="theme-swatch" style="background:#0ea5e9"></span>
+                  </button>
+                </div>
+                <div class="col-12 col-md-6 col-xl-4">
+                  <button class="btn btn-outline-primary w-100 d-flex justify-content-between align-items-center theme-palette-btn" type="button" data-theme-palette="emerald">
+                    <span>Emerald</span>
+                    <span class="theme-swatch" style="background:#16a34a"></span>
+                  </button>
+                </div>
+                <div class="col-12 col-md-6 col-xl-4">
+                  <button class="btn btn-outline-primary w-100 d-flex justify-content-between align-items-center theme-palette-btn" type="button" data-theme-palette="amber">
+                    <span>Amber</span>
+                    <span class="theme-swatch" style="background:#d97706"></span>
+                  </button>
+                </div>
+                <div class="col-12 col-md-6 col-xl-4">
+                  <button class="btn btn-outline-primary w-100 d-flex justify-content-between align-items-center theme-palette-btn" type="button" data-theme-palette="rose">
+                    <span>Rose</span>
+                    <span class="theme-swatch" style="background:#e11d48"></span>
+                  </button>
+                </div>
+                <div class="col-12 col-md-6 col-xl-4">
+                  <button class="btn btn-outline-primary w-100 d-flex justify-content-between align-items-center theme-palette-btn" type="button" data-theme-palette="slate">
+                    <span>Slate</span>
+                    <span class="theme-swatch" style="background:#475569"></span>
+                  </button>
+                </div>
+              </div>
+              <div class="d-flex align-items-center gap-2 mt-3">
+                <button id="resetThemePaletteBtn" class="btn btn-outline-secondary btn-sm" type="button">
+                  <i class="bi bi-arrow-counterclockwise me-1"></i>Reset to Default
+                </button>
+                <div id="themePaletteStatus" class="small text-body-secondary"></div>
+              </div>
+            </section>
+
+            <section id="saved" class="rounded-4 border bg-body p-4 shadow-sm">
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <div class="fw-semibold"><i class="bi bi-bookmark-star me-2 text-primary"></i>Saved Items</div>
+                <button id="clearSavedBtn" type="button" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1"></i>Clear All Saved</button>
+              </div>
+
+              <div class="row g-3">
+                <div class="col-12 col-lg-6">
+                  <div class="rounded-3 border p-3 h-100">
+                    <div class="fw-semibold mb-2">Saved Resources (Videos/E-Books)</div>
+                    <div id="savedResourcesList" class="list-group list-group-flush"></div>
+                    <div id="savedResourcesEmpty" class="small text-body-secondary">No saved resources yet.</div>
+                  </div>
+                </div>
+                <div class="col-12 col-lg-6">
+                  <div class="rounded-3 border p-3 h-100">
+                    <div class="fw-semibold mb-2">Saved News</div>
+                    <div id="savedNewsList" class="list-group list-group-flush"></div>
+                    <div id="savedNewsEmpty" class="small text-body-secondary">No saved news yet.</div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="config.js"></script>
+  <script src="app-client.js"></script>
+  <script src="app-theme.js"></script>
+  <script>
+    (function () {
+      const client = window.APP_CLIENT?.create ? window.APP_CLIENT.create() : null;
+      const root = document.documentElement;
+      const themeToggle = document.getElementById("themeToggle");
+      const themeIcon = document.getElementById("themeIcon");
+      const logoutBtn = document.getElementById("logoutBtn");
+      const alertBox = document.getElementById("settingsAlert");
+      const form = document.getElementById("settingsProfileForm");
+      const firstName = document.getElementById("settingsFirstName");
+      const lastName = document.getElementById("settingsLastName");
+      const email = document.getElementById("settingsEmail");
+      const username = document.getElementById("settingsUsername");
+      const role = document.getElementById("settingsRole");
+      const avatarFileInput = document.getElementById("settingsAvatarFile");
+      const avatarRemoveBtn = document.getElementById("settingsAvatarRemoveBtn");
+      const avatarPreview = document.getElementById("settingsAvatarPreview");
+      const avatarPreviewFallback = document.getElementById("settingsAvatarPreviewFallback");
+      const navAvatar = document.querySelector("[data-nav-avatar]");
+      const navAvatarFallback = document.querySelector("[data-nav-avatar-fallback]");
+
+      const savedResourcesList = document.getElementById("savedResourcesList");
+      const savedResourcesEmpty = document.getElementById("savedResourcesEmpty");
+      const savedNewsList = document.getElementById("savedNewsList");
+      const savedNewsEmpty = document.getElementById("savedNewsEmpty");
+      const clearSavedBtn = document.getElementById("clearSavedBtn");
+      const themePaletteGroup = document.getElementById("themePaletteGroup");
+      const themePaletteButtons = Array.from(document.querySelectorAll(".theme-palette-btn"));
+      const resetThemePaletteBtn = document.getElementById("resetThemePaletteBtn");
+      const themePaletteStatus = document.getElementById("themePaletteStatus");
+
+      const SAVED_RESOURCES_KEY = "libmanage_saved_resources";
+      const SAVED_NEWS_KEY = "libmanage_saved_news";
+      const SAVED_NEWS_META_KEY = "libmanage_saved_news_meta";
+      const AVATAR_MAX_BYTES = 3 * 1024 * 1024;
+
+      let selectedAvatarPreviewUrl = "";
+      let removeAvatarRequested = false;
+
+      function showAlert(message, type) {
+        alertBox.className = `alert alert-${type}`;
+        alertBox.textContent = message;
+        alertBox.classList.remove("d-none");
+      }
+
+      function hideAlert() {
+        alertBox.classList.add("d-none");
+      }
+
+      function setThemeIcon(theme) {
+        themeIcon.className = theme === "dark" ? "bi bi-sun-fill" : "bi bi-moon-fill";
+      }
+
+      function releaseAvatarPreviewUrl() {
+        if (selectedAvatarPreviewUrl) {
+          URL.revokeObjectURL(selectedAvatarPreviewUrl);
+          selectedAvatarPreviewUrl = "";
+        }
+      }
+
+      function isAvatarDisplayUrl(value) {
+        if (!value) return true;
+        const lower = String(value).trim().toLowerCase();
+        return (
+          lower.startsWith("http://") ||
+          lower.startsWith("https://") ||
+          lower.startsWith("blob:") ||
+          lower.startsWith("data:image/") ||
+          lower.startsWith("/") ||
+          lower.startsWith("media/")
+        );
+      }
+
+      function toAbsoluteAvatarUrl(value) {
+        const raw = String(value || "").trim();
+        if (!raw || !isAvatarDisplayUrl(raw)) return "";
+        const lower = raw.toLowerCase();
+        if (
+          lower.startsWith("http://") ||
+          lower.startsWith("https://") ||
+          lower.startsWith("blob:") ||
+          lower.startsWith("data:image/")
+        ) {
+          return raw;
+        }
+        const apiBase = String(client?.apiBase || window.APP_CONFIG?.apiBase || window.location.origin || "").replace(/\/+$/, "");
+        if (!apiBase) return raw;
+        if (raw.startsWith("/")) return `${apiBase}${raw}`;
+        return `${apiBase}/${raw}`;
+      }
+
+      function updateAvatarElements(url) {
+        const safeUrl = isAvatarDisplayUrl(url) ? url : "";
+        const resolvedUrl = toAbsoluteAvatarUrl(safeUrl);
+        if (avatarPreview && avatarPreviewFallback) {
+          if (resolvedUrl) {
+            avatarPreview.onerror = () => {
+              avatarPreview.removeAttribute("src");
+              avatarPreview.classList.add("d-none");
+              avatarPreviewFallback.classList.remove("d-none");
+            };
+            avatarPreview.src = resolvedUrl;
+            avatarPreview.classList.remove("d-none");
+            avatarPreviewFallback.classList.add("d-none");
+          } else {
+            avatarPreview.removeAttribute("src");
+            avatarPreview.classList.add("d-none");
+            avatarPreviewFallback.classList.remove("d-none");
+          }
+        }
+        if (navAvatar && navAvatarFallback) {
+          if (resolvedUrl) {
+            navAvatar.onerror = () => {
+              navAvatar.removeAttribute("src");
+              navAvatar.classList.add("d-none");
+              navAvatarFallback.classList.remove("d-none");
+            };
+            navAvatar.src = resolvedUrl;
+            navAvatar.classList.remove("d-none");
+            navAvatarFallback.classList.add("d-none");
+          } else {
+            navAvatar.removeAttribute("src");
+            navAvatar.classList.add("d-none");
+            navAvatarFallback.classList.remove("d-none");
+          }
+        }
+      }
+
+      function renderPaletteButtons(activePalette) {
+        themePaletteButtons.forEach((button) => {
+          const isActive = button.getAttribute("data-theme-palette") === activePalette;
+          button.classList.toggle("btn-primary", isActive);
+          button.classList.toggle("btn-outline-primary", !isActive);
+        });
+      }
+
+      function setPaletteStatus(text) {
+        if (!themePaletteStatus) return;
+        themePaletteStatus.textContent = text || "";
+      }
+
+      function initThemePalette() {
+        const themeApi = window.APP_THEME;
+        if (!themeApi) {
+          setPaletteStatus("Theme service unavailable.");
+          themePaletteButtons.forEach((button) => {
+            button.disabled = true;
+          });
+          if (resetThemePaletteBtn) resetThemePaletteBtn.disabled = true;
+          return;
+        }
+
+        const state = themeApi.init();
+        renderPaletteButtons(state.palette);
+        setPaletteStatus(`Current palette: ${state.palette}`);
+
+        themePaletteGroup?.addEventListener("click", (event) => {
+          const button = event.target.closest(".theme-palette-btn");
+          if (!button) return;
+          const nextPalette = button.getAttribute("data-theme-palette") || themeApi.DEFAULT_PALETTE;
+          const nextState = themeApi.setPalette(nextPalette);
+          renderPaletteButtons(nextState.palette);
+          setPaletteStatus(`Palette updated: ${nextState.palette}`);
+          showAlert("Theme palette updated.", "success");
+        });
+
+        resetThemePaletteBtn?.addEventListener("click", () => {
+          const nextState = themeApi.setPalette(themeApi.DEFAULT_PALETTE);
+          renderPaletteButtons(nextState.palette);
+          setPaletteStatus(`Current palette: ${nextState.palette}`);
+          showAlert("Theme palette reset to default.", "success");
+        });
+      }
+
+      function initTheme() {
+        const current = localStorage.getItem("theme") || "light";
+        root.setAttribute("data-bs-theme", current);
+        setThemeIcon(current);
+        window.APP_THEME?.init?.();
+      }
+
+      function loadSavedItems() {
+        let resources = [];
+        let savedNewsIds = [];
+        let savedNewsMeta = {};
+
+        try {
+          const raw = JSON.parse(localStorage.getItem(SAVED_RESOURCES_KEY) || "[]");
+          resources = Array.isArray(raw) ? raw : [];
+        } catch (_err) {
+          resources = [];
+        }
+
+        try {
+          const rawIds = JSON.parse(localStorage.getItem(SAVED_NEWS_KEY) || "[]");
+          savedNewsIds = Array.isArray(rawIds) ? rawIds : [];
+        } catch (_err) {
+          savedNewsIds = [];
+        }
+
+        try {
+          const rawMeta = JSON.parse(localStorage.getItem(SAVED_NEWS_META_KEY) || "{}");
+          savedNewsMeta = rawMeta && typeof rawMeta === "object" ? rawMeta : {};
+        } catch (_err) {
+          savedNewsMeta = {};
+        }
+
+        savedResourcesList.innerHTML = "";
+        if (resources.length === 0) {
+          savedResourcesEmpty.classList.remove("d-none");
+        } else {
+          savedResourcesEmpty.classList.add("d-none");
+          resources.forEach((item) => {
+            const sourceLabel = String(item.sourcePage || "collections.html").replace(".html", "");
+            const savedAt = item.savedAt ? new Date(item.savedAt).toLocaleString() : "Unknown time";
+            const row = document.createElement("div");
+            row.className = "list-group-item d-flex justify-content-between align-items-start";
+            row.innerHTML = `
+              <div class="me-3">
+                <div class="fw-semibold">${item.title || "Untitled"}</div>
+                <div class="small text-body-secondary">${item.type || "Resource"} | ${item.meta || "-"}</div>
+                <div class="small text-body-secondary">Saved from ${sourceLabel} on ${savedAt}</div>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-danger" data-remove-resource="${item.id || ""}" aria-label="Remove saved resource"><i class="bi bi-trash"></i></button>
+            `;
+            savedResourcesList.appendChild(row);
+          });
+        }
+
+        savedNewsList.innerHTML = "";
+        if (savedNewsIds.length === 0) {
+          savedNewsEmpty.classList.remove("d-none");
+        } else {
+          savedNewsEmpty.classList.add("d-none");
+          savedNewsIds.forEach((id) => {
+            const meta = savedNewsMeta[id] || { title: id, subtitle: "Saved item" };
+            const savedAt = meta.savedAt ? new Date(meta.savedAt).toLocaleString() : "Unknown time";
+            const row = document.createElement("div");
+            row.className = "list-group-item d-flex justify-content-between align-items-start";
+            row.innerHTML = `
+              <div class="me-3">
+                <div class="fw-semibold">${meta.title || id}</div>
+                <div class="small text-body-secondary">${meta.subtitle || "News update"}</div>
+                <div class="small text-body-secondary">Saved on ${savedAt}</div>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-danger" data-remove-news="${id}" aria-label="Remove saved news"><i class="bi bi-trash"></i></button>
+            `;
+            savedNewsList.appendChild(row);
+          });
+        }
+      }
+
+      function bindSavedActions() {
+        savedResourcesList.addEventListener("click", (event) => {
+          const btn = event.target.closest("button[data-remove-resource]");
+          if (!btn) return;
+          const targetId = btn.getAttribute("data-remove-resource");
+          const fallbackTitle = btn.closest(".list-group-item")?.querySelector(".fw-semibold")?.textContent?.trim() || "";
+          let resources = [];
+          try {
+            resources = JSON.parse(localStorage.getItem(SAVED_RESOURCES_KEY) || "[]");
+            if (!Array.isArray(resources)) resources = [];
+          } catch (_err) {
+            resources = [];
+          }
+          const next = resources.filter((item) => {
+            if (targetId) return item.id !== targetId;
+            return String(item.title || "").trim() !== fallbackTitle;
+          });
+          localStorage.setItem(SAVED_RESOURCES_KEY, JSON.stringify(next));
+          loadSavedItems();
+        });
+
+        savedNewsList.addEventListener("click", (event) => {
+          const btn = event.target.closest("button[data-remove-news]");
+          if (!btn) return;
+          const targetId = btn.getAttribute("data-remove-news");
+          let ids = [];
+          let meta = {};
+          try {
+            ids = JSON.parse(localStorage.getItem(SAVED_NEWS_KEY) || "[]");
+            if (!Array.isArray(ids)) ids = [];
+          } catch (_err) {
+            ids = [];
+          }
+          try {
+            const parsed = JSON.parse(localStorage.getItem(SAVED_NEWS_META_KEY) || "{}");
+            meta = parsed && typeof parsed === "object" ? parsed : {};
+          } catch (_err) {
+            meta = {};
+          }
+          ids = ids.filter((id) => id !== targetId);
+          delete meta[targetId];
+          localStorage.setItem(SAVED_NEWS_KEY, JSON.stringify(ids));
+          localStorage.setItem(SAVED_NEWS_META_KEY, JSON.stringify(meta));
+          loadSavedItems();
+        });
+
+        clearSavedBtn.addEventListener("click", () => {
+          localStorage.setItem(SAVED_RESOURCES_KEY, JSON.stringify([]));
+          localStorage.setItem(SAVED_NEWS_KEY, JSON.stringify([]));
+          localStorage.setItem(SAVED_NEWS_META_KEY, JSON.stringify({}));
+          loadSavedItems();
+          showAlert("All saved items cleared.", "success");
+        });
+      }
+
+      async function loadProfile() {
+        if (!client) return null;
+        const profile = await client.fetchProfile();
+        if (!profile) {
+          client.clearSession();
+          window.location.href = "login.html";
+          return null;
+        }
+        firstName.value = profile.first_name || "";
+        lastName.value = profile.last_name || "";
+        email.value = profile.email || "";
+        username.value = profile.username || "";
+        role.value = client.resolveRole(profile);
+        logoutBtn?.classList.remove("d-none");
+        if (avatarFileInput) avatarFileInput.value = "";
+        removeAvatarRequested = false;
+        releaseAvatarPreviewUrl();
+        updateAvatarElements(profile.avatar_url || "");
+        return profile;
+      }
+
+      async function saveProfile(event) {
+        event.preventDefault();
+        hideAlert();
+        if (!client) {
+          showAlert("API client is not available.", "danger");
+          return;
+        }
+
+        const formData = new FormData();
+        formData.append("first_name", (firstName.value || "").trim());
+        formData.append("last_name", (lastName.value || "").trim());
+        formData.append("email", (email.value || "").trim());
+
+        const selectedAvatarFile = avatarFileInput?.files?.[0] || null;
+        if (selectedAvatarFile) {
+          formData.append("avatar_file", selectedAvatarFile);
+        } else if (removeAvatarRequested) {
+          formData.append("remove_avatar", "true");
+        }
+
+        const res = await client.apiFetch("/api/me/", {
+          method: "PATCH",
+          body: formData,
+        });
+        if (!res.ok) {
+          const detail = await client.getErrorMessage(res, "Unable to update profile.");
+          showAlert(detail, "danger");
+          return;
+        }
+
+        const updated = await res.json().catch(() => null);
+        if (updated) {
+          client.setCurrentUser(updated);
+          updateAvatarElements(updated.avatar_url || "");
+        } else {
+          const refreshed = await client.fetchProfile();
+          updateAvatarElements(refreshed?.avatar_url || "");
+        }
+        removeAvatarRequested = false;
+        if (avatarFileInput) avatarFileInput.value = "";
+        releaseAvatarPreviewUrl();
+        showAlert("Profile updated successfully.", "success");
+      }
+
+      themeToggle.addEventListener("click", () => {
+        const current = root.getAttribute("data-bs-theme") || "light";
+        const next = current === "dark" ? "light" : "dark";
+        root.setAttribute("data-bs-theme", next);
+        localStorage.setItem("theme", next);
+        setThemeIcon(next);
+        window.APP_THEME?.init?.();
+      });
+
+      logoutBtn.addEventListener("click", () => {
+        client?.clearSession?.();
+      });
+
+      avatarFileInput?.addEventListener("change", () => {
+        hideAlert();
+        const selectedFile = avatarFileInput.files?.[0] || null;
+        if (!selectedFile) {
+          if (removeAvatarRequested) {
+            updateAvatarElements("");
+          }
+          return;
+        }
+
+        if (selectedFile.size > AVATAR_MAX_BYTES) {
+          avatarFileInput.value = "";
+          showAlert("Profile picture must be 3MB or smaller.", "danger");
+          return;
+        }
+
+        if (selectedFile.type && !selectedFile.type.toLowerCase().startsWith("image/")) {
+          avatarFileInput.value = "";
+          showAlert("Please select an image file.", "danger");
+          return;
+        }
+
+        removeAvatarRequested = false;
+        releaseAvatarPreviewUrl();
+        selectedAvatarPreviewUrl = URL.createObjectURL(selectedFile);
+        updateAvatarElements(selectedAvatarPreviewUrl);
+      });
+
+      avatarRemoveBtn?.addEventListener("click", () => {
+        hideAlert();
+        if (avatarFileInput) avatarFileInput.value = "";
+        releaseAvatarPreviewUrl();
+        removeAvatarRequested = true;
+        updateAvatarElements("");
+        showAlert("Profile picture will be removed when you save.", "warning");
+      });
+
+      form.addEventListener("submit", saveProfile);
+      bindSavedActions();
+      initTheme();
+      initThemePalette();
+      loadSavedItems();
+      loadProfile();
+
+      window.addEventListener("storage", (event) => {
+        if (event.key === SAVED_RESOURCES_KEY || event.key === SAVED_NEWS_KEY || event.key === SAVED_NEWS_META_KEY) {
+          loadSavedItems();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
