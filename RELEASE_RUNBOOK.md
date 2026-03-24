@@ -2,10 +2,13 @@
 
 ## 1) Pre-release checks
 - `git status` clean
-- `python backend/manage.py test`
-- `python backend/test_api_smoke.py` against running backend
+- `pip install -r backend/requirements.txt -r backend/ml/requirements.txt`
+- `python backend/scripts/release_gate.py` (migration freeze + regression + smoke)
+- `python backend/scripts/validate_prod_env.py --env-file deploy/.env.prod`
 - `pytest -q e2e` (with backend + frontend servers running)
 - Verify `API_CONTRACT_FREEZE.md` unchanged for this release unless intentionally version-bumped
+- Verify chatbot live UAT:
+  - `python backend/scripts/uat_chatbot_api.py` (with backend running)
 
 ## 2) Data and migration validation
 - Clean DB path:
@@ -16,6 +19,15 @@
   1. backup database
   2. `python backend/manage.py migrate`
   3. run smoke tests and role checks
+
+## 2.2) Backup and restore drill (required before final release)
+- `python backend/scripts/db_backup.py --output-dir backups`
+- verify backup artifact exists
+- in staging, execute:
+  - `python backend/scripts/db_restore.py --file <backup_file> --clean`
+- run smoke tests after restore
+- dockerized full-stack drill (PowerShell):
+  - `powershell -ExecutionPolicy Bypass -File deploy/scripts/prod_stack_drill.ps1 -EnvFile deploy/.env.prod`
 
 ## 2.1) Demo bootstrap (Milestone 3)
 - Seed command: `python backend/scripts/seed_full_demo_data.py`
@@ -30,13 +42,36 @@
 - Validate health/docs:
   - `/api/health/`
   - `/api/docs/`
+- Start background jobs worker:
+  - `python backend/scripts/run_background_jobs.py`
 - Run UAT checklist (`UAT_CHECKLIST.md`)
 
 ## 4) Production deploy
 - Confirm env secrets, hosts, CORS, TLS, DB backup, and monitoring alerts configured
+- Confirm `DJANGO_REQUIRE_POSTGRES=True` and `DATABASE_URL` points to PostgreSQL
+- Confirm SSO env is complete when SSO is enabled:
+  - `SSO_CLIENT_ID`
+  - `SSO_CLIENT_SECRET`
+  - `SSO_ISSUER_URL`
+  - `SSO_REDIRECT_URI`
+- Confirm chatbot ML env is complete:
+  - `ML_MODEL_PATH`
+  - `ML_MODEL_VERSION`
+  - `DJANGO_CACHE_URL`
+  - `CHATBOT_CONTEXT_CACHE_TTL_SECONDS`
+  - `DRF_THROTTLE_ML_PREDICT`
+  - `DRF_THROTTLE_ML_CHAT`
+- Confirm optional LLM env is complete when enabled:
+  - `CHATBOT_LLM_ENABLED`
+  - `CHATBOT_LLM_MODEL`
+  - `CHATBOT_LLM_TIMEOUT_SECONDS`
+  - `CHATBOT_LLM_MAX_OUTPUT_TOKENS`
+  - `OPENAI_API_KEY`
+  - `OPENAI_BASE_URL`
 - Deploy with `deploy/docker-compose.prod.yml` (or equivalent infra)
 - Run production smoke checks:
   - auth login/refresh
+  - auth SSO login-url + callback
   - admin dashboard core actions
   - student dashboard retrieval
 

@@ -101,6 +101,7 @@ INSTALLED_APPS = [
     'rest_framework',
     'corsheaders',
     'drf_spectacular',
+    'rest_framework_simplejwt.token_blacklist',
     
     # Apps
     'health',
@@ -110,6 +111,7 @@ INSTALLED_APPS = [
     'holds',
     'fines',
     'dashboard',
+    'chatbot',
 ]
 
 MIDDLEWARE = [
@@ -155,6 +157,15 @@ else:
             "NAME": BASE_DIR / "db.sqlite3",
         }
     }
+
+REQUIRE_POSTGRES_IN_PROD = _env_bool("DJANGO_REQUIRE_POSTGRES", default=not DEBUG)
+if REQUIRE_POSTGRES_IN_PROD and not DEBUG:
+    db_engine = DATABASES.get("default", {}).get("ENGINE", "")
+    if db_engine != "django.db.backends.postgresql":
+        raise ImproperlyConfigured(
+            "Production mode requires PostgreSQL. Set DATABASE_URL to a postgres:// URL "
+            "or set DJANGO_REQUIRE_POSTGRES=False explicitly for non-prod environments."
+        )
 
 
 # Password validation
@@ -210,6 +221,33 @@ if not CORS_ALLOW_ALL_ORIGINS and not CORS_ALLOWED_ORIGINS and not DEBUG:
         "Set DJANGO_CORS_ALLOWED_ORIGINS when DJANGO_CORS_ALLOW_ALL_ORIGINS=False."
     )
 
+# Cache (Redis in production, in-memory fallback in development)
+DJANGO_CACHE_URL = os.getenv("DJANGO_CACHE_URL", "").strip()
+if DJANGO_CACHE_URL:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": DJANGO_CACHE_URL,
+        }
+    }
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "lexi-local-cache",
+        }
+    }
+
+CHATBOT_CONTEXT_CACHE_TTL_SECONDS = int(
+    os.getenv("CHATBOT_CONTEXT_CACHE_TTL_SECONDS", "604800")
+)
+CHATBOT_LLM_ENABLED = _env_bool("CHATBOT_LLM_ENABLED", default=False)
+CHATBOT_LLM_MODEL = os.getenv("CHATBOT_LLM_MODEL", "gpt-5-mini")
+CHATBOT_LLM_TIMEOUT_SECONDS = float(os.getenv("CHATBOT_LLM_TIMEOUT_SECONDS", "8"))
+CHATBOT_LLM_MAX_OUTPUT_TOKENS = int(os.getenv("CHATBOT_LLM_MAX_OUTPUT_TOKENS", "220"))
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
+OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL", "https://api.openai.com")
+
 # Production security controls
 if _env_bool("DJANGO_USE_X_FORWARDED_PROTO", default=not DEBUG):
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
@@ -254,6 +292,8 @@ REST_FRAMEWORK = {
         "auth_refresh": os.getenv("DRF_THROTTLE_AUTH_REFRESH", "30/minute"),
         "admin_reports": os.getenv("DRF_THROTTLE_ADMIN_REPORTS", "60/minute"),
         "admin_audit": os.getenv("DRF_THROTTLE_ADMIN_AUDIT", "30/minute"),
+        "ml_predict": os.getenv("DRF_THROTTLE_ML_PREDICT", "60/minute"),
+        "ml_chat": os.getenv("DRF_THROTTLE_ML_CHAT", "45/minute"),
     },
 }
 
@@ -262,7 +302,7 @@ SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
     "ROTATE_REFRESH_TOKENS": False,
-    "BLACKLIST_AFTER_ROTATION": False,
+    "BLACKLIST_AFTER_ROTATION": True,
     "UPDATE_LAST_LOGIN": False,
     "ALGORITHM": "HS256",
     "SIGNING_KEY": SECRET_KEY,
@@ -274,11 +314,48 @@ SIMPLE_JWT = {
     "JTI_CLAIM": "jti",
 }
 
+# Email / notification delivery defaults
+EMAIL_BACKEND = os.getenv(
+    "DJANGO_EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend"
+)
+EMAIL_HOST = os.getenv("DJANGO_EMAIL_HOST", "")
+EMAIL_PORT = int(os.getenv("DJANGO_EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.getenv("DJANGO_EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("DJANGO_EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = _env_bool("DJANGO_EMAIL_USE_TLS", default=True)
+DEFAULT_FROM_EMAIL = os.getenv("DJANGO_DEFAULT_FROM_EMAIL", "noreply@lexi.local")
+
+# Logging / observability
+LOG_LEVEL = os.getenv("DJANGO_LOG_LEVEL", "INFO").upper()
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "standard": {
+            "format": "%(asctime)s %(levelname)s [%(name)s] %(message)s",
+        }
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "standard",
+        }
+    },
+    "root": {
+        "handlers": ["console"],
+        "level": LOG_LEVEL,
+    },
+}
+
 # API Documentation
 SPECTACULAR_SETTINGS = {
     "TITLE": "LEXI API",
     "DESCRIPTION": "Library management system backend API",
     "VERSION": "0.1.0",
+    "ENUM_NAME_OVERRIDES": {
+        "BookCopyStatusEnum": "catalog.models.BookCopy.Status",
+        "HoldStatusEnum": "holds.models.Hold.Status",
+    },
 }
 
 # Holds configuration
@@ -292,3 +369,6 @@ FINE_BLOCK_THRESHOLD = Decimal(os.getenv("FINE_BLOCK_THRESHOLD", "50.00"))  # bl
 SSO_CLIENT_ID = os.getenv("SSO_CLIENT_ID", "")
 SSO_CLIENT_SECRET = os.getenv("SSO_CLIENT_SECRET", "")
 SSO_ISSUER_URL = os.getenv("SSO_ISSUER_URL", "")
+SSO_REDIRECT_URI = os.getenv("SSO_REDIRECT_URI", "")
+SSO_SCOPES = os.getenv("SSO_SCOPES", "openid profile email")
+SSO_AUDIENCE = os.getenv("SSO_AUDIENCE", "")

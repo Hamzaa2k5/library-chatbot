@@ -7,6 +7,7 @@ from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import IsAuthenticated
@@ -144,6 +145,7 @@ def _json_or_csv_response(request, filename, fieldnames, rows):
     )
 
 
+@extend_schema(exclude=True)
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 @throttle_classes([AdminReportsRateThrottle])
@@ -199,6 +201,7 @@ def admin_report_overdues_view(request):
     return _json_or_csv_response(request, "overdues.csv", fields, rows)
 
 
+@extend_schema(exclude=True)
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 @throttle_classes([AdminReportsRateThrottle])
@@ -247,6 +250,7 @@ def admin_report_holds_view(request):
     return _json_or_csv_response(request, "holds.csv", fields, rows)
 
 
+@extend_schema(exclude=True)
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 @throttle_classes([AdminReportsRateThrottle])
@@ -300,6 +304,7 @@ def admin_report_popular_titles_view(request):
     return _json_or_csv_response(request, "popular_titles.csv", fields, rows)
 
 
+@extend_schema(exclude=True)
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 @throttle_classes([AdminReportsRateThrottle])
@@ -350,6 +355,7 @@ def admin_report_inventory_view(request):
     return _json_or_csv_response(request, "inventory.csv", fields, rows)
 
 
+@extend_schema(exclude=True)
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 @throttle_classes([AdminAuditRateThrottle])

@@ -1,10 +1,18 @@
+import json
+import secrets
+
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
+from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from django.contrib.auth.models import User
+from django.core.signing import BadSignature, SignatureExpired, TimestampSigner
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -21,6 +29,7 @@ from .serializers import (
     UserProfileSerializer,
 )
 from .models import BorrowBlock, Profile
+from .sso_adapter import SSOAdapter
 
 
 class LoginView(TokenObtainPairView):
@@ -71,6 +80,30 @@ class RefreshTokenView(TokenRefreshView):
     throttle_classes = [AuthRefreshRateThrottle]
 
 
+class LogoutView(APIView):
+    """
+    POST /api/auth/logout
+    Blacklists refresh token to revoke future refresh usage.
+    """
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [AuthRefreshRateThrottle]
+
+    @extend_schema(
+        request=OpenApiTypes.OBJECT,
+        responses={200: OpenApiTypes.OBJECT, 400: OpenApiTypes.OBJECT},
+    )
+    def post(self, request):
+        refresh = (request.data.get("refresh") or "").strip()
+        if not refresh:
+            return Response({"detail": "refresh token is required"}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            token = RefreshToken(refresh)
+            token.blacklist()
+        except TokenError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"detail": "Logged out"}, status=status.HTTP_200_OK)
+
+
 class RegisterView(APIView):
     """
     POST /api/auth/register
@@ -78,6 +111,7 @@ class RegisterView(APIView):
     """
     permission_classes = [AllowAny]
     throttle_classes = [AuthRegisterRateThrottle]
+    serializer_class = RegisterSerializer
 
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
@@ -106,6 +140,129 @@ class RegisterView(APIView):
         )
 
 
+class SSOLoginURLView(APIView):
+    """
+    GET /api/auth/sso/login-url
+    Returns provider authorize URL + signed state for frontend redirect.
+    """
+    permission_classes = [AllowAny]
+    throttle_classes = [AuthLoginRateThrottle]
+
+    _state_signer = TimestampSigner(salt="sso-state")
+
+    @extend_schema(
+        responses={200: OpenApiTypes.OBJECT, 502: OpenApiTypes.OBJECT, 503: OpenApiTypes.OBJECT}
+    )
+    def get(self, request):
+        adapter = SSOAdapter()
+        if not adapter.is_configured:
+            return Response(
+                {"detail": "SSO is not configured on this environment."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        nonce = secrets.token_urlsafe(16)
+        payload = {"nonce": nonce}
+        state = self._state_signer.sign(json.dumps(payload))
+        try:
+            authorize_url = adapter.build_authorize_url(state=state, nonce=nonce)
+        except Exception as exc:
+            return Response({"detail": f"Unable to build SSO URL: {exc}"}, status=status.HTTP_502_BAD_GATEWAY)
+
+        return Response(
+            {
+                "authorize_url": authorize_url,
+                "state": state,
+                "expires_in_seconds": 600,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class SSOCallbackView(APIView):
+    """
+    POST /api/auth/sso/callback
+    Exchanges auth code for provider token(s), maps user, and returns local JWT tokens.
+    """
+    permission_classes = [AllowAny]
+    throttle_classes = [AuthLoginRateThrottle]
+
+    _state_signer = TimestampSigner(salt="sso-state")
+
+    @extend_schema(
+        request=RegisterSerializer,
+        responses={201: OpenApiTypes.OBJECT, 400: OpenApiTypes.OBJECT},
+    )
+    @extend_schema(
+        request=OpenApiTypes.OBJECT,
+        responses={200: OpenApiTypes.OBJECT, 400: OpenApiTypes.OBJECT, 502: OpenApiTypes.OBJECT},
+    )
+    def post(self, request):
+        code = (request.data.get("code") or "").strip()
+        state = (request.data.get("state") or "").strip()
+        if not code or not state:
+            return Response(
+                {"detail": "Both code and state are required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            raw_payload = self._state_signer.unsign(state, max_age=600)
+            state_payload = json.loads(raw_payload)
+            expected_nonce = state_payload.get("nonce")
+        except (BadSignature, SignatureExpired, json.JSONDecodeError):
+            return Response({"detail": "Invalid or expired SSO state."}, status=status.HTTP_400_BAD_REQUEST)
+
+        adapter = SSOAdapter()
+        if not adapter.is_configured:
+            return Response(
+                {"detail": "SSO is not configured on this environment."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        try:
+            token_payload = adapter.exchange_code_for_tokens(code)
+            id_token = token_payload.get("id_token")
+            access_token = token_payload.get("access_token")
+            if id_token:
+                claims = adapter.validate_token(id_token)
+            elif access_token:
+                claims = adapter.get_user_info(access_token)
+            else:
+                return Response(
+                    {"detail": "Provider response did not include id_token or access_token."},
+                    status=status.HTTP_502_BAD_GATEWAY,
+                )
+
+            if expected_nonce and claims.get("nonce") and claims.get("nonce") != expected_nonce:
+                return Response({"detail": "SSO nonce mismatch."}, status=status.HTTP_400_BAD_REQUEST)
+
+            profile = adapter.create_or_update_user(claims)
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as exc:
+            return Response({"detail": f"SSO callback failed: {exc}"}, status=status.HTTP_502_BAD_GATEWAY)
+
+        refresh = RefreshToken.for_user(profile.user)
+        role = profile.role if hasattr(profile, "role") else "UNKNOWN"
+        return Response(
+            {
+                "access": str(refresh.access_token),
+                "refresh": str(refresh),
+                "user": {
+                    "id": profile.user.id,
+                    "username": profile.user.username,
+                    "email": profile.user.email,
+                    "first_name": profile.user.first_name,
+                    "last_name": profile.user.last_name,
+                    "role": role,
+                },
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+@extend_schema(responses={200: OpenApiTypes.OBJECT})
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def me_view(request):
@@ -128,6 +285,7 @@ def me_view(request):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
+@extend_schema(responses={200: OpenApiTypes.OBJECT})
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def admin_users_list_view(request):
@@ -152,6 +310,7 @@ def admin_users_list_view(request):
     return Response(serializer.data, status=status.HTTP_200_OK)
 
 
+@extend_schema(request=RoleUpdateSerializer, responses={200: OpenApiTypes.OBJECT})
 @api_view(["PATCH"])
 @permission_classes([IsAuthenticated])
 def admin_user_role_update_view(request, user_id):
@@ -180,6 +339,7 @@ def admin_user_role_update_view(request, user_id):
     return Response({"user_id": target.id, "role": profile.role}, status=status.HTTP_200_OK)
 
 
+@extend_schema(request=OpenApiTypes.OBJECT, responses={200: OpenApiTypes.OBJECT, 201: OpenApiTypes.OBJECT})
 @api_view(["GET", "POST", "DELETE"])
 @permission_classes([IsAuthenticated])
 def admin_user_borrow_block_view(request, user_id):

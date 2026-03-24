@@ -1,5 +1,10 @@
+import json
+from unittest.mock import patch
+
 from django.contrib.auth.models import User
 from django.core.cache import cache
+from django.core.signing import TimestampSigner
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
@@ -62,6 +67,56 @@ class LoginEndpointTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIn("access", response.data)
         self.assertIn("refresh", response.data)
+
+
+class LogoutEndpointTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="logout_user",
+            email="logout.user@example.com",
+            password="pass12345",
+        )
+        Profile.objects.get_or_create(user=self.user, defaults={"role": Profile.Role.STUDENT})
+
+    def test_logout_blacklists_refresh_token(self):
+        login = self.client.post(
+            "/api/auth/login/",
+            {"username": "logout_user", "password": "pass12345"},
+            format="json",
+        )
+        self.assertEqual(login.status_code, status.HTTP_200_OK)
+        refresh = login.data["refresh"]
+        access = login.data["access"]
+
+        logout = self.client.post(
+            "/api/auth/logout/",
+            {"refresh": refresh},
+            format="json",
+            HTTP_AUTHORIZATION=f"Bearer {access}",
+        )
+        self.assertEqual(logout.status_code, status.HTTP_200_OK)
+
+        refresh_again = self.client.post(
+            "/api/auth/refresh/",
+            {"refresh": refresh},
+            format="json",
+        )
+        self.assertEqual(refresh_again.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_logout_requires_refresh(self):
+        login = self.client.post(
+            "/api/auth/login/",
+            {"username": "logout_user", "password": "pass12345"},
+            format="json",
+        )
+        access = login.data["access"]
+        response = self.client.post(
+            "/api/auth/logout/",
+            {},
+            format="json",
+            HTTP_AUTHORIZATION=f"Bearer {access}",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
 
 class AdminUserOpsTests(APITestCase):
@@ -525,6 +580,64 @@ class SSOAdapterTests(APITestCase):
         self.assertNotEqual(profile.user.username, "user")
         self.assertTrue(profile.user.username.startswith("user"))
         self.assertEqual(profile.user.email, "second@example.com")
+
+
+@override_settings(
+    SSO_CLIENT_ID="test-client-id",
+    SSO_CLIENT_SECRET="test-client-secret",
+    SSO_ISSUER_URL="https://sso.example.com",
+    SSO_REDIRECT_URI="https://app.example.com/auth/sso/callback",
+)
+class SSOAuthFlowTests(APITestCase):
+    def test_sso_login_url_returns_state_and_authorize_url(self):
+        with patch("accounts.views.SSOAdapter.build_authorize_url", return_value="https://sso.example.com/authorize?x=1"):
+            response = self.client.get("/api/auth/sso/login-url/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn("authorize_url", response.data)
+        self.assertIn("state", response.data)
+        self.assertEqual(response.data["authorize_url"], "https://sso.example.com/authorize?x=1")
+
+    def test_sso_callback_exchanges_code_and_returns_local_tokens(self):
+        with patch("accounts.views.SSOAdapter.build_authorize_url", return_value="https://sso.example.com/authorize?x=1"):
+            login_url_response = self.client.get("/api/auth/sso/login-url/")
+        self.assertEqual(login_url_response.status_code, status.HTTP_200_OK)
+        state = login_url_response.data["state"]
+        state_payload = json.loads(TimestampSigner(salt="sso-state").unsign(state))
+        nonce = state_payload["nonce"]
+
+        with patch(
+            "accounts.views.SSOAdapter.exchange_code_for_tokens",
+            return_value={"id_token": "dummy-id-token"},
+        ), patch(
+            "accounts.views.SSOAdapter.validate_token",
+            return_value={
+                "email": "sso.flow@example.com",
+                "preferred_username": "sso_flow",
+                "given_name": "SSO",
+                "family_name": "Flow",
+                "nonce": nonce,
+            },
+        ):
+            response = self.client.post(
+                "/api/auth/sso/callback/",
+                {"code": "provider-auth-code", "state": state},
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn("access", response.data)
+        self.assertIn("refresh", response.data)
+        self.assertEqual(response.data["user"]["email"], "sso.flow@example.com")
+        self.assertTrue(User.objects.filter(email="sso.flow@example.com").exists())
+
+    def test_sso_callback_rejects_invalid_state(self):
+        response = self.client.post(
+            "/api/auth/sso/callback/",
+            {"code": "provider-auth-code", "state": "invalid-state"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
 
 class LoginAuditLoggingTests(APITestCase):

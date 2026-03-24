@@ -483,6 +483,45 @@
     </div>
   </div>
 
+  <!-- Chatbot -->
+  <button
+    id="chatbotToggle"
+    type="button"
+    class="btn btn-primary rounded-circle position-fixed shadow"
+    style="bottom: 20px; right: 20px; width: 56px; height: 56px; z-index: 1050;"
+    aria-label="Open chatbot"
+  >
+    AI
+  </button>
+
+  <div
+    id="chatbotBox"
+    class="card shadow position-fixed d-none"
+    style="bottom: 88px; right: 20px; width: 340px; max-width: calc(100vw - 24px); height: 460px; z-index: 1050;"
+  >
+    <div class="card-header d-flex justify-content-between align-items-center gap-2">
+      <div>
+        <div class="fw-semibold">LibManage Bot</div>
+        <div class="small text-muted">Connected to backend ML chat API</div>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <button id="clearChatbot" type="button" class="btn btn-sm btn-outline-secondary">New</button>
+        <button id="closeChatbot" type="button" class="btn-close" aria-label="Close chatbot"></button>
+      </div>
+    </div>
+    <div id="chatMessages" class="card-body overflow-auto" style="height: 320px;">
+      <div class="text-muted small">
+        Ask about books, availability, recommendations, renewals, and account status.
+      </div>
+    </div>
+    <div class="card-footer">
+      <div class="input-group">
+        <input id="chatInput" class="form-control" placeholder="Type a message..." autocomplete="off" />
+        <button id="sendChat" class="btn btn-primary" type="button">Send</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Bootstrap JS (for modals) -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
@@ -515,6 +554,13 @@
     const editBookModal = editBookModalEl ? new bootstrap.Modal(editBookModalEl) : null;
     const deleteBookModalEl = document.getElementById("deleteBookModal");
     const deleteBookModal = deleteBookModalEl ? new bootstrap.Modal(deleteBookModalEl) : null;
+    const chatbotToggle = document.getElementById("chatbotToggle");
+    const chatbotBox = document.getElementById("chatbotBox");
+    const closeChatbot = document.getElementById("closeChatbot");
+    const clearChatbot = document.getElementById("clearChatbot");
+    const chatInput = document.getElementById("chatInput");
+    const sendChat = document.getElementById("sendChat");
+    const chatMessages = document.getElementById("chatMessages");
 
     const config = window.APP_CONFIG || {};
     const API_BASE = config.apiBase || "http://127.0.0.1:8000";
@@ -526,6 +572,7 @@
     let selectedDeleteBookRef = null;
     let selectedStudentNumber = null;
     let bookSearchTimer = null;
+    let chatbotSessionId = null;
 
     function setTheme(theme) {
       const safe = (theme === "dark" || theme === "light") ? theme : "light";
@@ -736,6 +783,121 @@
         `;
       }).join("");
     }
+
+    function appendChatBubble(text, sender) {
+      if (!chatMessages) return;
+      const wrapper = document.createElement("div");
+      wrapper.className = `mb-2 d-flex ${sender === "user" ? "justify-content-end" : "justify-content-start"}`;
+
+      const bubble = document.createElement("div");
+      bubble.className = sender === "user"
+        ? "rounded-3 px-3 py-2 small bg-primary text-white"
+        : "rounded-3 px-3 py-2 small bg-body-tertiary border";
+      bubble.style.maxWidth = "88%";
+      bubble.textContent = String(text || "");
+      wrapper.appendChild(bubble);
+      chatMessages.appendChild(wrapper);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    function appendChatMeta(metaText) {
+      if (!chatMessages || !metaText) return;
+      const metaRow = document.createElement("div");
+      metaRow.className = "mb-2 small text-muted text-start";
+      metaRow.textContent = String(metaText);
+      chatMessages.appendChild(metaRow);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    function appendChatTyping() {
+      if (!chatMessages) return null;
+      const row = document.createElement("div");
+      row.className = "mb-2 d-flex justify-content-start";
+      row.setAttribute("data-chat-typing", "1");
+
+      const bubble = document.createElement("div");
+      bubble.className = "rounded-3 px-3 py-2 small bg-body-tertiary border text-muted";
+      bubble.textContent = "Thinking...";
+      row.appendChild(bubble);
+      chatMessages.appendChild(row);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+      return row;
+    }
+
+    function resetChatWindow() {
+      chatbotSessionId = null;
+      if (!chatMessages) return;
+      chatMessages.innerHTML = `
+        <div class="text-muted small">
+          Ask about books, availability, recommendations, renewals, and account status.
+        </div>
+      `;
+    }
+
+    async function sendChatMessage() {
+      const text = (chatInput?.value || "").trim();
+      if (!text) return;
+
+      appendChatBubble(text, "user");
+      chatInput.value = "";
+      if (chatInput) chatInput.disabled = true;
+      if (sendChat) sendChat.disabled = true;
+
+      const typingRow = appendChatTyping();
+      try {
+        const payload = { text };
+        if (chatbotSessionId) payload.session_id = chatbotSessionId;
+
+        const res = await apiFetch("/api/v1/ml/chat/", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const errMsg = data.detail || data.error || "Chatbot request failed.";
+          appendChatBubble(errMsg, "bot");
+          return;
+        }
+
+        if (data.session_id) chatbotSessionId = data.session_id;
+        appendChatBubble(data.reply || "No response returned.", "bot");
+
+        const metaParts = [];
+        if (data.intent) metaParts.push(`intent: ${data.intent}`);
+        if (data.matched_title) metaParts.push(`match: ${data.matched_title}`);
+        if (data.next_step) metaParts.push(`next: ${data.next_step}`);
+        if (metaParts.length) {
+          appendChatMeta(metaParts.join(" | "));
+        }
+      } catch (err) {
+        appendChatBubble("Unable to reach chatbot service right now.", "bot");
+      } finally {
+        typingRow?.remove();
+        if (chatInput) {
+          chatInput.disabled = false;
+          chatInput.focus();
+        }
+        if (sendChat) sendChat.disabled = false;
+      }
+    }
+
+    chatbotToggle?.addEventListener("click", () => {
+      chatbotBox?.classList.toggle("d-none");
+      if (chatInput && chatbotBox && !chatbotBox.classList.contains("d-none")) {
+        chatInput.focus();
+      }
+    });
+
+    closeChatbot?.addEventListener("click", () => chatbotBox?.classList.add("d-none"));
+    clearChatbot?.addEventListener("click", resetChatWindow);
+    sendChat?.addEventListener("click", () => { void sendChatMessage(); });
+    chatInput?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        void sendChatMessage();
+      }
+    });
 
     async function ensureAdminSession() {
       const token = localStorage.getItem(ACCESS_KEY);

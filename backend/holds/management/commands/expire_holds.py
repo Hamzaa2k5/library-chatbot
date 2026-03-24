@@ -1,7 +1,9 @@
 import logging
 
+from django.core.cache import cache
 from django.core.management.base import CommandError
 from django.core.management.base import BaseCommand
+from django.utils import timezone
 
 from holds.services import expire_overdue_holds
 
@@ -19,6 +21,7 @@ class Command(BaseCommand):
                 f"Expired holds job: expired={stats['expired']} "
                 f"advanced={stats['advanced']} released={stats['released']}"
             )
+            cache.set("holds_expire_last_run", timezone.now().isoformat(), timeout=60 * 60 * 24 * 7)
             logger.info(message)
             self.stdout.write(self.style.SUCCESS(message))
         except Exception as exc:

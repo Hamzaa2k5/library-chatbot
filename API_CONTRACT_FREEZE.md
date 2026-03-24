@@ -1,8 +1,8 @@
 ﻿# API Contract Freeze (Frontend Integration)
 
-Contract version: `v1.0-m3`
-Frozen on: `2026-03-03`
-Applies to branch baseline: `feature/arham-m3-shrey-integration`
+Contract version: `v1.5-m4`
+Frozen on: `2026-03-21`
+Applies to branch baseline: `version/sprint-3`
 
 ## Auth
 - `POST /api/auth/login/`
@@ -13,9 +13,23 @@ Applies to branch baseline: `feature/arham-m3-shrey-integration`
   - Request: `{ "refresh": string }`
   - 200: `{ "access": string }`
   - 401: invalid/expired refresh token
+- `POST /api/auth/logout/`
+  - Request: `{ "refresh": string }` with valid bearer access token
+  - 200: `{ "detail": "Logged out" }`
+  - 400: missing/invalid refresh token
+  - 401: missing/invalid access token
 - `GET /api/me/`
   - 200: `{ id, username, email, first_name, last_name, role }`
   - 401: missing/invalid bearer token
+- `GET /api/auth/sso/login-url/`
+  - 200: `{ authorize_url, state, expires_in_seconds }`
+  - 503: SSO not configured
+- `POST /api/auth/sso/callback/`
+  - Request: `{ code, state }`
+  - 200: `{ access, refresh, user }` (local JWT tokens + mapped local user)
+  - 400: invalid state/nonce/provider payload
+  - 502: provider exchange/validation failure
+  - 503: SSO not configured
 
 ## Admin Dashboard Contract
 - `GET /api/books/`
@@ -71,6 +85,55 @@ Applies to branch baseline: `feature/arham-m3-shrey-integration`
 - Student dashboard route: `GET /api/v1/dashboard/student/` requires auth.
 - Librarian dashboard route: `GET /api/v1/dashboard/librarian/` requires role `LIBRARIAN` or `ADMIN`.
 - Admin dashboard route: `GET /api/v1/dashboard/admin/` requires role `ADMIN`.
+- Chat endpoint `POST /api/v1/ml/chat/` requires auth and derives role server-side.
+- Chat history endpoint `GET /api/v1/ml/sessions/{session_id}/history/` is user-scoped (owner only).
+
+## Chatbot Contract (Milestone 4)
+- `POST /api/v1/ml/predict-intent/`
+  - Request: `{ "text": string, "session_id"?: uuid }`
+  - 200: `{ intent, confidence, fallback_used, model_version, entities, session_id? }`
+  - 400: invalid/empty payload
+  - 500: model artifact missing/invalid
+- `POST /api/v1/ml/chat/`
+  - Request: `{ "text": string, "session_id"?: uuid }`
+  - 200: `{ session_id, reply, intent, confidence, fallback_used, entities, needs_followup, followup_question, action, action_ok, action_data, tool_call, user_role, llm_used, heuristic_override, matched_title, match_type, match_confidence, next_step }`
+  - 401: missing/invalid auth token
+  - 404: session not found for current user
+  - 500: model artifact missing/invalid
+- `GET /api/v1/ml/sessions/{session_id}/history/`
+  - 200: `{ session_id, last_intent, context, messages[] }`
+  - 404: unknown session or session owned by different user
+
+Supported chatbot intents in this version:
+- `check_availability_stock`
+- `search_catalog`
+- `recommendation_request`
+- `renewal_request`
+- `account_status`
+- `book_update_request`
+- `help_faq`
+- `greeting`
+- `book_info_request`
+- `fallback`
+
+Hybrid intent routing note:
+- If classifier returns `fallback`, deterministic keyword/entity rules may override to a supported intent.
+- When this happens, `heuristic_override=true` is returned in chat response.
+
+Tool-first orchestration note:
+- All chatbot actions are mapped through function-tool definitions with strict JSON schemas (`strict=true`).
+- Tool schemas enforce `additionalProperties=false`.
+- Action turns enforce tool-choice policy (`required_action_tool`) and fall back to `clarify_request` when schema validation fails.
+
+Grounded answer contract note:
+- `action_data` now includes grounded evidence and confidence markers:
+  - `grounded` (bool)
+  - `evidence[]` (catalog/account evidence rows used for response grounding)
+  - `evidence_count` (int)
+  - `confidence_level` (`high|medium|low`)
+  - `confidence_score` (float|null)
+  - `abstain` (bool)
+- On low-confidence or missing evidence paths, chatbot asks a clarifying question instead of fabricating unsupported answers.
 
 ## Edge Status Behavior (locked)
 - Unauthorized: `401`
@@ -85,3 +148,4 @@ Any breaking field/status change requires:
 1. contract version bump
 2. frontend update PR
 3. coordinated QA sign-off
+4. migration freeze check (`python manage.py makemigrations --check --dry-run`) in CI

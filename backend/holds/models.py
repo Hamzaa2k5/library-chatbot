@@ -68,6 +68,9 @@ class HoldNotification(models.Model):
     event_type = models.CharField(max_length=20, choices=Event.choices)
     payload = models.JSONField(default=dict)
     created_at = models.DateTimeField(auto_now_add=True)
+    delivered_at = models.DateTimeField(null=True, blank=True)
+    delivery_status = models.CharField(max_length=20, default="PENDING")
+    delivery_error = models.TextField(blank=True)
 
     class Meta:
         constraints = [

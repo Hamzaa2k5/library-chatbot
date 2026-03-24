@@ -3,14 +3,14 @@ image: python:3.12-slim
 pipelines:
   default:
     - step:
-        name: Backend Tests
+        name: Backend Release Gate
         caches:
           - pip
         script:
           - python -m pip install --upgrade pip
-          - pip install -r backend/requirements.txt
+          - pip install -r backend/requirements.txt -r backend/ml/requirements.txt
           - cd backend
-          - python manage.py test accounts catalog circulation fines dashboard holds health -v 1
+          - python scripts/release_gate.py
     - step:
         name: E2E Playwright
         image: mcr.microsoft.com/playwright/python:v1.52.0-jammy
@@ -42,14 +42,14 @@ PY
   pull-requests:
     "**":
       - step:
-          name: Backend Tests
+          name: Backend Release Gate
           caches:
             - pip
           script:
             - python -m pip install --upgrade pip
-            - pip install -r backend/requirements.txt
+            - pip install -r backend/requirements.txt -r backend/ml/requirements.txt
             - cd backend
-            - python manage.py test accounts catalog circulation fines dashboard holds health -v 1
+            - python scripts/release_gate.py
       - step:
           name: E2E Playwright
           image: mcr.microsoft.com/playwright/python:v1.52.0-jammy

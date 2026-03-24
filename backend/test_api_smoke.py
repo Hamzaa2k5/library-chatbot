@@ -192,8 +192,19 @@ def main():
     print("   status:", status)
 
     print("3b) Refresh token...")
-    status, refresh = _post("/api/auth/refresh/", {"refresh": login.get("refresh")})
+    initial_refresh_token = login.get("refresh")
+    status, refresh = _post("/api/auth/refresh/", {"refresh": initial_refresh_token})
     print("   status:", status, "access:", bool(refresh.get("access")))
+
+    print("3c) Logout + refresh revoke check...")
+    status, _ = _post(
+        "/api/auth/logout/",
+        {"refresh": initial_refresh_token},
+        token=access,
+    )
+    print("   logout status:", status)
+    status, _ = _post("/api/auth/refresh/", {"refresh": initial_refresh_token})
+    print("   refresh after logout status (expect 401):", status)
 
     print("4) Login (admin)...")
     status, admin_login = _post("/api/auth/login/", {

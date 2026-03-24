@@ -10,6 +10,7 @@ Use Python 3.12+.
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+pip install -r ml/requirements.txt
 ```
 
 Copy env template:
@@ -26,6 +27,39 @@ Set required production values in `.env`:
 - `DJANGO_CORS_ALLOWED_ORIGINS=<frontend-domain>`
 - `DJANGO_CSRF_TRUSTED_ORIGINS=<trusted-https-origins>`
 - `DATABASE_URL=postgresql://...`
+- `DJANGO_REQUIRE_POSTGRES=True`
+
+Optional SSO values when enabling OIDC login:
+
+- `SSO_CLIENT_ID=<provider-client-id>`
+- `SSO_CLIENT_SECRET=<provider-client-secret>`
+- `SSO_ISSUER_URL=https://<provider-issuer>`
+- `SSO_REDIRECT_URI=https://<app-domain>/auth/sso/callback`
+- `SSO_SCOPES=openid profile email`
+
+Chatbot/ML runtime values:
+
+- `ML_MODEL_PATH=/app/ml_artifacts/intent_model_v1.joblib`
+- `ML_MODEL_VERSION=intent_model_v1`
+- `DJANGO_CACHE_URL=redis://redis:6379/1`
+- `CHATBOT_CONTEXT_CACHE_TTL_SECONDS=604800`
+- `DRF_THROTTLE_ML_PREDICT=60/minute`
+- `DRF_THROTTLE_ML_CHAT=45/minute`
+
+Optional LLM response layer:
+
+- `CHATBOT_LLM_ENABLED=False`
+- `CHATBOT_LLM_MODEL=gpt-5-mini`
+- `CHATBOT_LLM_TIMEOUT_SECONDS=8`
+- `CHATBOT_LLM_MAX_OUTPUT_TOKENS=220`
+- `OPENAI_API_KEY=<set when CHATBOT_LLM_ENABLED=True>`
+- `OPENAI_BASE_URL=https://api.openai.com`
+
+Validate deployment env before rollout:
+
+```bash
+python scripts/validate_prod_env.py --env-file ../deploy/.env.prod
+```
 
 ## 2) Run Security Validation
 
@@ -71,6 +105,12 @@ cp deploy/.env.prod.example deploy/.env.prod
 docker compose --env-file deploy/.env.prod -f deploy/docker-compose.prod.yml up -d --build
 ```
 
+Production drill (Windows PowerShell):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File deploy/scripts/prod_stack_drill.ps1 -EnvFile deploy/.env.prod
+```
+
 ## 7) Post-Deploy Smoke
 
 Verify:
@@ -78,7 +118,37 @@ Verify:
 - `/api/health/`
 - `/api/docs/`
 - login + refresh tokens
+- SSO login URL + callback flow (`/api/auth/sso/login-url/`, `/api/auth/sso/callback/`)
+- logout + token revocation (`/api/auth/logout/`)
 - admin dashboard APIs (`/api/books`, `/api/students`, `/api/users`, `/api/settings`)
+- chatbot APIs (`/api/v1/ml/predict-intent/`, `/api/v1/ml/chat/`)
+- chatbot UAT script (`python scripts/uat_chatbot_api.py`)
+
+## 8) Background Jobs
+
+Run periodic hold jobs:
+
+```bash
+python scripts/run_background_jobs.py
+```
+
+This loop executes:
+- `manage.py expire_holds`
+- `manage.py dispatch_hold_notifications`
+
+## 9) Backup and Restore
+
+Backup:
+
+```bash
+python scripts/db_backup.py --output-dir backups
+```
+
+Restore:
+
+```bash
+python scripts/db_restore.py --file backups/lexi_backup_YYYYMMDD_HHMMSS.dump --clean
+```
 
 ## Notes
 

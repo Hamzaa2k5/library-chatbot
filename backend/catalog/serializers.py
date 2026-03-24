@@ -1,4 +1,6 @@
 from rest_framework import serializers
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema_field
 
 from .models import Book, BookCopy, Branch, LoanRule, Shelf, Subject
 
@@ -110,6 +112,7 @@ class BookDetailSerializer(serializers.ModelSerializer):
             "similar_titles",
         ]
 
+    @extend_schema_field(OpenApiTypes.OBJECT)
     def get_similar_titles(self, obj):
         items = self.context.get("similar_titles", [])
         return [
