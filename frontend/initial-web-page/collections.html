@@ -1588,9 +1588,34 @@
       container.appendChild(section);
     }
 
+    function shouldKeepStaticResourceRows() {
+      const params = new URLSearchParams(window.location.search || "");
+      const requestedVideo = (params.get("videoId") || "").trim();
+      const hash = String(window.location.hash || "").trim();
+      return Boolean(requestedVideo) || hash === "#videosRow";
+    }
+
+    function focusRequestedVideoSection() {
+      if (!shouldKeepStaticResourceRows()) return;
+      const videosRow = document.getElementById("videosRow");
+      if (!videosRow) return;
+      document.getElementById("staticResourceRows")?.classList.remove("d-none");
+      const section = videosRow.closest(".resource-row");
+      if (!section) return;
+      section.classList.remove("d-none");
+      setTimeout(() => {
+        section.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 120);
+    }
+
     async function setupDbCatalogSections() {
       const rows = document.getElementById("dbCatalogRows");
       if (!rows) return;
+      if (shouldKeepStaticResourceRows()) {
+        rows.innerHTML = "";
+        document.getElementById("staticResourceRows")?.classList.remove("d-none");
+        return;
+      }
       rows.innerHTML = `<div class="rounded-4 border p-3" style="background: color-mix(in srgb, var(--surface-card) 85%, transparent); border-color: var(--surface-border);">Loading full catalog from database...</div>`;
       try {
         const [searchResponse, arrivalsResponse] = await Promise.all([
@@ -1610,7 +1635,11 @@
         }
 
         rows.innerHTML = "";
-        document.getElementById("staticResourceRows")?.classList.add("d-none");
+        if (!shouldKeepStaticResourceRows()) {
+          document.getElementById("staticResourceRows")?.classList.add("d-none");
+        } else {
+          document.getElementById("staticResourceRows")?.classList.remove("d-none");
+        }
 
         renderCatalogRow(rows, "Database New Arrivals", "Newest books from the live backend catalog.", "dbNewArrivalsRow", arrivals.slice(0, 20));
 
@@ -1801,6 +1830,7 @@
     applyResourceA11yMetadata(document);
     setupApiCatalogPanel();
     setupDbCatalogSections();
+    focusRequestedVideoSection();
 
     window.addEventListener("storage", (event) => {
       if (event.key === SAVED_RESOURCES_KEY) {
