@@ -25,15 +25,6 @@
     .chat-bot { margin-right: auto; background: var(--bs-secondary-bg); color: var(--bs-body-color); }
     .chat-meta { font-size: 0.78rem; opacity: 0.8; margin-top: 0.3rem; }
     .prompt-chip { border-radius: 999px; }
-    .chat-bot a { color: var(--bs-primary); font-weight: 600; text-decoration: underline; }
-    .chat-result-list { margin-top: 0.75rem; display: grid; gap: 0.5rem; }
-    .chat-result-item { border: 1px solid var(--bs-border-color); border-radius: 0.85rem; padding: 0.7rem 0.8rem; background: var(--bs-body-bg); }
-    .chat-result-type { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--bs-primary); }
-    .chat-result-title { font-weight: 700; margin-top: 0.15rem; }
-    .chat-result-summary { font-size: 0.86rem; color: var(--bs-secondary-color); margin-top: 0.2rem; }
-    .chat-result-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.55rem; }
-    .chat-result-link { display: inline-flex; align-items: center; gap: 0.35rem; }
-    .chat-register-btn { display: inline-flex; align-items: center; gap: 0.35rem; }
   </style>
 </head>
 <body class="bg-body">
@@ -294,126 +285,16 @@
         chatWindow.scrollTop = chatWindow.scrollHeight;
       }
 
-      function linkifyEscapedText(text) {
-        const escaped = esc(text);
-        return escaped.replace(
-          /(https?:\/\/[^\s<]+)/g,
-          (url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`
-        );
-      }
-
-      function registrationButtonHtml(resource) {
-        const eventId = String(resource.event_id || resource.id || "").trim();
-        if (resource.content_type !== "event" || !resource.can_register || !eventId) return "";
-        const isRegistered = Boolean(resource.registered);
-        return `
-          <button
-            type="button"
-            class="btn btn-sm ${isRegistered ? "btn-success" : "btn-outline-primary"} chat-register-btn"
-            data-action="register-event"
-            data-event-id="${esc(eventId)}"
-            data-event-title="${esc(resource.title || "")}"
-            ${isRegistered ? "disabled" : ""}
-          >
-            <i class="bi ${isRegistered ? "bi-check2-circle" : "bi-calendar-plus"}"></i>
-            <span>${isRegistered ? "Registered" : "Register"}</span>
-          </button>
-        `;
-      }
-
       function summarizeResults(actionData) {
         const list = Array.isArray(actionData?.results) ? actionData.results : [];
         if (!list.length) return "";
-        const blocks = list.slice(0, 4).map((item) => {
-          const resource = item.book || item;
-          const title = esc(resource.title || "Untitled");
-          const author = esc(resource.author || "");
-          const summary = esc(resource.summary || resource.description || "");
-          const link = String(resource.link || "").trim();
-          const contentType = esc(resource.content_type || (author ? "book" : "content"));
-          const when = esc(resource.event_date || resource.published_at || resource.duration || "");
-          const linkHtml = link
-            ? `<a class="chat-result-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right"></i><span>Open</span></a>`
-            : "";
-          const registerHtml = registrationButtonHtml(resource);
-          const meta = [author, when].filter(Boolean).join(" • ");
-          return `
-            <div class="chat-result-item">
-              <div class="chat-result-type">${contentType}</div>
-              <div class="chat-result-title">${title}</div>
-              ${meta ? `<div class="chat-meta">${meta}</div>` : ""}
-              ${summary ? `<div class="chat-result-summary">${summary}</div>` : ""}
-              ${(linkHtml || registerHtml) ? `<div class="chat-result-actions">${linkHtml}${registerHtml}</div>` : ""}
-            </div>
-          `;
+        const lines = list.slice(0, 4).map((item) => {
+          const book = item.book || item;
+          const title = esc(book.title || "Untitled");
+          const author = esc(book.author || "Unknown");
+          return `- ${title} by ${author}`;
         });
-        return `<div class="chat-result-list">${blocks.join("")}</div>`;
-      }
-
-      function markEventRegistered(eventId) {
-        const buttons = Array.from(chatWindow.querySelectorAll("button[data-action='register-event']"));
-        buttons.forEach((button) => {
-          if (String(button.getAttribute("data-event-id") || "").trim() !== eventId) return;
-          button.disabled = true;
-          button.classList.remove("btn-outline-primary");
-          button.classList.add("btn-success");
-          button.innerHTML = `<i class="bi bi-check2-circle"></i><span>Registered</span>`;
-        });
-      }
-
-      async function registerForEvent(button) {
-        if (!client || !button || button.disabled) return;
-        const eventId = String(button.getAttribute("data-event-id") || "").trim();
-        const eventTitle = String(button.getAttribute("data-event-title") || "this event").trim() || "this event";
-        if (!eventId) return;
-
-        const originalHtml = button.innerHTML;
-        button.disabled = true;
-        button.innerHTML = `<i class="bi bi-arrow-repeat"></i><span>Registering...</span>`;
-
-        try {
-          const res = await client.apiFetch("/api/events-registrations/", {
-            method: "POST",
-            body: JSON.stringify({
-              eventId,
-              note: "Registered from chatbot",
-            }),
-          });
-
-          if (res.status === 401 || res.status === 403) {
-            button.disabled = false;
-            button.innerHTML = originalHtml;
-            showAlert("Login as a student account to register for events.", "warning");
-            return;
-          }
-
-          if (res.status === 409) {
-            markEventRegistered(eventId);
-            showAlert(`Already registered for ${eventTitle}.`, "warning");
-            return;
-          }
-
-          if (!res.ok) {
-            const detail = await parseErrorDetail(res);
-            button.disabled = false;
-            button.innerHTML = originalHtml;
-            showAlert(detail || "Event registration failed.", "danger");
-            return;
-          }
-
-          markEventRegistered(eventId);
-          showAlert(`Registered for ${eventTitle}.`, "success");
-        } catch (error) {
-          const message = error && error.message ? ` ${error.message}` : "";
-          button.disabled = false;
-          button.innerHTML = originalHtml;
-          showAlert(`Event registration failed.${message}`, "danger");
-        }
-      }
-
-      function formatAssistantMessage(data) {
-        const reply = linkifyEscapedText(data.reply || "No response.");
-        return `${reply}${summarizeResults(data.action_data)}`;
+        return `<div class="chat-meta mt-2">${lines.join("<br>")}</div>`;
       }
 
       async function ensureAuth() {
@@ -462,7 +343,8 @@
 
           const data = await res.json().catch(() => ({}));
           sessionId = data.session_id || sessionId;
-          addMessage(formatAssistantMessage(data), "bot");
+          const reply = esc(data.reply || "No response.");
+          addMessage(reply + summarizeResults(data.action_data), "bot");
         } catch (error) {
           const message = error && error.message ? ` ${error.message}` : "";
           showAlert(`Unable to contact chatbot service.${message}`, "danger");
@@ -500,13 +382,6 @@
           if (!prompt) return;
           await sendMessage(prompt);
         });
-      });
-
-      chatWindow.addEventListener("click", async (event) => {
-        const button = event.target.closest("button[data-action='register-event']");
-        if (!button) return;
-        event.preventDefault();
-        await registerForEvent(button);
       });
 
       initTheme();

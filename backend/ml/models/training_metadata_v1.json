@@ -1,15 +1,14 @@
 {
   "model_version": "v1",
-  "sklearn_version": "1.5.2",
-  "trained_at_utc": "2026-03-24T17:11:05.831433+00:00",
-  "train_rows": 368,
-  "val_rows": 93,
+  "trained_at_utc": "2026-03-21T10:37:34.412788+00:00",
+  "train_rows": 361,
+  "val_rows": 91,
   "train_intent_counts": {
     "check_availability_stock": 81,
     "account_status": 50,
-    "search_catalog": 43,
     "help_faq": 43,
     "book_update_request": 40,
+    "search_catalog": 36,
     "fallback": 34,
     "renewal_request": 30,
     "recommendation_request": 27,
@@ -18,12 +17,12 @@
   "val_intent_counts": {
     "check_availability_stock": 21,
     "account_status": 12,
-    "search_catalog": 11,
     "help_faq": 11,
     "book_update_request": 10,
+    "search_catalog": 9,
     "fallback": 9,
-    "renewal_request": 7,
     "recommendation_request": 7,
+    "renewal_request": 7,
     "greeting": 5
   },
   "pipeline": {

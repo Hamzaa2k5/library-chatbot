@@ -1,6 +1,6 @@
 pandas
-scikit-learn==1.5.2
-joblib==1.5.2
+scikit-learn
+joblib
 fastapi
 uvicorn
 requests

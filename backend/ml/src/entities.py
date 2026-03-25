@@ -47,23 +47,6 @@ TOPIC_HINTS = (
     "science fiction",
 )
 
-GENERIC_BOOK_QUERY_HINTS = {
-    "book",
-    "books",
-    "textbook",
-    "textbooks",
-    "recommendation",
-    "recommendations",
-    "suggestion",
-    "suggestions",
-    "beginner",
-    "popular",
-    "best",
-    "good",
-    "something",
-    "anything",
-}
-
 
 def _find(pattern: str, text: str) -> Optional[str]:
     match = re.search(pattern, text, flags=re.IGNORECASE)
@@ -107,17 +90,9 @@ def _clean_book_title(candidate: Optional[str]) -> Optional[str]:
         cleaned,
         flags=re.IGNORECASE,
     )
-    cleaned = re.sub(
-        r"\s+by\s+[a-z][a-z\s.'-]{2,80}$",
-        "",
-        cleaned,
-        flags=re.IGNORECASE,
-    )
     cleaned = cleaned.strip(" \t\r\n.,!?;:\"'()[]{}")
 
     lowered = cleaned.lower()
-    topic_like = any(re.search(rf"\b{re.escape(hint)}\b", lowered) for hint in TOPIC_HINTS)
-    generic_like = any(re.search(rf"\b{re.escape(token)}\b", lowered) for token in GENERIC_BOOK_QUERY_HINTS)
     if lowered in {
         "",
         "book",
@@ -127,23 +102,7 @@ def _clean_book_title(candidate: Optional[str]) -> Optional[str]:
         "catalog",
         "recommendation",
         "recommendations",
-        "more",
-        "another",
-        "one",
-        "maybe",
-        "for me",
-        "me something",
     }:
-        return None
-    if generic_like and topic_like:
-        return None
-    if re.match(r"^(?:there|a|an)\s+(?:anything|something)\b", lowered):
-        return None
-    if re.match(r"^(?:a|an)\s+", lowered) and topic_like:
-        return None
-    if re.search(r"\b(?:on|for|about)\s+[a-z0-9]", lowered) and topic_like and generic_like:
-        return None
-    if lowered.startswith(("books ", "book ", "recommendation ", "recommendations ")):
         return None
     return cleaned
 
@@ -166,12 +125,9 @@ def _extract_book_title(text: str) -> Optional[str]:
     patterns = [
         r'"([^"]{2,120})"',
         r"'([^']{2,120})'",
-        r"\bshow me\s+([a-z0-9][a-z0-9\s:&,\-']{2,120})",
         r"\b(?:is there\s+(?:a|any)\s+)?(?:book|title|textbook)\s+(?:called|named)\s+([a-z0-9][a-z0-9\s:&,\-']{2,120})",
         r"\b(?:book|title|textbook)\s+(?:called\s+)?([a-z0-9][a-z0-9\s:&,\-']{2,120})",
         r"\b(?:find|search(?:\s+catalog)?|look\s*up|lookup)\s+(?:for\s+)?([a-z0-9][a-z0-9\s:&,\-']{2,120})",
-        r"\b(?:is|was|were)\s+([a-z0-9][a-z0-9\s:&,\-']{2,120})\s+(?:available|in stock|on shelf)\b",
-        r"\bcan i borrow\s+([a-z0-9][a-z0-9\s:&,\-']{2,120})",
         r"\bdo\s+you\s+have\s+([a-z0-9][a-z0-9\s:&,\-']{2,120})",
         r"\b(?:need|want)\s+([a-z0-9][a-z0-9\s:&,\-']{2,120})\s+(?:textbook|book)\s+recommendations?\b",
     ]

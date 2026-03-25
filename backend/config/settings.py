@@ -249,7 +249,6 @@ CHATBOT_LLM_TIMEOUT_SECONDS = float(os.getenv("CHATBOT_LLM_TIMEOUT_SECONDS", "8"
 CHATBOT_LLM_MAX_OUTPUT_TOKENS = int(os.getenv("CHATBOT_LLM_MAX_OUTPUT_TOKENS", "220"))
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL", "https://api.openai.com")
-LMS_FRONTEND_BASE_URL = os.getenv("LMS_FRONTEND_BASE_URL", "http://127.0.0.1:5500").rstrip("/")
 
 # Production security controls
 if _env_bool("DJANGO_USE_X_FORWARDED_PROTO", default=not DEBUG):

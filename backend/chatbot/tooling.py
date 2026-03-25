@@ -63,48 +63,6 @@ TOOL_DEFINITIONS: List[Dict[str, Any]] = [
     },
     {
         "type": "function",
-        "name": "search_events",
-        "description": "Search LMS events and workshops by topic/date and return matching items.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "query": {"type": "string"},
-            },
-            "required": [],
-            "additionalProperties": False,
-        },
-        "strict": True,
-    },
-    {
-        "type": "function",
-        "name": "search_news",
-        "description": "Search LMS news and announcements and return matching items.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "query": {"type": "string"},
-            },
-            "required": [],
-            "additionalProperties": False,
-        },
-        "strict": True,
-    },
-    {
-        "type": "function",
-        "name": "search_videos",
-        "description": "Search LMS learning videos and tutorials and return matching items.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "query": {"type": "string"},
-            },
-            "required": [],
-            "additionalProperties": False,
-        },
-        "strict": True,
-    },
-    {
-        "type": "function",
         "name": "renew_loan",
         "description": "Renew a loan by loan id for the authenticated user.",
         "parameters": {
@@ -193,9 +151,6 @@ INTENT_TO_TOOL = {
     "check_availability_stock": "check_availability",
     "recommendation_request": "recommendation_request",
     "book_info_request": "book_info_request",
-    "search_events": "search_events",
-    "search_news": "search_news",
-    "search_videos": "search_videos",
     "renewal_request": "renew_loan",
     "account_status": "account_status",
     "help_faq": "help_faq",
@@ -209,9 +164,6 @@ ACTION_INTENTS = {
     "check_availability_stock",
     "recommendation_request",
     "book_info_request",
-    "search_events",
-    "search_news",
-    "search_videos",
     "renewal_request",
     "account_status",
 }
@@ -221,9 +173,6 @@ ACTION_TOOLS = {
     "check_availability",
     "recommendation_request",
     "book_info_request",
-    "search_events",
-    "search_news",
-    "search_videos",
     "renew_loan",
     "account_status",
 }
@@ -238,7 +187,7 @@ def _is_multi_intent_text(text: str) -> bool:
         return False
     actionable = re.compile(
         r"\b(recommend|suggest|find|search|show me|do you have|is .* available|what should i read|"
-        r"renew|account status|latest arrivals?|new additions?|events?|news|announcements?|videos?)\b"
+        r"renew|account status|latest arrivals?|new additions?)\b"
     )
     segments = [segment.strip() for segment in re.split(r"[?.!]+", normalized) if segment.strip()]
     actionable_segments = [segment for segment in segments if actionable.search(segment)]
@@ -312,8 +261,7 @@ def _missing_from_errors(errors: List[str]) -> List[str]:
     return missing
 
 
-def _args_for_tool(name: str, *, entities: Dict[str, Any], text: str, context: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    context = context or {}
+def _args_for_tool(name: str, *, entities: Dict[str, Any], text: str) -> Dict[str, Any]:
     book_title = str(entities.get("bookTitle") or "").strip()
     topic = str(entities.get("topic") or "").strip()
     query_text = str(text or "").strip()
@@ -332,23 +280,10 @@ def _args_for_tool(name: str, *, entities: Dict[str, Any], text: str, context: O
         if topic:
             return {"query": f"{topic} books"}
         return {}
-    if name in {"search_events", "search_news", "search_videos"}:
-        if query_text:
-            return {"query": query_text}
-        return {}
     if name == "book_info_request":
         return {"book_title": book_title} if book_title else {}
     if name == "renew_loan":
         loan_id = entities.get("loanId")
-        if not isinstance(loan_id, int):
-            if str(context.get("lastActionName") or "") in {"account_status", "renew_loan"}:
-                fallback_loan_id = context.get("lastSelectedLoanId")
-                if isinstance(fallback_loan_id, int):
-                    loan_id = fallback_loan_id
-                else:
-                    loan_ids = [item for item in (context.get("lastLoanIds") or []) if isinstance(item, int)]
-                    if len(loan_ids) == 1:
-                        loan_id = loan_ids[0]
         if isinstance(loan_id, int):
             return {"loan_id": loan_id}
         return {}
@@ -362,6 +297,7 @@ def plan_tool_call(
     text: str,
     context: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
+    del context  # reserved for future policy expansion
     policy = "required_action_tool" if intent in ACTION_INTENTS else "auto"
     name = INTENT_TO_TOOL.get(intent, "clarify_request")
     policy_enforced = False
@@ -372,7 +308,7 @@ def plan_tool_call(
         policy_enforced = True
         policy_notes.append("Intent required an action tool; fallback tool blocked.")
 
-    arguments = _args_for_tool(name, entities=entities, text=text, context=context)
+    arguments = _args_for_tool(name, entities=entities, text=text)
     if name == "clarify_request" and not arguments and _is_multi_intent_text(text):
         arguments = {
             "missing": ["single_request"],
