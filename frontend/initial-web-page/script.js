@@ -781,6 +781,113 @@
     }
   }
 
+  function escapeHtml(value) {
+    return String(value || "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll("\"", "&quot;");
+  }
+
+  function renderDashboardEvents(items) {
+    const panel = document.getElementById("dashboardEventsPanel");
+    if (!panel) return;
+
+    const events = Array.isArray(items) ? items.slice(0, 3) : [];
+    if (events.length === 0) {
+      panel.innerHTML = `<div class="text-body-secondary small">No upcoming events available.</div>`;
+      return;
+    }
+
+    panel.innerHTML = events.map((event) => {
+      const dateLabel = event.date ? new Date(event.date).toLocaleDateString() : "TBA";
+      const meta = [dateLabel, event.location].filter(Boolean).map(escapeHtml).join(" | ");
+      const badge = event.date
+        ? escapeHtml(new Date(event.date).toLocaleDateString(undefined, { month: "short", day: "numeric" }))
+        : "TBA";
+      return `
+        <div class="d-flex justify-content-between align-items-start ${events.indexOf(event) < events.length - 1 ? "mb-3" : ""}">
+          <div class="flex-grow-1 me-3">
+            <div class="fw-semibold">${escapeHtml(event.title || "Untitled Event")}</div>
+            <div class="text-body-secondary small">${meta || "Details coming soon"}</div>
+          </div>
+          <span class="badge text-bg-primary">${badge}</span>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function renderDashboardNews(items) {
+    const panel = document.getElementById("dashboardNewsPanel");
+    if (!panel) return;
+
+    const news = Array.isArray(items) ? items.slice(0, 3) : [];
+    if (news.length === 0) {
+      panel.innerHTML = `<div class="text-body-secondary small">No news updates available.</div>`;
+      return;
+    }
+
+    panel.innerHTML = news.map((item, index) => {
+      const published = item.publishedAt ? new Date(item.publishedAt).toLocaleDateString() : "Recently posted";
+      const divider = index < news.length - 1 ? "<hr />" : "";
+      return `
+        <div class="${index < news.length - 1 ? "mb-3" : ""}">
+          <div class="fw-semibold">${escapeHtml(item.title || "Untitled News")}</div>
+          <div class="text-body-secondary small">${escapeHtml(item.summary || "No summary available.")}</div>
+          <div class="text-body-secondary small mt-1"><i class="bi bi-clock me-1"></i>${escapeHtml(published)}</div>
+        </div>
+        ${divider}
+      `;
+    }).join("");
+  }
+
+  function renderDashboardBooks(items) {
+    const panel = document.getElementById("dashboardBooksPanel");
+    if (!panel) return;
+
+    const books = Array.isArray(items) ? items.slice(0, 3) : [];
+    if (books.length === 0) {
+      panel.innerHTML = `<div class="text-body-secondary small">No new books available.</div>`;
+      return;
+    }
+
+    panel.innerHTML = books.map((item) => {
+      const book = item.book || item;
+      const meta = [book.genre || book.format, book.author].filter(Boolean).map(escapeHtml).join(" | ");
+      return `
+        <div class="d-flex align-items-start gap-3 ${books.indexOf(item) < books.length - 1 ? "mb-3" : ""}">
+          <div class="icon-box bg-primary-subtle text-primary flex-shrink-0" style="width:44px;height:44px;border-radius:10px;">
+            <i class="bi bi-book"></i>
+          </div>
+          <div class="flex-grow-1">
+            <div class="fw-semibold">${escapeHtml(book.title || "Untitled")}</div>
+            <div class="text-body-secondary small">${meta || "Catalog item"}</div>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  async function loadStudentDashboardContent() {
+    try {
+      const [eventsRes, booksRes] = await Promise.all([
+        client.apiFetch("/api/events-news/", { method: "GET" }),
+        client.apiFetch("/api/v1/catalog/feeds/new-arrivals/", { method: "GET" }),
+      ]);
+
+      const eventsPayload = eventsRes.ok ? await eventsRes.json().catch(() => ({})) : {};
+      const booksPayload = booksRes.ok ? await booksRes.json().catch(() => ({})) : {};
+
+      renderDashboardEvents(eventsPayload.upcomingEvents || []);
+      renderDashboardNews(eventsPayload.news || []);
+      renderDashboardBooks(booksPayload.results || []);
+    } catch (_err) {
+      renderDashboardEvents([]);
+      renderDashboardNews([]);
+      renderDashboardBooks([]);
+    }
+  }
+
   function renderStudentDashboard(data, profile) {
     const profileName = document.getElementById("profileName");
     const profileEmail = document.getElementById("profileEmail");
@@ -952,6 +1059,7 @@
 
     const data = await res.json().catch(() => ({}));
     renderStudentDashboard(data, profile);
+    await loadStudentDashboardContent();
     bindDashboardSearch();
   }
 
