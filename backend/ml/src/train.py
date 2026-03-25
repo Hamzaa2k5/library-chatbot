@@ -4,6 +4,7 @@ from pathlib import Path
 
 import joblib
 import pandas as pd
+import sklearn
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, f1_score
@@ -71,6 +72,7 @@ def main():
 
     metadata = {
         "model_version": MODEL_VERSION,
+        "sklearn_version": sklearn.__version__,
         "trained_at_utc": datetime.now(timezone.utc).isoformat(),
         "train_rows": int(len(train_df)),
         "val_rows": int(len(val_df)),
