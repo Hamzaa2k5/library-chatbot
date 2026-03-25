@@ -5,44 +5,60 @@
   <title>Admin Login | LibManage</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link href="vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+  <link href="vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="app-theme.css" rel="stylesheet">
 </head>
 
 <body class="bg-body">
-<div class="container py-5">
-  <div class="row justify-content-center">
-    <div class="col-md-6">
+<div class="auth-bg">
+  <div class="auth-card">
 
-      <div class="d-flex justify-content-between align-items-center mb-3">
-        <a href="login.html" class="text-decoration-none">&lt; Back</a>
-        <button id="themeToggle" class="btn btn-outline-secondary btn-sm" type="button">
-          <span id="themeIcon">moon</span>
-        </button>
+    <a href="index.html" class="auth-brand">
+      <span class="brand-icon"><i class="bi bi-book-half"></i></span>
+      <span class="brand-name">LibManage</span>
+    </a>
+
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <div>
+        <h1 class="h4 fw-bold mb-1">Admin Sign In</h1>
+        <p class="text-body-secondary small mb-0">Sign in with admin credentials to access the dashboard.</p>
+      </div>
+      <button id="themeToggle" class="btn btn-outline-secondary btn-sm" type="button" aria-label="Toggle light/dark theme">
+        <i id="themeIcon" class="bi bi-moon-fill"></i>
+      </button>
+    </div>
+
+    <div class="alert alert-warning py-2 px-3 mb-3 small d-flex align-items-center gap-2">
+      <i class="bi bi-shield-exclamation"></i>
+      Restricted access. Admin credentials only.
+    </div>
+
+    <div id="adminLoginAlert" class="alert d-none"></div>
+
+    <form id="adminLoginForm" novalidate>
+      <div class="mb-3">
+        <label class="visually-hidden" for="adminEmail">Admin Username or Email</label>
+        <input id="adminEmail" type="text" class="form-control" placeholder="Admin Username or Email" required>
+      </div>
+      <div class="mb-3">
+        <label class="visually-hidden" for="adminPassword">Admin Password</label>
+        <input id="adminPassword" type="password" class="form-control" placeholder="Admin Password" required minlength="6">
       </div>
 
-      <h2 class="mb-1">Admin Login</h2>
-      <p class="text-muted mb-3">Sign in with admin credentials to access the dashboard.</p>
+      <button class="btn btn-primary w-100" type="submit">
+        <i class="bi bi-shield-lock me-1"></i> Login as Admin
+      </button>
+    </form>
 
-      <div id="adminLoginAlert" class="alert d-none"></div>
+    <p class="text-center text-body-secondary small mt-4 mb-0">
+      Not an admin? <a href="login.html" class="fw-semibold">Go to user login</a>
+    </p>
 
-      <form id="adminLoginForm" novalidate>
-        <input id="adminEmail" type="text" class="form-control mb-2" placeholder="Admin Username or Email" required>
-        <input id="adminPassword" type="password" class="form-control mb-2" placeholder="Admin Password" required minlength="6">
-
-        <button class="btn btn-dark w-100" type="submit">
-          Login as Admin
-        </button>
-      </form>
-
-      <p class="text-center mt-3">
-        Not an admin? <a href="login.html">Go to user login</a>
-      </p>
-
-    </div>
   </div>
 </div>
 
 <script src="config.js"></script>
-  <script src="app-client.js"></script>
-  <script src="script.js"></script>
+<script src="app-client.js"></script>
+<script src="script.js"></script>
 </body>
 </html>

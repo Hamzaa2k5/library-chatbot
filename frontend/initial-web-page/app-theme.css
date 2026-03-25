@@ -1,3 +1,20 @@
+/* ============================================
+   GOOGLE FONT — Figtree
+   Clean, contemporary, institutional character.
+   ============================================ */
+@import url('https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap');
+
+body,
+button,
+input,
+select,
+textarea {
+  font-family: 'Figtree', var(--bs-font-sans-serif);
+}
+
+/* ============================================
+   PALETTE VARIABLES
+   ============================================ */
 :root,
 html[data-app-palette="default"] {
   --app-primary: #0d6efd;
@@ -47,6 +64,9 @@ html[data-app-palette="slate"] {
   --app-primary-subtle: rgba(71, 85, 105, 0.16);
 }
 
+/* ============================================
+   BOOTSTRAP OVERRIDES — wire palette to BS vars
+   ============================================ */
 html {
   --bs-primary: var(--app-primary);
   --bs-primary-rgb: var(--app-primary-rgb);
@@ -90,14 +110,9 @@ html {
   background-color: var(--app-primary-subtle) !important;
 }
 
-.theme-swatch {
-  width: 20px;
-  height: 20px;
-  border-radius: 999px;
-  border: 1px solid rgba(0, 0, 0, 0.12);
-  display: inline-block;
-}
-
+/* ============================================
+   FOCUS RINGS — consistent across all elements
+   ============================================ */
 :focus-visible {
   outline: 2px solid rgba(var(--app-primary-rgb), 0.9);
   outline-offset: 2px;
@@ -109,4 +124,202 @@ html {
 .list-group-item:focus-visible,
 a:focus-visible {
   box-shadow: 0 0 0 0.25rem rgba(var(--app-primary-rgb), 0.25) !important;
+}
+
+/* ============================================
+   BRAND ICON — canonical class used on all pages
+   ============================================ */
+.brand-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 1rem;
+  background: rgba(var(--app-primary-rgb), 0.12);
+  border: 1px solid rgba(var(--app-primary-rgb), 0.22);
+  color: var(--app-primary);
+}
+
+/* ============================================
+   ICON BOX — stat card icons (replaces Tailwind w-12 h-12)
+   ============================================ */
+.icon-box {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 1.1rem;
+}
+
+/* ============================================
+   PAGE HERO BADGE — replaces Tailwind pill badges
+   ============================================ */
+.page-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--app-primary-rgb), 0.2);
+  background: rgba(var(--app-primary-rgb), 0.08);
+  color: var(--app-primary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+/* ============================================
+   APP PAGE WRAPPER — replaces Tailwind bg-gradient div
+   ============================================ */
+.app-page-bg {
+  min-height: 100vh;
+}
+
+/* ============================================
+   SIDEBAR NAV — refined active/hover states
+   Apply .sidebar-nav to the .list-group container
+   ============================================ */
+.sidebar-nav .list-group-item {
+  border: none;
+  border-radius: 8px !important;
+  margin-bottom: 2px;
+  padding: 0.52rem 0.85rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--bs-body-color);
+  transition: background 0.15s ease, color 0.15s ease;
+  border-left: 3px solid transparent !important;
+}
+
+.sidebar-nav .list-group-item:hover:not(.active) {
+  background: rgba(var(--app-primary-rgb), 0.06) !important;
+  color: var(--app-primary) !important;
+}
+
+.sidebar-nav .list-group-item.active {
+  background: rgba(var(--app-primary-rgb), 0.1) !important;
+  color: var(--app-primary) !important;
+  font-weight: 600;
+  border-left-color: var(--app-primary) !important;
+  box-shadow: none;
+}
+
+/* ============================================
+   AUTH PAGE LAYOUT
+   ============================================ */
+.auth-bg {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+  background:
+    radial-gradient(ellipse 80% 60% at 10% 0%, rgba(var(--app-primary-rgb), 0.07), transparent),
+    radial-gradient(ellipse 60% 40% at 90% 100%, rgba(var(--app-primary-rgb), 0.05), transparent),
+    var(--bs-body-bg);
+}
+
+.auth-card {
+  background: var(--bs-body-bg);
+  border: 1px solid var(--bs-border-color);
+  border-radius: 1.25rem;
+  padding: 2.25rem 2.5rem;
+  width: 100%;
+  max-width: 440px;
+  box-shadow: 0 4px 32px rgba(0, 0, 0, 0.07), 0 1px 4px rgba(0, 0, 0, 0.04);
+}
+
+[data-bs-theme="dark"] .auth-card {
+  box-shadow: 0 4px 32px rgba(0, 0, 0, 0.28);
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 2rem;
+  justify-content: center;
+  text-decoration: none;
+  color: var(--bs-body-color);
+}
+
+.auth-brand:hover {
+  color: var(--app-primary);
+}
+
+.auth-brand .brand-name {
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* ============================================
+   TABLE REFINEMENTS
+   ============================================ */
+.table thead th {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--bs-secondary-color);
+  padding-top: 0.875rem;
+  padding-bottom: 0.875rem;
+}
+
+.table tbody td {
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+  vertical-align: middle;
+}
+
+.table-hover tbody tr:hover td {
+  background-color: rgba(var(--app-primary-rgb), 0.04);
+}
+
+/* ============================================
+   CARD DEFAULTS — consistent radius/header
+   ============================================ */
+.card {
+  border-radius: 0.75rem;
+}
+
+.card-header {
+  font-weight: 600;
+  padding: 0.875rem 1.25rem;
+}
+
+/* ============================================
+   NAVBAR
+   ============================================ */
+.navbar {
+  padding-top: 0.65rem;
+  padding-bottom: 0.65rem;
+}
+
+/* ============================================
+   THEME SWATCH — palette picker circles
+   ============================================ */
+.theme-swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  display: inline-block;
+}
+
+/* ============================================
+   STAT VALUE — dashboard metric numbers
+   ============================================ */
+.stat-value {
+  font-size: 1.85rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
 }

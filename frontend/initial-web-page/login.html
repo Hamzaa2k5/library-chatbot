@@ -5,47 +5,59 @@
   <title>Login | LibManage</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link href="vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+  <link href="vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="app-theme.css" rel="stylesheet">
 </head>
 
 <body class="bg-body">
-<div class="container py-5">
-  <div class="row justify-content-center">
-    <div class="col-md-6">
+<div class="auth-bg">
+  <div class="auth-card">
 
-      <div class="d-flex justify-content-between align-items-center mb-3">
-        <a href="index.html" class="text-decoration-none">&lt; Back</a>
-        <button id="themeToggle" class="btn btn-outline-secondary btn-sm" type="button">
-          <span id="themeIcon">moon</span>
-        </button>
+    <a href="index.html" class="auth-brand">
+      <span class="brand-icon"><i class="bi bi-book-half"></i></span>
+      <span class="brand-name">LibManage</span>
+    </a>
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <div>
+        <h1 class="h4 fw-bold mb-1">Sign in</h1>
+        <p class="text-body-secondary small mb-0">Welcome back to your library account.</p>
+      </div>
+      <button id="themeToggle" class="btn btn-outline-secondary btn-sm" type="button" aria-label="Toggle light/dark theme">
+        <i id="themeIcon" class="bi bi-moon-fill"></i>
+      </button>
+    </div>
+
+    <div id="loginAlert" class="alert d-none"></div>
+
+    <form id="loginForm" novalidate>
+      <div class="mb-3">
+        <label class="visually-hidden" for="loginEmail">Username or Email</label>
+        <input id="loginEmail" type="text" class="form-control" placeholder="Username or Email" required>
+      </div>
+      <div class="mb-3">
+        <label class="visually-hidden" for="loginPassword">Password</label>
+        <input id="loginPassword" type="password" class="form-control" placeholder="Password" required minlength="6">
       </div>
 
-      <h2 class="mb-3">Login</h2>
+      <button class="btn btn-primary w-100 mb-3" type="submit">
+        <i class="bi bi-box-arrow-in-right me-1"></i> Sign In
+      </button>
 
-      <div id="loginAlert" class="alert d-none"></div>
+      <a href="admin-login.html" class="btn btn-outline-secondary w-100">
+        <i class="bi bi-shield-lock me-1"></i> Admin Login
+      </a>
+    </form>
 
-      <form id="loginForm" novalidate>
-        <input id="loginEmail" type="text" class="form-control mb-2" placeholder="Username or Email" required>
-        <input id="loginPassword" type="password" class="form-control mb-2" placeholder="Password" required minlength="6">
+    <p class="text-center text-body-secondary small mt-4 mb-0">
+      No account? <a href="signup.html" class="fw-semibold">Sign up</a>
+    </p>
 
-        <button class="btn btn-primary w-100 mb-2" type="submit">
-          Login
-        </button>
-
-        <a href="admin-login.html" class="btn btn-outline-dark w-100">
-          Admin Login
-        </a>
-      </form>
-
-      <p class="text-center mt-3">
-        No account? <a href="signup.html">Sign up</a>
-      </p>
-
-    </div>
   </div>
 </div>
 
 <script src="config.js"></script>
-  <script src="app-client.js"></script>
-  <script src="script.js"></script>
+<script src="app-client.js"></script>
+<script src="script.js"></script>
 </body>
 </html>
