@@ -111,6 +111,53 @@ def route_intent_bucket(
             "reason": "hours_help",
         }
 
+    if re.search(
+        r"\b(event|events|workshop|workshops|session|sessions|orientation|coming up|happening)\b",
+        normalized,
+    ):
+        return {
+            "bucket": "content",
+            "intent": "search_events",
+            "confidence": 0.88,
+            "reason": "event_content_pattern",
+        }
+
+    if re.search(
+        r"\b(news|announcement|announcements|update|updates|headline|headlines)\b",
+        normalized,
+    ):
+        return {
+            "bucket": "content",
+            "intent": "search_news",
+            "confidence": 0.88,
+            "reason": "news_content_pattern",
+        }
+
+    if re.search(
+        r"\b(video|videos|tutorial|tutorials|watch|recording|recordings)\b",
+        normalized,
+    ):
+        return {
+            "bucket": "content",
+            "intent": "search_videos",
+            "confidence": 0.88,
+            "reason": "video_content_pattern",
+        }
+
+    if re.fullmatch(
+        r"(show me more|show me a book|what else|anything else|any suggestions|"
+        r"what do you recommend|recommend something|can you suggest one|"
+        r"i need something to read|i need a book|find me something|find something good|"
+        r"show me another|any available one|a book maybe|book for me|can you find one)",
+        compact,
+    ):
+        return {
+            "bucket": "unknown",
+            "intent": "fallback",
+            "confidence": 0.72,
+            "reason": "generic_vague_prompt",
+        }
+
     if re.fullmatch(r"(renew|renewal|renewals)", compact):
         return {
             "bucket": "help",
@@ -145,6 +192,7 @@ def route_intent_bucket(
     if re.search(
         r"\b(account status|my account|my loans?|loans? on my account|any loans on my account|"
         r"are there any loans|my fines?|what do i owe|due dates?|loan status|fines status|"
+        r"do i have any fines|do i owe anything|fines? on my account|"
         r"what books have i (?:currently )?(?:taken|borrowed)|what have i borrowed|"
         r"books? i (?:have )?(?:currently )?(?:taken|borrowed)|my borrowed books)\b",
         normalized,
