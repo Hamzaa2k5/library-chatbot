@@ -11,23 +11,21 @@
   <link href="vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet" />
   <link href="app-theme.css" rel="stylesheet" />
 
-  <!-- Tailwind (CDN for quick prototype) -->
-  <script src="vendor/tailwind/tailwindcss-cdn.js"></script>
 </head>
 
 <body class="bg-body" id="userDashboardPage">
-  <div class="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-50 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900">
+  <div class="app-page-bg">
 
     <!-- TOP NAV -->
     <nav class="navbar navbar-expand-lg bg-body border-bottom sticky-top">
       <div class="container-fluid px-3">
 
-        <button class="btn btn-outline-secondary d-lg-none me-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar">
+        <button class="btn btn-outline-secondary d-lg-none me-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar" aria-label="Open navigation menu">
           <i class="bi bi-list"></i>
         </button>
 
         <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="index.html">
-          <span class="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-primary/20 bg-primary/10 text-primary">
+          <span class="brand-icon">
             <i class="bi bi-book-half"></i>
           </span>
           <span>LibManage</span>
@@ -65,13 +63,13 @@
     </nav>
 
     <!-- MOBILE SIDEBAR -->
-    <div class="offcanvas offcanvas-start" tabindex="-1" id="mobileSidebar">
+    <div class="offcanvas offcanvas-start" tabindex="-1" id="mobileSidebar" aria-labelledby="mobileSidebarLabel">
       <div class="offcanvas-header">
-        <h5 class="offcanvas-title fw-bold">Menu</h5>
+        <h5 class="offcanvas-title fw-bold" id="mobileSidebarLabel">Menu</h5>
         <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
       </div>
       <div class="offcanvas-body">
-        <div class="list-group">
+        <div class="list-group sidebar-nav">
           <a class="list-group-item list-group-item-action active" aria-current="page" href="user-dashboard.html"><i class="bi bi-speedometer2 me-2"></i>Dashboard</a>
           <a class="list-group-item list-group-item-action" href="events.html"><i class="bi bi-calendar-event me-2"></i>Events</a>
           <a class="list-group-item list-group-item-action" href="news.html"><i class="bi bi-newspaper me-2"></i>News</a>
@@ -92,7 +90,7 @@
           <div class="p-3">
             <div class="text-body-secondary small mb-2">Student</div>
 
-            <div class="list-group">
+            <div class="list-group sidebar-nav">
               <a class="list-group-item list-group-item-action active" aria-current="page" href="user-dashboard.html"><i class="bi bi-speedometer2 me-2"></i>Dashboard</a>
               <a class="list-group-item list-group-item-action" href="events.html"><i class="bi bi-calendar-event me-2"></i>Events</a>
               <a class="list-group-item list-group-item-action" href="news.html"><i class="bi bi-newspaper me-2"></i>News</a>
@@ -120,7 +118,7 @@
             <div class="rounded-4 border bg-body p-4 shadow-sm mb-4">
               <div class="d-flex flex-column flex-lg-row justify-content-between align-items-start align-items-lg-center gap-3">
                 <div>
-                  <div class="inline-flex items-center gap-2 px-3 py-2 rounded-full border border-primary/20 bg-primary/10 text-primary text-sm fw-semibold">
+                  <div class="page-hero-badge">
                     <i class="bi bi-stars"></i>
                     Student Dashboard
                   </div>
@@ -149,13 +147,13 @@
             <section class="mb-4">
               <div class="row g-3">
                 <div class="col-12 col-md-6 col-xl-3">
-                  <div class="rounded-4 border bg-body p-4 shadow-sm hover:shadow-md transition">
+                  <div class="rounded-4 border bg-body p-4 shadow-sm">
                     <div class="d-flex align-items-center justify-content-between">
                       <div>
                         <div class="text-body-secondary small">Books Borrowed</div>
                         <div class="fs-3 fw-bold" id="statLoans">0</div>
                       </div>
-                      <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl border border-primary/20 bg-primary/10 text-primary">
+                      <div class="icon-box bg-primary-subtle text-primary">
                         <i class="bi bi-book"></i>
                       </div>
                     </div>
@@ -164,13 +162,13 @@
                 </div>
 
                 <div class="col-12 col-md-6 col-xl-3">
-                  <div class="rounded-4 border bg-body p-4 shadow-sm hover:shadow-md transition">
+                  <div class="rounded-4 border bg-body p-4 shadow-sm">
                     <div class="d-flex align-items-center justify-content-between">
                       <div>
                         <div class="text-body-secondary small">Due Soon</div>
                         <div class="fs-3 fw-bold" id="statHolds">0</div>
                       </div>
-                      <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl border border-warning/20 bg-warning/10 text-warning">
+                      <div class="icon-box bg-warning-subtle text-warning">
                         <i class="bi bi-calendar-check"></i>
                       </div>
                     </div>
@@ -179,13 +177,13 @@
                 </div>
 
                 <div class="col-12 col-md-6 col-xl-3">
-                  <div class="rounded-4 border bg-body p-4 shadow-sm hover:shadow-md transition">
+                  <div class="rounded-4 border bg-body p-4 shadow-sm">
                     <div class="d-flex align-items-center justify-content-between">
                       <div>
                         <div class="text-body-secondary small">Announcements</div>
                         <div class="fs-3 fw-bold" id="statFines">0</div>
                       </div>
-                      <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl border border-success/20 bg-success/10 text-success">
+                      <div class="icon-box bg-success-subtle text-success">
                         <i class="bi bi-megaphone"></i>
                       </div>
                     </div>
@@ -194,13 +192,13 @@
                 </div>
 
                 <div class="col-12 col-md-6 col-xl-3">
-                  <div class="rounded-4 border bg-body p-4 shadow-sm hover:shadow-md transition">
+                  <div class="rounded-4 border bg-body p-4 shadow-sm">
                     <div class="d-flex align-items-center justify-content-between">
                       <div>
                         <div class="text-body-secondary small">New Arrivals</div>
                         <div class="fs-3 fw-bold">12</div>
                       </div>
-                      <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl border border-info/20 bg-info/10 text-info">
+                      <div class="icon-box bg-info-subtle text-info">
                         <i class="bi bi-stars"></i>
                       </div>
                     </div>
@@ -219,29 +217,29 @@
                     <div class="fw-semibold"><i class="bi bi-calendar-event me-2 text-primary"></i>Upcoming Events</div>
                     <a href="events.html" class="btn btn-sm btn-outline-secondary">View</a>
                   </div>
-                  <div class="p-3 p-md-4">
-                    <div class="d-flex justify-content-between align-items-start mb-3">
-                      <div>
-                        <div class="fw-semibold">Study Skills Workshop</div>
-                        <div class="text-body-secondary small">Library Room A | 3:00 PM</div>
+                  <div class="p-3 p-md-4" id="dashboardEventsPanel">
+                    <div aria-label="Loading events" aria-busy="true">
+                      <div class="d-flex justify-content-between align-items-start mb-3">
+                        <div class="flex-grow-1 me-3">
+                          <p class="placeholder-glow mb-1"><span class="placeholder col-8 rounded"></span></p>
+                          <p class="placeholder-glow mb-0"><span class="placeholder col-5 rounded" style="height:0.65rem;"></span></p>
+                        </div>
+                        <span class="placeholder col-2 rounded"></span>
                       </div>
-                      <span class="badge text-bg-primary">Today</span>
-                    </div>
-
-                    <div class="d-flex justify-content-between align-items-start mb-3">
-                      <div>
-                        <div class="fw-semibold">Research Database Tour</div>
-                        <div class="text-body-secondary small">Online Session | 1:00 PM</div>
+                      <div class="d-flex justify-content-between align-items-start mb-3">
+                        <div class="flex-grow-1 me-3">
+                          <p class="placeholder-glow mb-1"><span class="placeholder col-7 rounded"></span></p>
+                          <p class="placeholder-glow mb-0"><span class="placeholder col-4 rounded" style="height:0.65rem;"></span></p>
+                        </div>
+                        <span class="placeholder col-2 rounded"></span>
                       </div>
-                      <span class="badge text-bg-secondary">Tomorrow</span>
-                    </div>
-
-                    <div class="d-flex justify-content-between align-items-start">
-                      <div>
-                        <div class="fw-semibold">Quiet Hour (Extended)</div>
-                        <div class="text-body-secondary small">All Floors | Evening</div>
+                      <div class="d-flex justify-content-between align-items-start">
+                        <div class="flex-grow-1 me-3">
+                          <p class="placeholder-glow mb-1"><span class="placeholder col-9 rounded"></span></p>
+                          <p class="placeholder-glow mb-0"><span class="placeholder col-5 rounded" style="height:0.65rem;"></span></p>
+                        </div>
+                        <span class="placeholder col-2 rounded"></span>
                       </div>
-                      <span class="badge text-bg-success">This week</span>
                     </div>
                   </div>
                 </div>
@@ -254,23 +252,25 @@
                     <div class="fw-semibold"><i class="bi bi-newspaper me-2 text-primary"></i>Library News</div>
                     <a href="news.html" class="btn btn-sm btn-outline-secondary">All</a>
                   </div>
-                  <div class="p-3 p-md-4">
-                    <div class="mb-3">
-                      <div class="fw-semibold">New database access available</div>
-                      <div class="text-body-secondary small">Explore academic journals with improved search tools.</div>
-                      <div class="text-body-secondary small mt-1"><i class="bi bi-clock me-1"></i>Posted recently</div>
-                    </div>
-                    <hr />
-                    <div class="mb-3">
-                      <div class="fw-semibold">Extended weekend hours</div>
-                      <div class="text-body-secondary small">More time for group work and quiet study.</div>
-                      <div class="text-body-secondary small mt-1"><i class="bi bi-clock me-1"></i>Posted recently</div>
-                    </div>
-                    <hr />
-                    <div>
-                      <div class="fw-semibold">Printing & scanning tips</div>
-                      <div class="text-body-secondary small">Quick guide for smoother printing during busy periods.</div>
-                      <div class="text-body-secondary small mt-1"><i class="bi bi-clock me-1"></i>Posted recently</div>
+                  <div class="p-3 p-md-4" id="dashboardNewsPanel">
+                    <div aria-label="Loading news" aria-busy="true">
+                      <div class="mb-3">
+                        <p class="placeholder-glow mb-1"><span class="placeholder col-9 rounded"></span></p>
+                        <p class="placeholder-glow mb-1"><span class="placeholder col-12 rounded" style="height:0.65rem;"></span></p>
+                        <p class="placeholder-glow mb-0"><span class="placeholder col-7 rounded" style="height:0.65rem;"></span></p>
+                      </div>
+                      <hr />
+                      <div class="mb-3">
+                        <p class="placeholder-glow mb-1"><span class="placeholder col-8 rounded"></span></p>
+                        <p class="placeholder-glow mb-1"><span class="placeholder col-11 rounded" style="height:0.65rem;"></span></p>
+                        <p class="placeholder-glow mb-0"><span class="placeholder col-6 rounded" style="height:0.65rem;"></span></p>
+                      </div>
+                      <hr />
+                      <div>
+                        <p class="placeholder-glow mb-1"><span class="placeholder col-10 rounded"></span></p>
+                        <p class="placeholder-glow mb-1"><span class="placeholder col-12 rounded" style="height:0.65rem;"></span></p>
+                        <p class="placeholder-glow mb-0"><span class="placeholder col-5 rounded" style="height:0.65rem;"></span></p>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -283,40 +283,30 @@
                     <div class="fw-semibold"><i class="bi bi-stars me-2 text-primary"></i>New Books</div>
                     <a href="collections.html" class="btn btn-sm btn-outline-secondary">Browse</a>
                   </div>
-                  <div class="p-3 p-md-4">
-                    <div class="d-flex align-items-start gap-3 mb-3">
-                      <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl border border-primary/20 bg-primary/10 text-primary">
-                        <i class="bi bi-book"></i>
+                  <div class="p-3 p-md-4" id="dashboardBooksPanel">
+                    <div aria-label="Loading new books" aria-busy="true">
+                      <div class="d-flex align-items-start gap-3 mb-3">
+                        <div class="icon-box bg-body-tertiary flex-shrink-0" style="width:44px;height:44px;border-radius:10px;"></div>
+                        <div class="flex-grow-1">
+                          <p class="placeholder-glow mb-1"><span class="placeholder col-8 rounded"></span></p>
+                          <p class="placeholder-glow mb-0"><span class="placeholder col-5 rounded" style="height:0.65rem;"></span></p>
+                        </div>
                       </div>
-                      <div class="flex-grow-1">
-                        <div class="fw-semibold">New Arrival Title</div>
-                        <div class="text-body-secondary small">Category | Author</div>
+                      <div class="d-flex align-items-start gap-3 mb-3">
+                        <div class="icon-box bg-body-tertiary flex-shrink-0" style="width:44px;height:44px;border-radius:10px;"></div>
+                        <div class="flex-grow-1">
+                          <p class="placeholder-glow mb-1"><span class="placeholder col-9 rounded"></span></p>
+                          <p class="placeholder-glow mb-0"><span class="placeholder col-4 rounded" style="height:0.65rem;"></span></p>
+                        </div>
                       </div>
-                      <button class="btn btn-sm btn-outline-primary">Save</button>
+                      <div class="d-flex align-items-start gap-3">
+                        <div class="icon-box bg-body-tertiary flex-shrink-0" style="width:44px;height:44px;border-radius:10px;"></div>
+                        <div class="flex-grow-1">
+                          <p class="placeholder-glow mb-1"><span class="placeholder col-7 rounded"></span></p>
+                          <p class="placeholder-glow mb-0"><span class="placeholder col-6 rounded" style="height:0.65rem;"></span></p>
+                        </div>
+                      </div>
                     </div>
-
-                    <div class="d-flex align-items-start gap-3 mb-3">
-                      <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl border border-primary/20 bg-primary/10 text-primary">
-                        <i class="bi bi-book"></i>
-                      </div>
-                      <div class="flex-grow-1">
-                        <div class="fw-semibold">New Arrival Title</div>
-                        <div class="text-body-secondary small">Category | Author</div>
-                      </div>
-                      <button class="btn btn-sm btn-outline-primary">Save</button>
-                    </div>
-
-                    <div class="d-flex align-items-start gap-3">
-                      <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl border border-primary/20 bg-primary/10 text-primary">
-                        <i class="bi bi-book"></i>
-                      </div>
-                      <div class="flex-grow-1">
-                        <div class="fw-semibold">New Arrival Title</div>
-                        <div class="text-body-secondary small">Category | Author</div>
-                      </div>
-                      <button class="btn btn-sm btn-outline-primary">Save</button>
-                    </div>
-
                   </div>
                 </div>
               </div>
