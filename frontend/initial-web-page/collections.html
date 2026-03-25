@@ -412,9 +412,6 @@
 
   <nav class="navbar navbar-expand-lg sticky-top px-2 px-md-3">
     <div class="container-fluid">
-      <button class="btn btn-outline-light d-lg-none me-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar" aria-label="Open menu">
-        <i class="bi bi-list"></i>
-      </button>
 
       <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="index.html" style="color: var(--text-main);">
         <span class="brand-icon">
@@ -423,33 +420,50 @@
         <span>LibManage</span>
       </a>
 
-      <div class="d-flex align-items-center gap-2 ms-auto">
-        <div class="input-group top-search d-none d-md-flex">
-          <span class="input-group-text">
-            <i class="bi bi-search"></i>
-          </span>
-          <input id="topResourceSearch" type="search" class="form-control" placeholder="Search resources..." aria-label="Search resources" />
-        </div>
+      <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#collectionsNavbar" aria-controls="collectionsNavbar" aria-expanded="false" aria-label="Toggle navigation">
+        <span class="navbar-toggler-icon"></span>
+      </button>
 
-        <button class="btn theme-toggle-btn" id="themeToggle" type="button" aria-label="Toggle theme">
-          <i class="bi bi-moon-fill" id="themeIcon"></i>
-        </button>
+      <div class="collapse navbar-collapse" id="collectionsNavbar">
+        <ul class="navbar-nav mx-auto gap-1 py-2 py-lg-0">
+          <li class="nav-item"><a class="nav-link px-3" href="user-dashboard.html"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a></li>
+          <li class="nav-item"><a class="nav-link px-3" href="events.html"><i class="bi bi-calendar-event me-1"></i>Events</a></li>
+          <li class="nav-item"><a class="nav-link px-3" href="news.html"><i class="bi bi-newspaper me-1"></i>News</a></li>
+          <li class="nav-item"><a class="nav-link px-3 active" aria-current="page" href="collections.html"><i class="bi bi-stars me-1"></i>New Books</a></li>
+          <li class="nav-item"><a class="nav-link px-3" href="user-dashboard.html#loans"><i class="bi bi-bookmark-heart me-1"></i>My Loans</a></li>
+          <li class="nav-item"><a class="nav-link px-3" href="chatbot.html"><i class="bi bi-chat-dots me-1"></i>Chatbot</a></li>
+          <li class="nav-item"><a class="nav-link px-3" href="student-settings.html"><i class="bi bi-gear me-1"></i>Settings</a></li>
+        </ul>
 
-        <div class="dropdown">
-          <button class="btn btn-outline-light dropdown-toggle btn-sm" data-bs-toggle="dropdown" type="button" aria-label="Open profile menu">
-            <img data-nav-avatar class="rounded-circle d-none me-1" alt="Profile picture" style="width:24px;height:24px;object-fit:cover;" />
-            <i data-nav-avatar-fallback class="bi bi-person-circle me-1"></i>
-            <span class="d-none d-sm-inline">Student</span>
+        <div class="d-flex align-items-center gap-2">
+          <div class="input-group top-search d-none d-lg-flex">
+            <span class="input-group-text">
+              <i class="bi bi-search"></i>
+            </span>
+            <input id="topResourceSearch" type="search" class="form-control" placeholder="Search resources..." aria-label="Search resources" />
+          </div>
+
+          <button class="btn theme-toggle-btn" id="themeToggle" type="button" aria-label="Toggle theme">
+            <i class="bi bi-moon-fill" id="themeIcon"></i>
           </button>
-          <ul class="dropdown-menu dropdown-menu-end">
-            <li><a class="dropdown-item" href="user-dashboard.html"><i class="bi bi-person-badge me-2"></i>My Profile</a></li>
-            <li><a class="dropdown-item" href="student-settings.html#saved"><i class="bi bi-bookmark-star me-2"></i>Saved Items</a></li>
-            <li><a class="dropdown-item" href="student-settings.html"><i class="bi bi-gear me-2"></i>Settings/Edit Profile</a></li>
-            <li><hr class="dropdown-divider"></li>
-            <li><a class="dropdown-item text-danger d-none" id="logoutBtn" href="login.html"><i class="bi bi-box-arrow-right me-2"></i>Logout</a></li>
-          </ul>
+
+          <div class="dropdown">
+            <button class="btn btn-outline-light dropdown-toggle btn-sm" data-bs-toggle="dropdown" type="button" aria-label="Open profile menu">
+              <img data-nav-avatar class="rounded-circle d-none me-1" alt="Profile picture" style="width:24px;height:24px;object-fit:cover;" />
+              <i data-nav-avatar-fallback class="bi bi-person-circle me-1"></i>
+              <span class="d-none d-sm-inline">Student</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+              <li><a class="dropdown-item" href="user-dashboard.html"><i class="bi bi-person-badge me-2"></i>My Profile</a></li>
+              <li><a class="dropdown-item" href="student-settings.html#saved"><i class="bi bi-bookmark-star me-2"></i>Saved Items</a></li>
+              <li><a class="dropdown-item" href="student-settings.html"><i class="bi bi-gear me-2"></i>Settings/Edit Profile</a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><a class="dropdown-item text-danger d-none" id="logoutBtn" href="login.html"><i class="bi bi-box-arrow-right me-2"></i>Logout</a></li>
+            </ul>
+          </div>
         </div>
       </div>
+
     </div>
   </nav>
 
@@ -467,20 +481,6 @@
         <a class="list-group-item list-group-item-action" href="user-dashboard.html#loans"><i class="bi bi-bookmark-heart me-2"></i>My Loans</a>
         <a class="list-group-item list-group-item-action" href="chatbot.html"><i class="bi bi-chat-dots me-2"></i>Chatbot</a>
         <a class="list-group-item list-group-item-action" href="student-settings.html"><i class="bi bi-gear me-2"></i>Settings</a>
-      </div>
-    </div>
-  </div>
-
-  <div class="border-bottom d-none d-lg-block page-nav-strip">
-    <div class="container-fluid px-3 py-2">
-      <div class="d-flex flex-wrap gap-2 page-nav-links">
-        <a class="btn btn-sm" href="user-dashboard.html"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a>
-        <a class="btn btn-sm" href="events.html"><i class="bi bi-calendar-event me-1"></i>Events</a>
-        <a class="btn btn-sm" href="news.html"><i class="bi bi-newspaper me-1"></i>News</a>
-        <a class="btn btn-sm btn-primary" aria-current="page" href="collections.html"><i class="bi bi-stars me-1"></i>New Books</a>
-        <a class="btn btn-sm" href="user-dashboard.html#loans"><i class="bi bi-bookmark-heart me-1"></i>My Loans</a>
-        <a class="btn btn-sm" href="chatbot.html"><i class="bi bi-chat-dots me-1"></i>Chatbot</a>
-        <a class="btn btn-sm" href="student-settings.html"><i class="bi bi-gear me-1"></i>Settings</a>
       </div>
     </div>
   </div>

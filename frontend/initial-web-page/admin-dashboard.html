@@ -5,18 +5,23 @@
   <title>Admin Dashboard | LibManage</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link href="vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+  <link href="vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="app-theme.css" rel="stylesheet">
 </head>
 
 <body class="bg-body">
   <!-- Top Bar -->
   <nav class="navbar navbar-expand-lg border-bottom bg-body sticky-top">
     <div class="container">
-      <a class="navbar-brand fw-semibold" href="#">LibManage</a>
+      <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="#">
+        <span class="brand-icon"><i class="bi bi-book-half"></i></span>
+        <span>LibManage</span>
+      </a>
 
       <div class="d-flex align-items-center gap-2">
         <button id="themeToggle" class="btn btn-outline-secondary btn-sm" type="button"
           title="Toggle theme" aria-label="Toggle light/dark theme" aria-pressed="false">
-          <span id="themeIcon">🌙</span>
+          <i id="themeIcon" class="bi bi-moon-fill"></i>
         </button>
 
         <button id="adminLogoutBtn" class="btn btn-outline-danger btn-sm" type="button">Logout</button>
@@ -43,7 +48,7 @@
 
     <!-- Quick Stats -->
     <div class="row g-3 mb-4">
-      <div class="col-md-3">
+      <div class="col-6 col-md-3">
         <div class="card shadow-sm h-100">
           <div class="card-body">
             <div class="d-flex justify-content-between align-items-center">
@@ -51,13 +56,13 @@
                 <div class="text-muted small">Total Users</div>
                 <div class="fs-3 fw-semibold" id="statUsers">128</div>
               </div>
-              <div class="fs-3">👤</div>
+              <div class="fs-4 text-primary"><i class="bi bi-people"></i></div>
             </div>
           </div>
         </div>
       </div>
 
-      <div class="col-md-3">
+      <div class="col-6 col-md-3">
         <div class="card shadow-sm h-100">
           <div class="card-body">
             <div class="d-flex justify-content-between align-items-center">
@@ -65,13 +70,13 @@
                 <div class="text-muted small">Books</div>
                 <div class="fs-3 fw-semibold" id="statBooks">560</div>
               </div>
-              <div class="fs-3">📚</div>
+              <div class="fs-4 text-primary"><i class="bi bi-book"></i></div>
             </div>
           </div>
         </div>
       </div>
 
-      <div class="col-md-3">
+      <div class="col-6 col-md-3">
         <div class="card shadow-sm h-100">
           <div class="card-body">
             <div class="d-flex justify-content-between align-items-center">
@@ -79,13 +84,13 @@
                 <div class="text-muted small">Issued</div>
                 <div class="fs-3 fw-semibold" id="statIssued">74</div>
               </div>
-              <div class="fs-3">🧾</div>
+              <div class="fs-4 text-primary"><i class="bi bi-arrow-left-right"></i></div>
             </div>
           </div>
         </div>
       </div>
 
-      <div class="col-md-3">
+      <div class="col-6 col-md-3">
         <div class="card shadow-sm h-100">
           <div class="card-body">
             <div class="d-flex justify-content-between align-items-center">
@@ -93,7 +98,7 @@
                 <div class="text-muted small">Overdue</div>
                 <div class="fs-3 fw-semibold text-danger" id="statOverdue">9</div>
               </div>
-              <div class="fs-3">⏰</div>
+              <div class="fs-4 text-danger"><i class="bi bi-clock-history"></i></div>
             </div>
           </div>
         </div>
@@ -491,7 +496,7 @@
     style="bottom: 20px; right: 20px; width: 56px; height: 56px; z-index: 1050;"
     aria-label="Open chatbot"
   >
-    AI
+    <i class="bi bi-chat-dots-fill"></i>
   </button>
 
   <div
@@ -529,6 +534,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="config.js"></script>
+  <script src="app-theme.js"></script>
 
     <script>
     const root = document.documentElement;
@@ -577,7 +583,7 @@
     function setTheme(theme) {
       const safe = (theme === "dark" || theme === "light") ? theme : "light";
       root.setAttribute("data-bs-theme", safe);
-      if (themeIcon) themeIcon.textContent = safe === "dark" ? "\u2600\uFE0F" : "\uD83C\uDF19";
+      if (themeIcon) themeIcon.className = safe === "dark" ? "bi bi-sun-fill" : "bi bi-moon-fill";
       if (themeToggle) themeToggle.setAttribute("aria-pressed", String(safe === "dark"));
     }
 

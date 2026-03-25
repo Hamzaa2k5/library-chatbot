@@ -5,43 +5,63 @@
   <title>Sign Up | LibManage</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link href="vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+  <link href="vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="app-theme.css" rel="stylesheet">
 </head>
 
 <body class="bg-body">
-<div class="container py-5">
-  <div class="row justify-content-center">
-    <div class="col-md-6">
+<div class="auth-bg">
+  <div class="auth-card">
 
-      <div class="d-flex justify-content-between align-items-center mb-3">
-        <a href="index.html" class="text-decoration-none">&lt; Back</a>
-        <button id="themeToggle" class="btn btn-outline-secondary btn-sm" type="button">
-          <span id="themeIcon">moon</span>
-        </button>
+    <a href="index.html" class="auth-brand">
+      <span class="brand-icon"><i class="bi bi-book-half"></i></span>
+      <span class="brand-name">LibManage</span>
+    </a>
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <div>
+        <h1 class="h4 fw-bold mb-1">Create account</h1>
+        <p class="text-body-secondary small mb-0">Register to access your library.</p>
+      </div>
+      <button id="themeToggle" class="btn btn-outline-secondary btn-sm" type="button" aria-label="Toggle light/dark theme">
+        <i id="themeIcon" class="bi bi-moon-fill"></i>
+      </button>
+    </div>
+
+    <div id="signupAlert" class="alert d-none"></div>
+
+    <form id="signupForm" novalidate>
+      <div class="mb-3">
+        <label class="visually-hidden" for="signupName">Full Name</label>
+        <input id="signupName" class="form-control" placeholder="Full Name" required>
+      </div>
+      <div class="mb-3">
+        <label class="visually-hidden" for="signupEmail">Email</label>
+        <input id="signupEmail" type="email" class="form-control" placeholder="Email" required>
+      </div>
+      <div class="mb-3">
+        <label class="visually-hidden" for="signupPassword">Password (min 6 characters)</label>
+        <input id="signupPassword" type="password" class="form-control" placeholder="Password (min 6 characters)" required minlength="6">
+      </div>
+      <div class="mb-3">
+        <label class="visually-hidden" for="signupConfirm">Confirm Password</label>
+        <input id="signupConfirm" type="password" class="form-control" placeholder="Confirm Password" required minlength="6">
       </div>
 
-      <h2 class="mb-3">Create Account</h2>
+      <button class="btn btn-primary w-100" type="submit">
+        <i class="bi bi-person-plus me-1"></i> Create Account
+      </button>
+    </form>
 
-      <div id="signupAlert" class="alert d-none"></div>
+    <p class="text-center text-body-secondary small mt-4 mb-0">
+      Already have an account? <a href="login.html" class="fw-semibold">Sign in</a>
+    </p>
 
-      <form id="signupForm" novalidate>
-        <input id="signupName" class="form-control mb-2" placeholder="Full Name" required>
-        <input id="signupEmail" type="email" class="form-control mb-2" placeholder="Email" required>
-        <input id="signupPassword" type="password" class="form-control mb-2" placeholder="Password (min 6)" required minlength="6">
-        <input id="signupConfirm" type="password" class="form-control mb-2" placeholder="Confirm Password" required minlength="6">
-
-        <button class="btn btn-primary w-100" type="submit">Sign Up</button>
-      </form>
-
-      <p class="text-center mt-3">
-        Already have an account? <a href="login.html">Login</a>
-      </p>
-
-    </div>
   </div>
 </div>
 
 <script src="config.js"></script>
-  <script src="app-client.js"></script>
-  <script src="script.js"></script>
+<script src="app-client.js"></script>
+<script src="script.js"></script>
 </body>
 </html>
