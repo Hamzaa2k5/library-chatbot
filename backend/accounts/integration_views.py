@@ -64,13 +64,6 @@ DEMO_UPCOMING_EVENTS = [
         "summary": "Intro session on charts, storytelling, and dashboard design basics.",
     },
     {
-        "id": "evt-ai-study-workshop",
-        "title": "AI Study Workshop",
-        "date": "2026-03-27",
-        "location": "Learning Innovation Hub",
-        "summary": "Hands-on workshop on responsible AI tools for research, note-taking, and revision.",
-    },
-    {
         "id": "evt-archive-tour",
         "title": "Special Collections Archive Tour",
         "date": "2026-03-26",
@@ -224,72 +217,6 @@ DEMO_NEWS_ITEMS = [
         "publishedAt": "2026-03-18",
         "summary": "Featured design and human factors titles are now grouped for faster discovery.",
         "discoverableOnly": True,
-    },
-]
-
-DEMO_VIDEO_ITEMS = [
-    {
-        "id": "vid-research-skills-masterclass",
-        "title": "Research Skills Masterclass",
-        "summary": "A guided video series covering research planning, searching, and organizing sources.",
-        "topics": ["research", "citations", "academic skills"],
-        "duration": "18 min",
-    },
-    {
-        "id": "vid-cybersecurity-fundamentals",
-        "title": "Cybersecurity Fundamentals",
-        "summary": "Covers threats, network defence, authentication, and essential cyber safety concepts.",
-        "topics": ["cybersecurity", "security", "authentication"],
-        "duration": "13 min",
-    },
-    {
-        "id": "vid-database-search-workshop",
-        "title": "Database Search Workshop",
-        "summary": "Learn how to search journal databases, refine results, and save articles effectively.",
-        "topics": ["database", "research", "search"],
-        "duration": "14 min",
-    },
-    {
-        "id": "vid-study-strategies-explained",
-        "title": "Study Strategies Explained",
-        "summary": "Short lessons on revision methods, focus techniques, and better time management.",
-        "topics": ["study", "revision", "time management"],
-        "duration": "10 min",
-    },
-    {
-        "id": "vid-introduction-to-academic-databases",
-        "title": "Introduction to Academic Databases",
-        "summary": "A beginner-friendly guide to finding trusted academic material faster.",
-        "topics": ["databases", "research", "academic"],
-        "duration": "12 min",
-    },
-    {
-        "id": "vid-library-orientation-walkthrough",
-        "title": "Library Orientation Walkthrough",
-        "summary": "See the borrowing desk, quiet zones, printing help, and group study rooms.",
-        "topics": ["orientation", "library", "campus support"],
-        "duration": "9 min",
-    },
-    {
-        "id": "vid-referencing-made-easy",
-        "title": "Referencing Made Easy",
-        "summary": "A simple video guide to APA, IEEE, and common referencing mistakes.",
-        "topics": ["citations", "apa", "ieee", "referencing"],
-        "duration": "11 min",
-    },
-    {
-        "id": "vid-using-ieee-xplore-efficiently",
-        "title": "Using IEEE Xplore Efficiently",
-        "summary": "Learn faster search methods for engineering articles, filters, and downloads.",
-        "topics": ["ieee", "engineering", "research tools"],
-        "duration": "12 min",
-    },
-    {
-        "id": "vid-exam-revision-techniques",
-        "title": "Exam Revision Techniques",
-        "summary": "Covers active recall, spaced repetition, and better exam preparation habits.",
-        "topics": ["exam", "revision", "study skills"],
-        "duration": "10 min",
     },
 ]
 
@@ -1212,7 +1139,6 @@ def events_news_feed_view(request):
             "generatedAt": timezone.now().isoformat(),
             "upcomingEvents": DEMO_UPCOMING_EVENTS,
             "news": DEMO_NEWS_ITEMS,
-            "videos": DEMO_VIDEO_ITEMS,
         },
         status=status.HTTP_200_OK,
     )

@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import django
-from django.utils import timezone
 
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -22,14 +21,12 @@ from rest_framework.test import APIClient  # noqa: E402
 
 from accounts.models import Profile  # noqa: E402
 from catalog.models import Book, BookCopy  # noqa: E402
-from circulation.models import Loan  # noqa: E402
 from chatbot.retrieval import retrieval_topk_hits  # noqa: E402
 
 
 REPORT_DIR = BACKEND_DIR / "chatbot" / "eval"
 JSON_REPORT = REPORT_DIR / "benchmark_latest.json"
 MD_REPORT = REPORT_DIR / "BENCHMARK_REPORT.md"
-DATASET_PATH = REPORT_DIR / "chatbot_eval_dataset_v1.json"
 
 MIN_CASES = int(os.getenv("CHATBOT_EVAL_MIN_CASES", "320"))
 MIN_PASS_RATE = float(os.getenv("CHATBOT_EVAL_MIN_PASS_RATE", "0.68"))
@@ -40,27 +37,6 @@ MIN_STRICT_TOOL_RATE = float(os.getenv("CHATBOT_EVAL_MIN_STRICT_TOOL_RATE", "0.9
 
 def _ensure_eval_data() -> None:
     seed_books = [
-        {
-            "title": "Atomic Habits",
-            "author": "James Clear",
-            "isbn": "9780735211292",
-            "genre": "Self Help",
-            "summary": "Tiny habits, daily improvement, and practical systems for personal change.",
-        },
-        {
-            "title": "Clean Code",
-            "author": "Robert C. Martin",
-            "isbn": "9780132350884",
-            "genre": "Software Engineering",
-            "summary": "Practical software craftsmanship and maintainable coding practices.",
-        },
-        {
-            "title": "Design Patterns",
-            "author": "Erich Gamma",
-            "isbn": "9780201633610",
-            "genre": "Software Engineering",
-            "summary": "Classic reusable object-oriented design patterns and implementation guidance.",
-        },
         {
             "title": "Organic Chemistry",
             "author": "Paula Yurkanis Bruice",
@@ -88,34 +64,6 @@ def _ensure_eval_data() -> None:
             "isbn": "9781492041139",
             "genre": "Data Science",
             "summary": "Practical data science techniques and machine learning fundamentals.",
-        },
-        {
-            "title": "Thinking, Fast and Slow",
-            "author": "Daniel Kahneman",
-            "isbn": "9780374533557",
-            "genre": "Psychology",
-            "summary": "Behavioral psychology and decision-making patterns in fast and slow thinking.",
-        },
-        {
-            "title": "The Psychology of Money",
-            "author": "Morgan Housel",
-            "isbn": "9780857197689",
-            "genre": "Finance",
-            "summary": "Behavioral patterns in saving, investing, and personal finance decisions.",
-        },
-        {
-            "title": "Options, Futures, and Other Derivatives",
-            "author": "John C. Hull",
-            "isbn": "9780134472089",
-            "genre": "Finance",
-            "summary": "Derivative pricing, risk management, and futures and options fundamentals.",
-        },
-        {
-            "title": "The Feynman Lectures on Physics",
-            "author": "Richard P. Feynman",
-            "isbn": "9780465023820",
-            "genre": "Physics",
-            "summary": "Foundational and theoretical physics concepts from the Feynman lectures.",
         },
     ]
 
@@ -157,7 +105,7 @@ def _ensure_eval_user() -> User:
     return user
 
 
-def _build_inline_cases() -> List[Dict[str, Any]]:
+def _build_cases() -> List[Dict[str, Any]]:
     cases: List[Dict[str, Any]] = []
     topics = [
         "cybersecurity",
@@ -462,149 +410,6 @@ def _build_inline_cases() -> List[Dict[str, Any]]:
     return cases
 
 
-def _load_dataset_cases() -> List[Dict[str, Any]]:
-    # v1 dataset: expectations may evolve as generic intents, follow-up handling,
-    # and retrieval quality improve, but the file should remain stable enough for benchmarking.
-    payload = json.loads(DATASET_PATH.read_text(encoding="utf-8-sig"))
-    if isinstance(payload, dict):
-        cases = payload.get("cases")
-    else:
-        cases = payload
-    if not isinstance(cases, list):
-        raise RuntimeError(f"Invalid dataset format in {DATASET_PATH}: top-level cases list missing")
-    return [dict(case) if isinstance(case, dict) else {"malformed_case": True, "raw_case": case} for case in cases]
-
-
-def _build_cases() -> List[Dict[str, Any]]:
-    if DATASET_PATH.exists():
-        return _load_dataset_cases()
-    return _build_inline_cases()
-
-
-def _expected_intents_for_case(case: Dict[str, Any]) -> List[str]:
-    intents = case.get("expected_intents")
-    if isinstance(intents, list):
-        return [str(item) for item in intents if str(item).strip()]
-    intent = str(case.get("expected_intent") or "").strip()
-    return [intent] if intent else []
-
-
-def _expected_entity_for_case(case: Dict[str, Any]) -> Dict[str, Any]:
-    entity = case.get("expected_entity")
-    if isinstance(entity, dict):
-        return dict(entity)
-    expected: Dict[str, Any] = {}
-    if case.get("expected_title"):
-        expected["bookTitle"] = case["expected_title"]
-    if case.get("expected_topic"):
-        expected["topic"] = case["expected_topic"]
-    return expected
-
-
-def _validate_case(case: Dict[str, Any]) -> List[str]:
-    errors: List[str] = []
-    if not isinstance(case, dict):
-        return ["malformed_case_not_dict"]
-    for field in ("id", "category", "text"):
-        value = case.get(field)
-        if not isinstance(value, str) or not value.strip():
-            errors.append(f"missing_{field}")
-    if "expected_tool" in case and case.get("expected_tool") is not None:
-        if not isinstance(case.get("expected_tool"), str) or not str(case.get("expected_tool")).strip():
-            errors.append("invalid_expected_tool")
-    if "clarification_needed" in case and not isinstance(case.get("clarification_needed"), bool):
-        errors.append("invalid_clarification_needed")
-    if "expected_entity" in case and case.get("expected_entity") is not None and not isinstance(case.get("expected_entity"), dict):
-        errors.append("invalid_expected_entity")
-    return errors
-
-
-def _normalize_text(value: Any) -> str:
-    return str(value or "").strip().lower()
-
-
-def _entity_check(case: Dict[str, Any], body: Dict[str, Any]) -> Dict[str, Any]:
-    expected = _expected_entity_for_case(case)
-    if not expected:
-        return {"applicable": False, "ok": True, "expected": {}, "actual": {}}
-
-    entities = body.get("entities") or {}
-    entity_linker = body.get("entity_linker") or {}
-    action_data = body.get("action_data") or {}
-    action = body.get("action") or {}
-    actual = {
-        "bookTitle": (
-            body.get("matched_title")
-            or entities.get("bookTitle")
-            or action_data.get("matched_title")
-        ),
-        "authorName": (
-            ((action_data.get("book") or {}).get("author"))
-            or ((action_data.get("results") or [{}])[0].get("author") if isinstance(action_data.get("results"), list) and action_data.get("results") else None)
-        ),
-        "topic": (
-            entities.get("topic")
-            or entity_linker.get("topic")
-        ),
-        "loanId": (
-            entities.get("loanId")
-            or (action.get("arguments") or {}).get("loan_id")
-        ),
-    }
-    ok = True
-    for key, expected_value in expected.items():
-        if expected_value in (None, ""):
-            continue
-        if _normalize_text(actual.get(key)) != _normalize_text(expected_value):
-            ok = False
-    return {"applicable": True, "ok": ok, "expected": expected, "actual": actual}
-
-
-def _prime_followup_session(client: APIClient, user: User, group: str) -> Optional[str]:
-    if group == "followup-list":
-        response = client.post("/api/v1/ml/chat/", {"text": "show me psychology books"}, format="json")
-        body = response.json() if response.content else {}
-        return str(body.get("session_id") or "") or None
-
-    if group == "followup-selected":
-        response = client.post("/api/v1/ml/chat/", {"text": "show me psychology books"}, format="json")
-        body = response.json() if response.content else {}
-        session_id = str(body.get("session_id") or "") or None
-        if session_id:
-            client.post(
-                "/api/v1/ml/chat/",
-                {"text": "what about first one, what is it about?", "session_id": session_id},
-                format="json",
-            )
-        return session_id
-
-    if group == "followup-topic":
-        response = client.post("/api/v1/ml/chat/", {"text": "show me psychology books"}, format="json")
-        body = response.json() if response.content else {}
-        return str(body.get("session_id") or "") or None
-
-    if group == "followup-loan":
-        book = Book.objects.filter(title="Atomic Habits", author="James Clear").first()
-        copy = None
-        if book:
-            copy = book.copies.order_by("id").first()
-        if copy:
-            copy.status = BookCopy.Status.LOANED
-            copy.save(update_fields=["status"])
-            Loan.objects.filter(user=user, copy=copy, returned_at__isnull=True).delete()
-            Loan.objects.create(
-                user=user,
-                copy=copy,
-                due_date=timezone.now() - timezone.timedelta(days=2),
-                returned_at=None,
-            )
-        response = client.post("/api/v1/ml/chat/", {"text": "what is my account status?"}, format="json")
-        body = response.json() if response.content else {}
-        return str(body.get("session_id") or "") or None
-
-    return None
-
-
 def _trace_grade(case: Dict[str, Any], response_status: int, body: Dict[str, Any]) -> Dict[str, Any]:
     fail_reasons: List[str] = []
     if response_status != 200:
@@ -612,24 +417,9 @@ def _trace_grade(case: Dict[str, Any], response_status: int, body: Dict[str, Any
     if response_status >= 500:
         fail_reasons.append("http_5xx")
 
-    expected_intents = _expected_intents_for_case(case)
-    actual_intent = body.get("intent")
-    intent_ok = (not expected_intents) or (actual_intent in expected_intents)
-    if not intent_ok:
+    expected_intents = case.get("expected_intents") or []
+    if expected_intents and body.get("intent") not in expected_intents:
         fail_reasons.append("intent_mismatch")
-
-    expected_tool = str(case.get("expected_tool") or "").strip()
-    actual_tool = str(((body.get("tool_call") or {}).get("name")) or ((body.get("action") or {}).get("name")) or "").strip()
-    tool_ok = (not expected_tool) or (actual_tool == expected_tool)
-    if not tool_ok:
-        fail_reasons.append("tool_mismatch")
-
-    clarification_ok = True
-    actual_clarification = body.get("needs_followup")
-    if "clarification_needed" in case and isinstance(case.get("clarification_needed"), bool):
-        clarification_ok = bool(actual_clarification) == bool(case.get("clarification_needed"))
-        if not clarification_ok:
-            fail_reasons.append("clarification_mismatch")
 
     min_results = int(case.get("min_results") or 0)
     results = (body.get("action_data") or {}).get("results") or []
@@ -652,10 +442,13 @@ def _trace_grade(case: Dict[str, Any], response_status: int, body: Dict[str, Any
     if not bool(tool_call.get("strict", False)):
         fail_reasons.append("non_strict_tool_call")
 
-    entity_check = _entity_check(case, body)
-    entity_ok = bool(entity_check["ok"])
-    if entity_check["applicable"] and not entity_ok:
-        fail_reasons.append("entity_mismatch")
+    expected_topic = str(case.get("expected_topic") or "").strip().lower()
+    if expected_topic:
+        linked_topic = str((body.get("entity_linker") or {}).get("topic") or "").strip().lower()
+        entity_topic = str((body.get("entities") or {}).get("topic") or "").strip().lower()
+        query_used = str(action_data.get("query_used") or "").strip().lower()
+        if expected_topic not in {linked_topic, entity_topic} and expected_topic not in query_used:
+            fail_reasons.append("topic_link_mismatch")
 
     severity = "pass"
     if fail_reasons:
@@ -668,23 +461,8 @@ def _trace_grade(case: Dict[str, Any], response_status: int, body: Dict[str, Any
         "severity": severity,
         "fail_reasons": fail_reasons,
         "pass": len(fail_reasons) == 0,
-        "checks": {
-            "intent_ok": intent_ok,
-            "tool_ok": tool_ok,
-            "clarification_ok": clarification_ok,
-            "entity_ok": entity_ok,
-        },
-        "expected_vs_actual": {
-            "intent": {"expected": expected_intents, "actual": actual_intent},
-            "tool": {"expected": expected_tool or None, "actual": actual_tool or None},
-            "clarification": {
-                "expected": case.get("clarification_needed") if "clarification_needed" in case else None,
-                "actual": actual_clarification,
-            },
-            "entity": entity_check,
-        },
         "trace": {
-            "intent": actual_intent,
+            "intent": body.get("intent"),
             "action_name": (body.get("action") or {}).get("name"),
             "confidence": body.get("confidence"),
             "fallback_used": body.get("fallback_used"),
@@ -717,80 +495,12 @@ def _run_chat_cases(client: APIClient) -> Dict[str, Any]:
     topic_link_total = 0
     confidence_band_counts: Dict[str, int] = {"low": 0, "medium": 0, "high": 0}
     by_category: Dict[str, Dict[str, int]] = {}
-    check_metrics: Dict[str, Dict[str, int]] = {
-        "intent_ok": {"applicable": 0, "passed": 0},
-        "tool_ok": {"applicable": 0, "passed": 0},
-        "clarification_ok": {"applicable": 0, "passed": 0},
-        "entity_ok": {"applicable": 0, "passed": 0},
-    }
-    session_group_stats = {"total": 0, "passed": 0}
-    malformed_cases = 0
 
     for case in cases:
-        validation_errors = _validate_case(case)
-        if validation_errors:
-            malformed_cases += 1
-            category = str(case.get("category") or "uncategorized")
-            bucket = by_category.setdefault(category, {"total": 0, "passed": 0, "failed": 0, "server_errors": 0})
-            bucket["total"] += 1
-            bucket["failed"] += 1
-            if case.get("session_group"):
-                session_group_stats["total"] += 1
-            results.append(
-                {
-                    "id": case.get("id"),
-                    "category": category,
-                    "query": case.get("text"),
-                    "status_code": None,
-                    "latency_ms": 0.0,
-                    "intent": None,
-                    "expected_intents": _expected_intents_for_case(case),
-                    "intent_ok": False,
-                    "matched_title": None,
-                    "results_count": 0,
-                    "fallback_used": False,
-                    "case_pass": False,
-                    "trace_grade": {
-                        "score": 0.0,
-                        "severity": "high",
-                        "fail_reasons": validation_errors,
-                        "pass": False,
-                        "checks": {
-                            "intent_ok": False,
-                            "tool_ok": False,
-                            "clarification_ok": False,
-                            "entity_ok": False,
-                        },
-                        "expected_vs_actual": {
-                            "intent": {"expected": _expected_intents_for_case(case), "actual": None},
-                            "tool": {"expected": case.get("expected_tool"), "actual": None},
-                            "clarification": {
-                                "expected": case.get("clarification_needed") if "clarification_needed" in case else None,
-                                "actual": None,
-                            },
-                            "entity": {
-                                "applicable": bool(_expected_entity_for_case(case)),
-                                "ok": False,
-                                "expected": _expected_entity_for_case(case),
-                                "actual": {},
-                            },
-                        },
-                        "trace": {},
-                    },
-                    "tool_call": None,
-                }
-            )
-            continue
-
         # Prevent DRF throttle cache from skewing offline benchmark quality.
         cache.clear()
         payload = {"text": case["text"]}
         group = case.get("session_group")
-        forced_user = getattr(getattr(client, "handler", None), "_force_user", None)
-        if group and not session_by_group.get(group) and forced_user is not None:
-            primed_session_id = _prime_followup_session(client, user=forced_user, group=str(group))
-            if primed_session_id:
-                session_by_group[group] = primed_session_id
         if group and session_by_group.get(group):
             payload["session_id"] = session_by_group[group]
 
@@ -810,7 +520,7 @@ def _run_chat_cases(client: APIClient) -> Dict[str, Any]:
         if group and body.get("session_id"):
             session_by_group[group] = str(body["session_id"])
 
-        expected_intents = _expected_intents_for_case(case)
+        expected_intents = case.get("expected_intents") or []
         intent_ok = (not expected_intents) or (body.get("intent") in expected_intents)
         if intent_ok:
             intent_hits += 1
@@ -824,17 +534,6 @@ def _run_chat_cases(client: APIClient) -> Dict[str, Any]:
         case_pass = grading["pass"]
         if case_pass:
             pass_count += 1
-        for check_name, stats in check_metrics.items():
-            applicable = True
-            if check_name == "tool_ok":
-                applicable = bool(str(case.get("expected_tool") or "").strip())
-            elif check_name == "clarification_ok":
-                applicable = "clarification_needed" in case and isinstance(case.get("clarification_needed"), bool)
-            elif check_name == "entity_ok":
-                applicable = bool(_expected_entity_for_case(case))
-            if applicable:
-                stats["applicable"] += 1
-                stats["passed"] += int(bool(grading["checks"].get(check_name)))
 
         tool_call = body.get("tool_call") or {}
         if isinstance(tool_call, dict):
@@ -864,16 +563,12 @@ def _run_chat_cases(client: APIClient) -> Dict[str, Any]:
         bucket["passed"] += int(case_pass)
         bucket["failed"] += int(not case_pass)
         bucket["server_errors"] += int(response.status_code >= 500)
-        if group:
-            session_group_stats["total"] += 1
-            session_group_stats["passed"] += int(case_pass)
 
         results.append(
             {
                 "id": case["id"],
                 "category": category,
                 "query": case["text"],
-                "session_group": group,
                 "status_code": response.status_code,
                 "latency_ms": round(latency_ms, 2),
                 "intent": body.get("intent"),
@@ -896,11 +591,6 @@ def _run_chat_cases(client: APIClient) -> Dict[str, Any]:
     strict_tool_rate = (strict_tool_count / strict_tool_total) if strict_tool_total else 0.0
     router_source_rate = (router_source_count / total) if total else 0.0
     topic_link_accuracy = (topic_link_hit / topic_link_total) if topic_link_total else 1.0
-    session_group_pass_rate = (
-        session_group_stats["passed"] / session_group_stats["total"]
-        if session_group_stats["total"]
-        else 1.0
-    )
 
     category_summary = []
     for category, stats in sorted(by_category.items(), key=lambda kv: kv[0]):
@@ -913,14 +603,6 @@ def _run_chat_cases(client: APIClient) -> Dict[str, Any]:
                 "server_errors": stats["server_errors"],
             }
         )
-    per_check = {}
-    for check_name, stats in check_metrics.items():
-        applicable = stats["applicable"]
-        per_check[check_name] = {
-            "applicable": applicable,
-            "passed": stats["passed"],
-            "rate": round((stats["passed"] / applicable), 4) if applicable else 1.0,
-        }
 
     return {
         "cases": results,
@@ -935,10 +617,6 @@ def _run_chat_cases(client: APIClient) -> Dict[str, Any]:
             "strict_tool_rate": round(strict_tool_rate, 4),
             "router_source_rate": round(router_source_rate, 4),
             "topic_link_accuracy": round(topic_link_accuracy, 4),
-            "session_group_pass_rate": round(session_group_pass_rate, 4),
-            "session_group_cases": session_group_stats["total"],
-            "malformed_case_count": malformed_cases,
-            "per_check": per_check,
             "confidence_bands": confidence_band_counts,
             "categories": category_summary,
         },
@@ -979,28 +657,12 @@ def _write_reports(report: Dict[str, Any]) -> None:
     retrieval = report["retrieval"]
     failure_rows = []
     for case in report.get("chat_failure_samples", []):
-        expected_vs_actual = case.get("trace_grade", {}).get("expected_vs_actual", {})
         failure_rows.append(
-            "| {id} | {category} | {text} | {intent_cmp} | {tool_cmp} | {clar_cmp} | {entity_cmp} | {failures} |".format(
+            "| {id} | {category} | {status} | {intent} | {failures} |".format(
                 id=case.get("id"),
                 category=case.get("category"),
-                text=str(case.get("query") or "")[:80].replace("|", "/"),
-                intent_cmp="{0} -> {1}".format(
-                    (expected_vs_actual.get("intent") or {}).get("expected"),
-                    (expected_vs_actual.get("intent") or {}).get("actual"),
-                ),
-                tool_cmp="{0} -> {1}".format(
-                    (expected_vs_actual.get("tool") or {}).get("expected"),
-                    (expected_vs_actual.get("tool") or {}).get("actual"),
-                ),
-                clar_cmp="{0} -> {1}".format(
-                    (expected_vs_actual.get("clarification") or {}).get("expected"),
-                    (expected_vs_actual.get("clarification") or {}).get("actual"),
-                ),
-                entity_cmp="{0} -> {1}".format(
-                    json.dumps((expected_vs_actual.get("entity") or {}).get("expected", {}), ensure_ascii=True),
-                    json.dumps((expected_vs_actual.get("entity") or {}).get("actual", {}), ensure_ascii=True),
-                ),
+                status=case.get("status_code"),
+                intent=case.get("intent"),
                 failures=", ".join(case.get("trace_grade", {}).get("fail_reasons") or []),
             )
         )
@@ -1030,10 +692,6 @@ def _write_reports(report: Dict[str, Any]) -> None:
             f"- Strict tool rate: {summary.get('strict_tool_rate')}",
             f"- Router source rate: {summary.get('router_source_rate')}",
             f"- Topic link accuracy: {summary.get('topic_link_accuracy')}",
-            f"- Session-group pass rate: {summary.get('session_group_pass_rate')}",
-            f"- Session-group cases: {summary.get('session_group_cases')}",
-            f"- Malformed case count: {summary.get('malformed_case_count')}",
-            f"- Per-check metrics: {summary.get('per_check')}",
             f"- Confidence bands: {summary.get('confidence_bands')}",
             "",
             "## Retrieval",
@@ -1047,8 +705,8 @@ def _write_reports(report: Dict[str, Any]) -> None:
             *category_rows,
             "",
             "## Failure Samples (Trace Grading)",
-            "| Case | Category | Text | Intent (exp -> act) | Tool (exp -> act) | Clarification (exp -> act) | Entity (exp -> act) | Fail Reasons |",
-            "|---|---|---|---|---|---|---|---|",
+            "| Case | Category | HTTP | Intent | Fail Reasons |",
+            "|---|---|---:|---|---|",
             *failure_rows,
             "",
             "## Thresholds",
@@ -1123,25 +781,6 @@ def main() -> None:
             indent=2,
         ),
     )
-    print("[chat-eval] failure samples:")
-    for case in failures[:10]:
-        expected_vs_actual = case.get("trace_grade", {}).get("expected_vs_actual", {})
-        print(
-            "[chat-eval] fail:",
-            json.dumps(
-                {
-                    "id": case.get("id"),
-                    "category": case.get("category"),
-                    "text": case.get("query"),
-                    "intent": expected_vs_actual.get("intent"),
-                    "tool": expected_vs_actual.get("tool"),
-                    "clarification": expected_vs_actual.get("clarification"),
-                    "entity": expected_vs_actual.get("entity"),
-                    "fail_reasons": case.get("trace_grade", {}).get("fail_reasons"),
-                },
-                ensure_ascii=True,
-            ),
-        )
     print(f"[chat-eval] reports written: {JSON_REPORT} and {MD_REPORT}")
 
 

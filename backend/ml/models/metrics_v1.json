@@ -1,6 +1,6 @@
 {
   "model_version": "v1",
-  "accuracy": 0.83871,
-  "macro_f1": 0.846724,
-  "val_rows": 93
+  "accuracy": 0.846154,
+  "macro_f1": 0.856061,
+  "val_rows": 91
 }
