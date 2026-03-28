@@ -24,6 +24,23 @@
     .chat-bot { margin-right: auto; background: var(--bs-secondary-bg); color: var(--bs-body-color); }
     .chat-meta { font-size: 0.78rem; opacity: 0.8; margin-top: 0.3rem; }
     .prompt-chip { border-radius: 999px; }
+    .chat-results { display: grid; gap: 0.55rem; }
+    .chat-result-card {
+      border: 1px solid var(--bs-border-color);
+      border-radius: 0.75rem;
+      background: var(--bs-body-bg);
+      padding: 0.55rem 0.65rem;
+    }
+    .chat-result-type {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--bs-secondary-color);
+      margin-bottom: 0.15rem;
+    }
+    .chat-result-title { font-weight: 700; margin-bottom: 0.1rem; }
+    .chat-result-subtitle { font-size: 0.82rem; color: var(--bs-secondary-color); margin-bottom: 0.25rem; }
+    .chat-result-summary { font-size: 0.82rem; color: var(--bs-body-color); margin-bottom: 0.4rem; }
   </style>
 </head>
 <body class="bg-body">
@@ -279,6 +296,20 @@
           .replaceAll('"', "&quot;");
       }
 
+      function safeHref(value) {
+        const raw = String(value || "").trim();
+        if (!raw) return "";
+        try {
+          const resolved = new URL(raw, window.location.origin);
+          if (resolved.protocol === "http:" || resolved.protocol === "https:") {
+            return resolved.href;
+          }
+        } catch (_) {
+          return "";
+        }
+        return "";
+      }
+
       function addMessage(text, role) {
         const node = document.createElement("div");
         node.className = `chat-msg ${role === "user" ? "chat-user" : "chat-bot"}`;
@@ -290,13 +321,31 @@
       function summarizeResults(actionData) {
         const list = Array.isArray(actionData?.results) ? actionData.results : [];
         if (!list.length) return "";
-        const lines = list.slice(0, 4).map((item) => {
-          const book = item.book || item;
-          const title = esc(book.title || "Untitled");
-          const author = esc(book.author || "Unknown");
-          return `- ${title} by ${author}`;
+        const cards = list.slice(0, 4).map((item) => {
+          const row = (item && typeof item === "object") ? item : {};
+          const payload = (row.book && typeof row.book === "object") ? row.book : row;
+          const contentType = esc(String(row.content_type || payload.content_type || "book"));
+          const title = esc(payload.title || row.title || "Untitled");
+          const author = esc(payload.author || row.author || "");
+          const summary = esc(payload.summary || row.summary || "");
+          const eventDate = esc(row.event_date || "");
+          const publishedAt = esc(row.published_at || "");
+          const subtitle = [author, eventDate, publishedAt].filter(Boolean).join(" · ");
+          const link = safeHref(payload.link || row.link);
+          const openBtn = link
+            ? `<a class="btn btn-sm btn-outline-primary" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open</a>`
+            : `<button class="btn btn-sm btn-outline-secondary" type="button" disabled>Open</button>`;
+          return `
+            <div class="chat-result-card">
+              <div class="chat-result-type">${contentType}</div>
+              <div class="chat-result-title">${title}</div>
+              ${subtitle ? `<div class="chat-result-subtitle">${subtitle}</div>` : ""}
+              ${summary ? `<div class="chat-result-summary">${summary}</div>` : ""}
+              ${openBtn}
+            </div>
+          `;
         });
-        return `<div class="chat-meta mt-2">${lines.join("<br>")}</div>`;
+        return `<div class="chat-results mt-2">${cards.join("")}</div>`;
       }
 
       async function ensureAuth() {

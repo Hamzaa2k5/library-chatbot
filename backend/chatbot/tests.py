@@ -19,7 +19,7 @@ from .entity_linker import link_entities
 from .llm import generate_llm_reply, llm_enabled
 from .models import ChatMessage, ChatSession
 from .router import route_intent_bucket
-from .services import _resolve_book_candidates
+from .services import _apply_grounded_contract, _resolve_book_candidates
 from .tooling import plan_tool_call, validate_tool_call
 
 
@@ -2700,3 +2700,37 @@ class LLMConfigTests(APITestCase):
         sent_request = mock_urlopen.call_args[0][0]
         self.assertTrue(sent_request.full_url.endswith("/v1/chat/completions"))
         self.assertNotIn("Authorization", dict(sent_request.header_items()))
+
+
+class ContentLinkContractTests(APITestCase):
+    def test_grounded_contract_backfills_book_result_link(self):
+        payload = _apply_grounded_contract(
+            action_name="search_catalog",
+            action_data={
+                "results": [
+                    {
+                        "id": 42,
+                        "title": "Example Title",
+                        "author": "Example Author",
+                        "content_type": "book",
+                        "available_copies": 1,
+                    }
+                ]
+            },
+        )
+        self.assertTrue(payload["results"][0]["link"].endswith("book-details.html?id=42"))
+
+    def test_grounded_contract_backfills_event_result_link(self):
+        payload = _apply_grounded_contract(
+            action_name="search_events",
+            action_data={
+                "results": [
+                    {
+                        "id": "evt-demo",
+                        "title": "Demo Event",
+                        "content_type": "event",
+                    }
+                ]
+            },
+        )
+        self.assertTrue(payload["results"][0]["link"].endswith("events.html?eventId=evt-demo"))

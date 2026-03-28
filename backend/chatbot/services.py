@@ -275,7 +275,9 @@ DATE_QUERY_TOKENS = {
 
 
 def _frontend_base_url() -> str:
-    return str(getattr(settings, "LMS_FRONTEND_BASE_URL", "http://127.0.0.1:5500") or "").rstrip("/")
+    # Use configured frontend origin when provided. Otherwise emit relative links
+    # so responses stay valid across localhost, ngrok, and deployed domains.
+    return str(getattr(settings, "LMS_FRONTEND_BASE_URL", "") or "").rstrip("/")
 
 
 def _frontend_link(path: str) -> str:
@@ -1921,6 +1923,52 @@ def _dedupe_result_rows(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return deduped
 
 
+def _ensure_content_links(action_data: Dict[str, Any]) -> Dict[str, Any]:
+    payload = dict(action_data or {})
+    results = payload.get("results")
+    if isinstance(results, list):
+        normalized_rows: List[Dict[str, Any]] = []
+        for item in results:
+            if not isinstance(item, dict):
+                normalized_rows.append(item)
+                continue
+            row = dict(item)
+            if not str(row.get("link") or "").strip():
+                content_type = str(row.get("content_type") or "book").strip().lower()
+                if content_type == "book":
+                    try:
+                        book_id = int(row.get("id"))
+                        row["link"] = _book_detail_link(book_id)
+                    except (TypeError, ValueError):
+                        pass
+                elif content_type == "event":
+                    event_id = str(row.get("id") or "").strip()
+                    if event_id:
+                        row["link"] = _event_detail_link(event_id)
+                elif content_type == "news":
+                    news_id = str(row.get("id") or "").strip()
+                    if news_id:
+                        row["link"] = _news_detail_link(news_id)
+                elif content_type == "video":
+                    video_id = str(row.get("id") or "").strip()
+                    if video_id:
+                        row["link"] = _video_detail_link(video_id)
+            normalized_rows.append(row)
+        payload["results"] = normalized_rows
+
+    book_payload = payload.get("book")
+    if isinstance(book_payload, dict) and not str(book_payload.get("link") or "").strip():
+        try:
+            book_id = int(book_payload.get("id"))
+            normalized_book = dict(book_payload)
+            normalized_book["link"] = _book_detail_link(book_id)
+            payload["book"] = normalized_book
+        except (TypeError, ValueError):
+            pass
+
+    return payload
+
+
 def _build_evidence_entries(*, action_name: str, action_data: Dict[str, Any]) -> List[Dict[str, Any]]:
     evidence: List[Dict[str, Any]] = []
     results = action_data.get("results") or []
@@ -1987,7 +2035,7 @@ def _build_evidence_entries(*, action_name: str, action_data: Dict[str, Any]) ->
 
 
 def _apply_grounded_contract(*, action_name: str, action_data: Dict[str, Any]) -> Dict[str, Any]:
-    payload = dict(action_data or {})
+    payload = _ensure_content_links(action_data or {})
     evidence = _build_evidence_entries(action_name=action_name, action_data=payload)
     top_conf = float(payload.get("match_confidence") or 0.0)
     if not top_conf and evidence:
