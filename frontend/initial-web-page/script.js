@@ -179,9 +179,15 @@
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const name = (document.getElementById("signupName")?.value || "").trim();
+      const username = (document.getElementById("signupUsername")?.value || "").trim();
       const email = (document.getElementById("signupEmail")?.value || "").trim().toLowerCase();
       const password = document.getElementById("signupPassword")?.value || "";
       const confirm = document.getElementById("signupConfirm")?.value || "";
+
+      if (!username) {
+        showAlert("signupAlert", "Username is required.", "danger");
+        return;
+      }
 
       if (password.length < 6) {
         showAlert("signupAlert", "Password must be at least 6 characters.", "danger");
@@ -202,26 +208,32 @@
       const firstName = nameParts.shift() || "";
       const lastName = nameParts.join(" ");
 
-      const res = await client.apiFetch("/api/auth/register/", {
-        method: "POST",
-        body: JSON.stringify({
-          username: email,
-          email,
-          password,
-          first_name: firstName,
-          last_name: lastName,
-        }),
-      });
+      try {
+        const res = await client.apiFetch("/api/auth/register/", {
+          method: "POST",
+          body: JSON.stringify({
+            username,
+            email,
+            password,
+            first_name: firstName,
+            last_name: lastName,
+          }),
+        });
 
-      if (!res.ok) {
-        showAlert("signupAlert", await client.getErrorMessage(res, "Signup failed."), "danger");
-        return;
+        if (!res.ok) {
+          showAlert("signupAlert", await client.getErrorMessage(res, "Signup failed."), "danger");
+          return;
+        }
+
+        const successMessage = "Account created successfully. Redirecting to login...";
+        sessionStorage.setItem("signupSuccessMessage", successMessage);
+        showAlert("signupAlert", successMessage, "success");
+        setTimeout(() => {
+          window.location.href = "login.html";
+        }, 1200);
+      } catch (_err) {
+        showAlert("signupAlert", "Signup request failed. Please try again.", "danger");
       }
-
-      showAlert("signupAlert", "Account created. Redirecting to login...", "success");
-      setTimeout(() => {
-        window.location.href = "login.html";
-      }, 900);
     });
   }
 
