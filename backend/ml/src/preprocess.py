@@ -1,11 +1,13 @@
 import re
+from pathlib import Path
 
 import pandas as pd
 from sklearn.model_selection import train_test_split
 
-DATASET_PATH = "backend/ml/data/dataset_template.csv"
-TRAIN_PATH = "backend/ml/data/train.csv"
-VAL_PATH = "backend/ml/data/val.csv"
+BASE_DIR = Path(__file__).resolve().parents[1]
+DATASET_PATH = BASE_DIR / "data" / "dataset_template.csv"
+TRAIN_PATH = BASE_DIR / "data" / "train.csv"
+VAL_PATH = BASE_DIR / "data" / "val.csv"
 
 
 def clean_text(text: str) -> str:

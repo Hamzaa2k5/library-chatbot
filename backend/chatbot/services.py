@@ -1,11 +1,15 @@
 import re
+from datetime import datetime, timedelta
 from difflib import SequenceMatcher
 from decimal import Decimal
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
+from django.conf import settings
 from django.db.models import Sum
 from django.utils import timezone
 
+from accounts.integration_views import DEMO_NEWS_ITEMS, DEMO_UPCOMING_EVENTS, DEMO_VIDEO_ITEMS
+from accounts.models import EventRegistration
 from catalog.models import Book, BookCopy
 from circulation.models import Loan
 from circulation.services import renew_loan
@@ -17,12 +21,15 @@ FOLLOWUP_FIELDS = (
     "studentNumber",
     "loanId",
     "bookId",
-    "bookTitle",
     "topic",
     "fineId",
     "amount",
     "lastBookTitle",
     "lastBookId",
+)
+
+RESULT_REFERENCE_PATTERN = re.compile(
+    r"\b(first|1st|one|1|second|2nd|two|2|third|3rd|three|3|fourth|4th|four|4|fifth|5th|five|5|last|that one|this one|the other one|other one|that book|this book)\b"
 )
 
 TOPIC_HINTS = {
@@ -197,6 +204,379 @@ TOPIC_GENERIC_TOKENS = {
     "science",
 }
 
+CONTENT_QUERY_NOISE = {
+    "show",
+    "me",
+    "find",
+    "search",
+    "for",
+    "the",
+    "a",
+    "an",
+    "any",
+    "do",
+    "you",
+    "have",
+    "are",
+    "give",
+    "link",
+    "links",
+    "to",
+    "please",
+    "recent",
+    "latest",
+    "event",
+    "events",
+    "happening",
+    "coming",
+    "workshop",
+    "workshops",
+    "session",
+    "sessions",
+    "news",
+    "announcement",
+    "announcements",
+    "update",
+    "updates",
+    "video",
+    "videos",
+    "tutorial",
+    "tutorials",
+    "watch",
+    "current",
+    "currently",
+    "now",
+    "going",
+    "on",
+    "there",
+    "today",
+    "todays",
+    "day",
+    "days",
+    "week",
+    "month",
+    "time",
+}
+
+DATE_QUERY_TOKENS = {
+    "today",
+    "tomorrow",
+    "tonight",
+    "week",
+    "month",
+    "next",
+    "this",
+    "day",
+    "days",
+    "current",
+    "currently",
+    "now",
+}
+
+
+def _frontend_base_url() -> str:
+    # Use configured frontend origin when provided. Otherwise emit relative links
+    # so responses stay valid across localhost, ngrok, and deployed domains.
+    return str(getattr(settings, "LMS_FRONTEND_BASE_URL", "") or "").rstrip("/")
+
+
+def _frontend_link(path: str) -> str:
+    clean_path = str(path or "").lstrip("/")
+    base = _frontend_base_url()
+    return f"{base}/{clean_path}" if base else f"/{clean_path}"
+
+
+def _book_detail_link(book_id: int) -> str:
+    return _frontend_link(f"book-details.html?id={book_id}")
+
+
+def _event_detail_link(event_id: str) -> str:
+    return _frontend_link(f"events.html?eventId={event_id}")
+
+
+def _news_detail_link(news_id: str) -> str:
+    return _frontend_link(f"news.html?newsId={news_id}")
+
+
+def _video_detail_link(video_id: str) -> str:
+    return _frontend_link(f"collections.html?videoId={video_id}#videosRow")
+
+
+def _content_query_terms(text: str) -> Set[str]:
+    tokens = set(_tokenize_for_match(text))
+    return {
+        token
+        for token in tokens
+        if token not in CONTENT_QUERY_NOISE and token not in DATE_QUERY_TOKENS
+    }
+
+
+def _looks_like_link_request(text: str) -> bool:
+    normalized = str(text or "").strip().lower()
+    return bool(re.search(r"\b(link|url|page)\b", normalized))
+
+
+def _parse_iso_date(value: str):
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        return datetime.strptime(text, "%Y-%m-%d").date()
+    except ValueError:
+        return None
+
+
+def _normalized_demo_events() -> List[Dict[str, Any]]:
+    rows = [dict(item) for item in DEMO_UPCOMING_EVENTS]
+    today = timezone.localdate()
+    parsed = [_parse_iso_date(str(item.get("date") or "")) for item in rows]
+    valid_dates = [item for item in parsed if item is not None]
+    if not valid_dates or max(valid_dates) >= today:
+        return rows
+    first_date = min(valid_dates)
+    for item in rows:
+        original = _parse_iso_date(str(item.get("date") or ""))
+        if original is None:
+            continue
+        offset_days = (original - first_date).days
+        item["date"] = (today + timedelta(days=offset_days)).isoformat()
+    return rows
+
+
+def _event_date_range(text: str):
+    normalized = str(text or "").strip().lower()
+    today = timezone.localdate()
+    if re.search(r"\b(today|today's|for the day|for today|this day)\b", normalized):
+        return today, today
+    if "tomorrow" in normalized:
+        target = today + timedelta(days=1)
+        return target, target
+    if "next week" in normalized:
+        start = today - timedelta(days=today.weekday()) + timedelta(days=7)
+        return start, start + timedelta(days=6)
+    if "this week" in normalized:
+        start = today - timedelta(days=today.weekday())
+        return start, start + timedelta(days=6)
+    if "this month" in normalized:
+        start = today.replace(day=1)
+        if start.month == 12:
+            next_month = start.replace(year=start.year + 1, month=1, day=1)
+        else:
+            next_month = start.replace(month=start.month + 1, day=1)
+        return start, next_month - timedelta(days=1)
+    return None, None
+
+
+def _content_item_score(*, query_terms: Set[str], haystack: str) -> float:
+    if not haystack:
+        return 0.0
+    haystack_tokens = set(_tokenize_for_match(haystack))
+    if not haystack_tokens:
+        return 0.0
+    if not query_terms:
+        return 0.45
+    direct_hits = len(query_terms & haystack_tokens)
+    fuzzy_hits = 0
+    for token in query_terms:
+        if token in haystack_tokens:
+            continue
+        if any(candidate.startswith(token) or token.startswith(candidate) for candidate in haystack_tokens):
+            fuzzy_hits += 1
+    return (direct_hits + (0.5 * fuzzy_hits)) / max(len(query_terms), 1)
+
+
+def _serialize_content_result(
+    *,
+    item_id: str,
+    title: str,
+    content_type: str,
+    summary: str,
+    link: str,
+    match_confidence: float,
+    event_date: Optional[str] = None,
+    event_location: str = "",
+) -> Dict[str, Any]:
+    payload: Dict[str, Any] = {
+        "id": item_id,
+        "title": title,
+        "content_type": content_type,
+        "summary": summary[:280],
+        "link": link,
+        "match_confidence": round(match_confidence, 3),
+    }
+    if event_date:
+        payload["event_date"] = event_date
+    if event_location:
+        payload["event_location"] = event_location
+    return payload
+
+
+def _search_events(query: str) -> Dict[str, Any]:
+    query_terms = _content_query_terms(query)
+    start_date, end_date = _event_date_range(query)
+    rows: List[Dict[str, Any]] = []
+    date_filter_applied = bool(start_date and end_date)
+    for item in _normalized_demo_events():
+        event_date = _parse_iso_date(str(item.get("date") or ""))
+        if start_date and event_date and (event_date < start_date or event_date > end_date):
+            continue
+        haystack = " ".join(
+            [
+                str(item.get("title") or ""),
+                str(item.get("summary") or ""),
+                str(item.get("location") or ""),
+            ]
+        )
+        score = _content_item_score(query_terms=query_terms, haystack=haystack)
+        if query_terms and score < 0.34:
+            continue
+        rows.append(
+            _serialize_content_result(
+                item_id=str(item.get("id") or ""),
+                title=str(item.get("title") or ""),
+                content_type="event",
+                summary=str(item.get("summary") or ""),
+                link=_event_detail_link(str(item.get("id") or "")),
+                match_confidence=max(score, 0.52 if start_date else score),
+                event_date=str(item.get("date") or ""),
+                event_location=str(item.get("location") or ""),
+            )
+        )
+    fallback_mode = ""
+    if not rows and not query_terms:
+        # For broad asks such as "what events are happening currently", return the
+        # next upcoming events instead of abstaining.
+        fallback_mode = "upcoming_default"
+        for item in _normalized_demo_events():
+            rows.append(
+                _serialize_content_result(
+                    item_id=str(item.get("id") or ""),
+                    title=str(item.get("title") or ""),
+                    content_type="event",
+                    summary=str(item.get("summary") or ""),
+                    link=_event_detail_link(str(item.get("id") or "")),
+                    match_confidence=0.5,
+                    event_date=str(item.get("date") or ""),
+                    event_location=str(item.get("location") or ""),
+                )
+            )
+    rows.sort(key=lambda row: (str(row.get("event_date") or ""), float(row.get("match_confidence") or 0.0)), reverse=False)
+    return {
+        "results": rows[:6],
+        "content_type": "event",
+        "query": query,
+        "link_request": _looks_like_link_request(query),
+        "fallback_mode": fallback_mode,
+        "date_filter_applied": date_filter_applied,
+    }
+
+
+def _annotate_event_registration_results(*, user, action_data: Dict[str, Any]) -> Dict[str, Any]:
+    payload = dict(action_data or {})
+    results = payload.get("results") or []
+    if not isinstance(results, list) or not results:
+        return payload
+
+    event_ids = [str(item.get("id") or "").strip() for item in results if str(item.get("id") or "").strip()]
+    if not event_ids:
+        return payload
+
+    registered_ids = set(
+        EventRegistration.objects.filter(
+            user=user,
+            event_id__in=event_ids,
+            status=EventRegistration.Status.REGISTERED,
+        ).values_list("event_id", flat=True)
+    )
+    annotated_results: List[Dict[str, Any]] = []
+    for item in results:
+        row = dict(item)
+        event_id = str(row.get("id") or "").strip()
+        row["event_id"] = event_id
+        row["can_register"] = bool(event_id)
+        row["registered"] = event_id in registered_ids
+        annotated_results.append(row)
+    payload["results"] = annotated_results
+    return payload
+
+
+def _search_news(query: str) -> Dict[str, Any]:
+    query_terms = _content_query_terms(query)
+    rows: List[Dict[str, Any]] = []
+    for item in DEMO_NEWS_ITEMS:
+        haystack = " ".join([str(item.get("title") or ""), str(item.get("summary") or "")])
+        score = _content_item_score(query_terms=query_terms, haystack=haystack)
+        if query_terms and score < 0.30:
+            continue
+        rows.append(
+            _serialize_content_result(
+                item_id=str(item.get("id") or ""),
+                title=str(item.get("title") or ""),
+                content_type="news",
+                summary=str(item.get("summary") or ""),
+                link=_news_detail_link(str(item.get("id") or "")),
+                match_confidence=max(score, 0.5 if re.search(r"\b(recent|latest|news|announcement|announcements)\b", query.lower()) else score),
+            )
+        )
+        rows[-1]["published_at"] = str(item.get("publishedAt") or "")
+    fallback_mode = ""
+    if not rows and not query_terms:
+        # Broad queries like "what is the news currently" should still show
+        # latest announcements.
+        fallback_mode = "latest_default"
+        for item in DEMO_NEWS_ITEMS:
+            row = _serialize_content_result(
+                item_id=str(item.get("id") or ""),
+                title=str(item.get("title") or ""),
+                content_type="news",
+                summary=str(item.get("summary") or ""),
+                link=_news_detail_link(str(item.get("id") or "")),
+                match_confidence=0.5,
+            )
+            row["published_at"] = str(item.get("publishedAt") or "")
+            rows.append(row)
+    rows.sort(key=lambda row: str(row.get("published_at") or ""), reverse=True)
+    return {
+        "results": rows[:6],
+        "content_type": "news",
+        "query": query,
+        "link_request": _looks_like_link_request(query),
+        "fallback_mode": fallback_mode,
+    }
+
+
+def _search_videos(query: str) -> Dict[str, Any]:
+    query_terms = _content_query_terms(query)
+    rows: List[Dict[str, Any]] = []
+    for item in DEMO_VIDEO_ITEMS:
+        haystack = " ".join(
+            [
+                str(item.get("title") or ""),
+                str(item.get("summary") or ""),
+                " ".join([str(topic) for topic in (item.get("topics") or [])]),
+            ]
+        )
+        score = _content_item_score(query_terms=query_terms, haystack=haystack)
+        if query_terms and score < 0.28:
+            continue
+        row = _serialize_content_result(
+            item_id=str(item.get("id") or ""),
+            title=str(item.get("title") or ""),
+            content_type="video",
+            summary=str(item.get("summary") or ""),
+            link=_video_detail_link(str(item.get("id") or "")),
+            match_confidence=max(score, 0.5 if "video" in query.lower() else score),
+        )
+        row["duration"] = str(item.get("duration") or "")
+        rows.append(row)
+    rows.sort(key=lambda row: float(row.get("match_confidence") or 0.0), reverse=True)
+    return {
+        "results": rows[:6],
+        "content_type": "video",
+        "query": query,
+        "link_request": _looks_like_link_request(query),
+    }
+
 
 def _is_meta_topic_phrase(value: str) -> bool:
     normalized = str(value or "").strip().lower()
@@ -260,6 +640,8 @@ def _sanitize_book_title_entity(value: Any) -> Optional[str]:
     if len(candidate) > 100:
         return None
     if re.match(r"^(is|are|do|can|what|which|show|find|search)\b", normalized):
+        return None
+    if normalized in {"there", "it", "this", "that", "one", "any", "copy", "copies"}:
         return None
     noisy_prompt_tokens = bool(
         re.search(
@@ -350,7 +732,18 @@ def merge_context_entities(
         and context.get("lastBookTitle")
         and allow_book_title_followup
     ):
-        merged["bookTitle"] = context["lastBookTitle"]
+        result_titles = context.get("lastResultTitles") or context.get("lastRecommendationTitles") or []
+        ambiguous_result_frame = len(result_titles) > 1 and not context.get("lastSelectedTitle")
+        if ambiguous_result_frame and re.search(
+            r"\b(what is it about|what's it about|whats it about|summary|about it)\b",
+            str(user_text or "").strip().lower(),
+        ) and not re.search(
+            r"\b(first|second|third|fourth|fifth|last|one|two|three|four|five)\b",
+            str(user_text or "").strip().lower(),
+        ):
+            merged["bookTitle"] = str(result_titles[0]).strip()
+        elif not ambiguous_result_frame:
+            merged["bookTitle"] = context["lastBookTitle"]
     merged["bookTitle"] = _sanitize_book_title_entity(merged.get("bookTitle"))
     merged["topic"] = _sanitize_topic_entity(merged.get("topic"))
     return merged
@@ -590,7 +983,7 @@ def _direct_topic_recommendation_candidates(
 
 def _context_recommendation_title_pick(*, text: str, context: Dict[str, Any]) -> Optional[str]:
     normalized = str(text or "").strip().lower()
-    titles = context.get("lastRecommendationTitles") or []
+    titles = context.get("lastResultTitles") or context.get("lastRecommendationTitles") or []
     if not normalized or not isinstance(titles, list) or not titles:
         return None
     match = re.search(
@@ -611,6 +1004,21 @@ def _context_recommendation_title_pick(*, text: str, context: Dict[str, Any]) ->
         return None
     title = str(titles[index] or "").strip()
     return title or None
+
+
+def _clarification_candidates_from_context(*, user_text: str, context: Dict[str, Any]) -> List[str]:
+    normalized = str(user_text or "").strip().lower()
+    if not normalized:
+        return []
+    if not re.search(r"\b(it|that one|this one|that book|this book|the other one|other one)\b", normalized):
+        return []
+    titles = context.get("lastResultTitles") or context.get("lastRecommendationTitles") or context.get("lastDisambiguationTitles") or []
+    clean_titles = [str(item or "").strip() for item in titles if str(item or "").strip()]
+    if len(clean_titles) <= 1:
+        return []
+    if str(context.get("lastSelectedTitle") or "").strip():
+        return []
+    return clean_titles[:4]
 
 
 def _extract_requested_topics(text: str) -> List[str]:
@@ -649,6 +1057,8 @@ def rewrite_query_for_retrieval(
     normalized = original.lower()
     normalized = re.sub(r"\bavaliability\b", "availability", normalized)
     normalized = re.sub(r"\bavailablity\b", "availability", normalized)
+    normalized = re.sub(r"\bavaliable\b", "available", normalized)
+    normalized = re.sub(r"\bavalible\b", "available", normalized)
     if not original:
         prior = str(context.get("lastRecommendationQuery") or "").strip()
         if prior:
@@ -694,6 +1104,15 @@ def rewrite_query_for_retrieval(
         if intent_hint == "recommendation_request":
             return {"query": f"books similar to {referenced_title}", "rewritten": True, "strategy": "ordinal_recommendation_to_similar"}
 
+    if re.search(r"\b(more like this|more like that)\b", normalized):
+        selected_title = str(context.get("lastSelectedTitle") or context.get("lastBookTitle") or "").strip()
+        if selected_title:
+            return {
+                "query": f"books similar to {selected_title}",
+                "rewritten": True,
+                "strategy": "similar_to_selected_title",
+            }
+
     # Topic pivot follow-up: "what about psychology?"
     pivot = re.search(r"\bwhat about\s+([a-z0-9][a-z0-9\s&-]{2,80})\b", normalized)
     if pivot:
@@ -728,6 +1147,11 @@ def _should_use_context_book_title(text: str) -> bool:
     # Explicit title/author mentions should not be replaced with context.
     if re.search(r"[\"']|(?:\bby\b|\bnamed\b|\bcalled\b)", normalized):
         return False
+    # Topic-scoped follow-ups like "the law book" should be resolved from the
+    # previous result list, not forced to the last selected title.
+    if re.search(r"\b(?:the|that|this)\s+[a-z0-9\-\s]{2,40}\s+book\b", normalized):
+        if _extract_topic_phrase(normalized):
+            return False
     # Follow-up style pronouns indicate "same book as before".
     if re.search(r"\b(it|that one|this one|that book|this book)\b", normalized):
         return True
@@ -820,6 +1244,32 @@ def _score_book_candidate(query_text: str, author_hint: Optional[str], book: Boo
     return score, "fuzzy"
 
 
+def _allow_explicit_contains_match(explicit_book_title: str) -> bool:
+    normalized = _normalize_for_match(explicit_book_title)
+    tokens = _tokenize_for_match(explicit_book_title)
+    if not normalized or not tokens:
+        return False
+    if len(tokens) >= 2:
+        return True
+    token = tokens[0]
+    unsafe_single_tokens = {
+        "code",
+        "design",
+        "psychology",
+        "finance",
+        "science",
+        "history",
+        "law",
+        "business",
+        "security",
+        "database",
+        "network",
+    }
+    if token in unsafe_single_tokens:
+        return False
+    return len(token) >= 7
+
+
 def _resolve_book_candidates(
     user_text: str,
     explicit_book_title: Optional[str] = None,
@@ -834,6 +1284,54 @@ def _resolve_book_candidates(
     query_tokens = _expand_query_tokens(set(_tokenize_for_match(query_text)))
     short_topic_query = bool(len(query_tokens) <= 3 and not explicit_book_title)
     books = list(Book.objects.all().prefetch_related("copies", "subjects"))
+
+    if explicit_book_title:
+        explicit_norm = _normalize_for_match(explicit_book_title)
+        if explicit_norm:
+            exact_title_rows: List[Dict[str, Any]] = []
+            contains_title_rows: List[Dict[str, Any]] = []
+            allow_contains = _allow_explicit_contains_match(explicit_book_title)
+            for book in books:
+                title_norm = _normalize_for_match(book.title)
+                if not title_norm:
+                    continue
+                if title_norm == explicit_norm:
+                    exact_title_rows.append(
+                        {
+                            "book": book,
+                            "score": 0.995,
+                            "match_type": "exact",
+                            "lexical_score": 0.995,
+                            "semantic_score": 0.0,
+                            "bm25_score": 0.0,
+                            "rerank_score": 0.0,
+                            "fusion_score": 0.0,
+                            "rerank_source": "explicit_title_exact",
+                        }
+                    )
+                    continue
+                if allow_contains and (explicit_norm in title_norm or title_norm in explicit_norm):
+                    contains_title_rows.append(
+                        {
+                            "book": book,
+                            "score": 0.94,
+                            "match_type": "contains",
+                            "lexical_score": 0.94,
+                            "semantic_score": 0.0,
+                            "bm25_score": 0.0,
+                            "rerank_score": 0.0,
+                            "fusion_score": 0.0,
+                            "rerank_source": "explicit_title_contains",
+                        }
+                    )
+            if exact_title_rows:
+                return exact_title_rows[:8]
+            if contains_title_rows:
+                contains_title_rows.sort(key=lambda item: item["score"], reverse=True)
+                return contains_title_rows[:8]
+            if not allow_contains:
+                return []
+
     semantic_ranked = rank_books_semantic(
         query_text=query_text,
         books=books,
@@ -907,6 +1405,21 @@ def infer_book_title_from_text(text: str) -> Optional[str]:
     )
     if availability_title_match:
         title_candidate = str(availability_title_match.group(1) or "").strip(" ?.,")
+        normalized_candidate = re.sub(r"\s+", " ", title_candidate.lower()).strip()
+        non_title_captures = {
+            "there",
+            "it",
+            "this",
+            "that",
+            "one",
+            "any",
+            "copy",
+            "copies",
+        }
+        if normalized_candidate.startswith("there "):
+            return None
+        if normalized_candidate in non_title_captures:
+            return None
         if title_candidate and not re.search(r"\bbooks?\b", title_candidate):
             ranked_title_candidate = _resolve_book_candidates(
                 user_text=title_candidate,
@@ -989,7 +1502,10 @@ def _serialize_book_search_item(match_item: Dict[str, Any]) -> Dict[str, Any]:
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "content_type": "book",
         "isbn": book.isbn,
+        "summary": str((book.summary or "").strip())[:240],
+        "link": _book_detail_link(book.id),
         "available_copies": book.copies.filter(status=BookCopy.Status.ON_SHELF).count(),
         "total_copies": book.copies.count(),
         "match_type": match_item["match_type"],
@@ -1025,9 +1541,11 @@ def _serialize_book_details(match_item: Dict[str, Any]) -> Dict[str, Any]:
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "content_type": "book",
         "isbn": book.isbn,
         "year": book.year,
         "summary": summary[:500],
+        "link": _book_detail_link(book.id),
         "available_copies": book.copies.filter(status=BookCopy.Status.ON_SHELF).count(),
         "total_copies": book.copies.count(),
         "match_type": match_item["match_type"],
@@ -1052,6 +1570,8 @@ def resolve_intent_with_rules(
     normalized = str(text or "").strip().lower()
     normalized = re.sub(r"\bavaliability\b", "availability", normalized)
     normalized = re.sub(r"\bavailablity\b", "availability", normalized)
+    normalized = re.sub(r"\bavaliable\b", "available", normalized)
+    normalized = re.sub(r"\bavalible\b", "available", normalized)
     normalized = re.sub(r"([a-z]{4,})(books?)\b", r"\1 \2", normalized)
     normalized_compact = normalized.strip(" ?.!")
     if not normalized:
@@ -1096,14 +1616,62 @@ def resolve_intent_with_rules(
     )
     if asks_hours and asks_library_ops:
         return "help_faq"
+    if re.search(r"\b(event|events|workshop|workshops|session|sessions|orientation|coming up|happening)\b", normalized):
+        return "search_events"
+    if re.search(r"\b(news|announcement|announcements|update|updates|headline|headlines)\b", normalized):
+        return "search_news"
+    if re.search(r"\b(video|videos|tutorial|tutorials|watch|recording|recordings)\b", normalized):
+        return "search_videos"
+    if re.search(
+        r"\b(do i have any fines|do i owe anything|what do i owe|my fines?|fines? on my account|"
+        r"what books do i have borrowed|what have i borrowed|borrowed books)\b",
+        normalized,
+    ):
+        return "account_status"
     prior_intent = str(context.get("lastIntent") or "").strip()
     has_last_title = bool(context.get("lastBookTitle"))
+    has_result_context = bool(context.get("lastResultTitles") or context.get("lastRecommendationTitles"))
+    result_titles = context.get("lastResultTitles") or context.get("lastRecommendationTitles") or []
+    selected_title = str(context.get("lastSelectedTitle") or "").strip()
+    if entities.get("topic") and re.search(r"\b(same topic|same subject|same genre)\b", normalized):
+        return "recommendation_request"
+    ambiguous_pronoun_reference = bool(
+        len(result_titles) > 1
+        and not selected_title
+        and re.search(r"\b(it|that one|this one|that book|this book|the other one|other one)\b", normalized)
+    )
+    if ambiguous_pronoun_reference:
+        return "fallback"
     vague_followup = bool(
         re.search(
-            r"\b(show me|show more|list (them|more)|give me more|more like this|what else|anything else)\b",
+            r"\b(show me more|show more|list (them|more)|give me more|more like this|more like that|what else|anything else)\b",
             normalized,
         )
     )
+    if re.fullmatch(r"(show me|show me more|show more)", normalized_compact):
+        if (
+            context.get("lastRecommendationQuery")
+            or context.get("lastTopic")
+            or context.get("lastRecommendationTitles")
+            or prior_intent in {"recommendation_request", "book_info_request"}
+        ):
+            return "recommendation_request"
+    generic_vague_prompt = bool(
+        re.fullmatch(
+            r"(show me|show me more|show me a book|what else|anything else|any suggestions|"
+            r"what do you recommend|recommend something|can you suggest one|"
+            r"i need something to read|i need a book|find me something|find something good|"
+            r"show me another|any available one|a book maybe|book for me|can you find one)",
+            normalized_compact,
+        )
+    )
+    if generic_vague_prompt:
+        if context.get("lastRecommendationQuery") or context.get("lastTopic") or prior_intent == "recommendation_request":
+            return "recommendation_request"
+    if generic_vague_prompt and not entities.get("bookTitle") and not entities.get("topic") and not has_last_title:
+        return "fallback"
+    if re.search(r"\b(more like this|more like that)\b", normalized) and (selected_title or has_last_title):
+        return "recommendation_request"
     if vague_followup:
         if context.get("lastRecommendationQuery") or context.get("lastTopic"):
             return "recommendation_request"
@@ -1117,7 +1685,7 @@ def resolve_intent_with_rules(
             return "search_catalog"
         if has_last_title:
             return "book_info_request"
-        return "recommendation_request"
+        return "fallback"
 
     if re.search(r"\bwhat about\b", normalized) and re.search(rf"\b{topic_pattern}\b", normalized):
         if (
@@ -1145,7 +1713,7 @@ def resolve_intent_with_rules(
         re.search(r"\b(find|search|lookup|look up|catalog|book)\b", normalized)
     )
     has_availability_keyword = bool(
-        re.search(r"\b(available|availability|in stock|on shelf|do you have|have)\b", normalized)
+        re.search(r"\b(available|availability|in stock|on shelf|do you have|have|got|borrow)\b", normalized)
     )
     has_topic_signal = bool(entities.get("topic")) or bool(re.search(rf"\b{topic_pattern}\b", normalized))
     has_recommendation_language = bool(
@@ -1232,6 +1800,14 @@ def resolve_intent_with_rules(
         if entities.get("loanId") is not None or "loan" in normalized:
             return "renewal_request"
 
+    if entities.get("bookTitle") and has_result_context and RESULT_REFERENCE_PATTERN.search(normalized):
+        if has_availability_keyword:
+            return "check_availability_stock"
+        return "book_info_request"
+
+    if entities.get("bookTitle") and re.search(r"\b(link|url|page)\b", normalized):
+        return "book_info_request"
+
     if re.search(r"\b(?:book|title)\s+(?:named|called)\b", normalized):
         if has_availability_keyword:
             return "check_availability_stock"
@@ -1252,10 +1828,6 @@ def resolve_intent_with_rules(
             and not re.search(r"\b(find|search|lookup|look up)\b", normalized)
         ):
             return "book_info_request"
-        if has_topic_signal and has_search_keyword and not has_availability_keyword:
-            # Generic topic+book prompts should stay in recommendation mode.
-            if not re.search(r"[\"']", normalized):
-                return "recommendation_request"
         if has_availability_keyword:
             return "check_availability_stock"
         if has_search_keyword:
@@ -1351,6 +1923,52 @@ def _dedupe_result_rows(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return deduped
 
 
+def _ensure_content_links(action_data: Dict[str, Any]) -> Dict[str, Any]:
+    payload = dict(action_data or {})
+    results = payload.get("results")
+    if isinstance(results, list):
+        normalized_rows: List[Dict[str, Any]] = []
+        for item in results:
+            if not isinstance(item, dict):
+                normalized_rows.append(item)
+                continue
+            row = dict(item)
+            if not str(row.get("link") or "").strip():
+                content_type = str(row.get("content_type") or "book").strip().lower()
+                if content_type == "book":
+                    try:
+                        book_id = int(row.get("id"))
+                        row["link"] = _book_detail_link(book_id)
+                    except (TypeError, ValueError):
+                        pass
+                elif content_type == "event":
+                    event_id = str(row.get("id") or "").strip()
+                    if event_id:
+                        row["link"] = _event_detail_link(event_id)
+                elif content_type == "news":
+                    news_id = str(row.get("id") or "").strip()
+                    if news_id:
+                        row["link"] = _news_detail_link(news_id)
+                elif content_type == "video":
+                    video_id = str(row.get("id") or "").strip()
+                    if video_id:
+                        row["link"] = _video_detail_link(video_id)
+            normalized_rows.append(row)
+        payload["results"] = normalized_rows
+
+    book_payload = payload.get("book")
+    if isinstance(book_payload, dict) and not str(book_payload.get("link") or "").strip():
+        try:
+            book_id = int(book_payload.get("id"))
+            normalized_book = dict(book_payload)
+            normalized_book["link"] = _book_detail_link(book_id)
+            payload["book"] = normalized_book
+        except (TypeError, ValueError):
+            pass
+
+    return payload
+
+
 def _build_evidence_entries(*, action_name: str, action_data: Dict[str, Any]) -> List[Dict[str, Any]]:
     evidence: List[Dict[str, Any]] = []
     results = action_data.get("results") or []
@@ -1358,21 +1976,41 @@ def _build_evidence_entries(*, action_name: str, action_data: Dict[str, Any]) ->
         for item in results[:8]:
             if not isinstance(item, dict):
                 continue
-            evidence.append(
-                {
-                    "source": "catalog",
-                    "action": action_name,
-                    "book_id": item.get("id"),
-                    "title": item.get("title"),
-                    "author": item.get("author"),
-                    "availability": item.get("available_copies"),
-                    "match_confidence": item.get("match_confidence"),
-                    "semantic_score": item.get("semantic_score"),
-                    "bm25_score": item.get("bm25_score"),
-                    "rerank_score": item.get("rerank_score"),
-                    "rerank_source": item.get("rerank_source"),
-                }
-            )
+            content_type = str(item.get("content_type") or "book")
+            if content_type == "book":
+                evidence.append(
+                    {
+                        "source": "catalog",
+                        "action": action_name,
+                        "book_id": item.get("id"),
+                        "title": item.get("title"),
+                        "author": item.get("author"),
+                        "availability": item.get("available_copies"),
+                        "link": item.get("link"),
+                        "match_confidence": item.get("match_confidence"),
+                        "semantic_score": item.get("semantic_score"),
+                        "bm25_score": item.get("bm25_score"),
+                        "rerank_score": item.get("rerank_score"),
+                        "rerank_source": item.get("rerank_source"),
+                    }
+                )
+            else:
+                evidence.append(
+                    {
+                        "source": content_type,
+                        "action": action_name,
+                        "content_id": item.get("id"),
+                        "title": item.get("title"),
+                        "content_type": content_type,
+                        "summary": item.get("summary"),
+                        "link": item.get("link"),
+                        "event_date": item.get("event_date"),
+                        "event_location": item.get("event_location"),
+                        "published_at": item.get("published_at"),
+                        "duration": item.get("duration"),
+                        "match_confidence": item.get("match_confidence"),
+                    }
+                )
 
     book_payload = action_data.get("book") or {}
     if isinstance(book_payload, dict) and book_payload.get("title"):
@@ -1385,6 +2023,7 @@ def _build_evidence_entries(*, action_name: str, action_data: Dict[str, Any]) ->
                 "title": book_payload.get("title"),
                 "author": book_payload.get("author"),
                 "availability": book_payload.get("available_copies"),
+                "link": book_payload.get("link"),
                 "match_confidence": book_payload.get("match_confidence"),
                 "semantic_score": book_payload.get("semantic_score"),
                 "bm25_score": book_payload.get("bm25_score"),
@@ -1396,7 +2035,7 @@ def _build_evidence_entries(*, action_name: str, action_data: Dict[str, Any]) ->
 
 
 def _apply_grounded_contract(*, action_name: str, action_data: Dict[str, Any]) -> Dict[str, Any]:
-    payload = dict(action_data or {})
+    payload = _ensure_content_links(action_data or {})
     evidence = _build_evidence_entries(action_name=action_name, action_data=payload)
     top_conf = float(payload.get("match_confidence") or 0.0)
     if not top_conf and evidence:
@@ -1419,6 +2058,7 @@ def _apply_grounded_contract(*, action_name: str, action_data: Dict[str, Any]) -
     payload["confidence_score"] = round(top_conf, 3) if top_conf else None
 
     retrieval_actions = {"search_catalog", "check_availability", "latest_edition_lookup", "recommendation_request", "book_info_request"}
+    retrieval_actions.update({"search_events", "search_news", "search_videos"})
     if action_name in retrieval_actions and not evidence:
         payload["abstain"] = True
         payload["next_step"] = "Please provide an exact title or a clearer topic."
@@ -1449,6 +2089,7 @@ def _catalog_search(
         return {
             "results": [],
             "query": query,
+            "link_request": _looks_like_link_request(user_text),
             "rewritten_query": rewrite.get("query"),
             "rewrite_strategy": rewrite.get("strategy"),
             "query_rewritten": bool(rewrite.get("rewritten")),
@@ -1477,6 +2118,7 @@ def _catalog_search(
             "suggestions": suggestions,
             "query": query,
             "low_confidence": True if not suggestions else False,
+            "link_request": _looks_like_link_request(user_text),
             "rewritten_query": rewrite.get("query"),
             "rewrite_strategy": rewrite.get("strategy"),
             "query_rewritten": bool(rewrite.get("rewritten")),
@@ -1501,6 +2143,7 @@ def _catalog_search(
             "suggestions": suggestions,
             "query": query,
             "low_confidence": True,
+            "link_request": _looks_like_link_request(user_text),
             "rewritten_query": rewrite.get("query"),
             "rewrite_strategy": rewrite.get("strategy"),
             "query_rewritten": bool(rewrite.get("rewritten")),
@@ -1522,6 +2165,7 @@ def _catalog_search(
         "match_type": top["match_type"],
         "match_confidence": top["score"],
         "query": query,
+        "link_request": _looks_like_link_request(user_text),
         "rewritten_query": rewrite.get("query"),
         "rewrite_strategy": rewrite.get("strategy"),
         "query_rewritten": bool(rewrite.get("rewritten")),
@@ -1558,6 +2202,7 @@ def _book_info(*, user_text: str, book_title: str) -> Tuple[bool, Dict[str, Any]
                         "matched_book_id": details["id"],
                         "match_type": details["match_type"],
                         "match_confidence": details["match_confidence"],
+                        "link_request": _looks_like_link_request(user_text),
                     },
                     "",
                 )
@@ -1584,6 +2229,7 @@ def _book_info(*, user_text: str, book_title: str) -> Tuple[bool, Dict[str, Any]
             "matched_book_id": details["id"],
             "match_type": details["match_type"],
             "match_confidence": details["match_confidence"],
+            "link_request": _looks_like_link_request(user_text),
         },
         "",
     )
@@ -1642,13 +2288,19 @@ def execute_action(
     if name == "clarify_request":
         missing = action.get("missing") or action_args.get("missing") or []
         reason = str(action_args.get("reason") or "missing_fields").strip()
+        candidates = _clarification_candidates_from_context(user_text=user_text, context=context)
+        next_step = "Please provide the missing detail and try again."
+        if candidates:
+            reason = "ambiguous_reference"
+            next_step = f"Did you mean: {', '.join(candidates)}?"
         payload = _apply_grounded_contract(
             action_name=name,
             action_data={
                 "missing": missing,
                 "reason": reason,
+                "candidates": candidates,
                 "abstain": True,
-                "next_step": "Please provide the missing detail and try again.",
+                "next_step": next_step,
             },
         )
         return False, payload, reason
@@ -1796,6 +2448,9 @@ def execute_action(
                         "id": book.id,
                         "title": book.title,
                         "author": book.author,
+                        "content_type": "book",
+                        "summary": str((book.summary or "").strip())[:240],
+                        "link": _book_detail_link(book.id),
                         "available_copies": sum(1 for copy in book.copies.all() if copy.status == BookCopy.Status.ON_SHELF),
                         "match_type": "latest",
                         "match_confidence": None,
@@ -1881,6 +2536,9 @@ def execute_action(
                         "id": book.id,
                         "title": book.title,
                         "author": book.author,
+                        "content_type": "book",
+                        "summary": str((book.summary or "").strip())[:240],
+                        "link": _book_detail_link(book.id),
                         "available_copies": book.copies.filter(status=BookCopy.Status.ON_SHELF).count(),
                         "match_type": item["match_type"],
                         "match_confidence": item["score"],
@@ -1904,6 +2562,9 @@ def execute_action(
                         "id": book.id,
                         "title": book.title,
                         "author": book.author,
+                        "content_type": "book",
+                        "summary": str((book.summary or "").strip())[:240],
+                        "link": _book_detail_link(book.id),
                         "available_copies": book.copies.filter(status=BookCopy.Status.ON_SHELF).count(),
                         "match_type": "latest",
                         "match_confidence": None,
@@ -1927,6 +2588,28 @@ def execute_action(
         )
         grounded = _apply_grounded_contract(action_name=name, action_data=payload)
         return ok, grounded, error
+
+    if name == "search_events":
+        payload = _apply_grounded_contract(
+            action_name=name,
+            action_data=_search_events(str(action_args.get("query") or user_text or "").strip()),
+        )
+        payload = _annotate_event_registration_results(user=user, action_data=payload)
+        return True, payload, ""
+
+    if name == "search_news":
+        payload = _apply_grounded_contract(
+            action_name=name,
+            action_data=_search_news(str(action_args.get("query") or user_text or "").strip()),
+        )
+        return True, payload, ""
+
+    if name == "search_videos":
+        payload = _apply_grounded_contract(
+            action_name=name,
+            action_data=_search_videos(str(action_args.get("query") or user_text or "").strip()),
+        )
+        return True, payload, ""
 
     if name == "renew_loan":
         try:
@@ -1997,11 +2680,18 @@ def reply_for_result(
     if action.get("name") == "clarify_request":
         reason = str(action_data.get("reason") or "").strip()
         missing = [str(item) for item in (action_data.get("missing") or [])]
+        candidates = [str(item).strip() for item in (action_data.get("candidates") or []) if str(item).strip()]
         if reason == "multiple_requests_detected" or "single_request" in missing:
             return (
                 "I can process one request per message.",
                 True,
                 "Please send one question at a time.",
+            )
+        if reason == "ambiguous_reference" and candidates:
+            return (
+                "I found multiple possible matches in the current results.",
+                True,
+                f"Did you mean: {', '.join(candidates)}?",
             )
 
     if action_data.get("abstain"):
@@ -2030,6 +2720,13 @@ def reply_for_result(
         if action.get("name") == "clarify_request":
             reason = str(action_data.get("reason") or "missing_fields")
             missing = action_data.get("missing") or []
+            candidates = [str(item).strip() for item in (action_data.get("candidates") or []) if str(item).strip()]
+            if reason == "ambiguous_reference" and candidates:
+                return (
+                    "I found multiple possible matches in the current results.",
+                    True,
+                    f"Did you mean: {', '.join(candidates)}?",
+                )
             if missing:
                 return (
                     "I need one more detail to continue.",
@@ -2118,6 +2815,15 @@ def reply_for_result(
                 )
         preview = _preview_titles(results)
         preview_text = f" Top matches: {'; '.join(preview)}." if preview else ""
+        if action_data.get("link_request") and count >= 1:
+            top = results[0]
+            link = str(top.get("link") or "").strip()
+            if link:
+                return (
+                    f"Here is the LMS link for {top.get('title')}: {link}",
+                    False,
+                    "",
+                )
         return (
             f"Catalog search returned {count} match(es).{preview_text}",
             False,
@@ -2146,6 +2852,15 @@ def reply_for_result(
         )
     if name == "book_info_request":
         book_payload = action_data.get("book") or {}
+        if action_data.get("link_request"):
+            link = str(book_payload.get("link") or "").strip()
+            title = book_payload.get("title") or "the matched title"
+            if link:
+                return (
+                    f"Here is the LMS link for {title}: {link}",
+                    False,
+                    "",
+                )
         summary = str(book_payload.get("summary") or "").strip()
         if summary.lower() in {"", "x", "n/a", "na", "none", "tbd", "-", "..."} or len(summary) < 20:
             summary = "Detailed summary is not available yet. I can still help with availability and related titles."
@@ -2191,9 +2906,61 @@ def reply_for_result(
             False,
             "",
         )
+    if name in {"search_events", "search_news", "search_videos"}:
+        results = action_data.get("results", [])
+        count = len(results)
+        fallback_mode = str(action_data.get("fallback_mode") or "").strip()
+        content_label = {
+            "search_events": "event",
+            "search_news": "news item",
+            "search_videos": "video",
+        }[name]
+        if count == 0:
+            return (
+                f"I could not find a matching {content_label}.",
+                True,
+                "Try a clearer topic, title, or date range.",
+            )
+        top = results[0]
+        if action_data.get("link_request") and top.get("link"):
+            return (
+                f"Here is the LMS link for {top.get('title')}: {top.get('link')}",
+                False,
+                "",
+            )
+        if name == "search_events":
+            date_label = str(top.get("event_date") or "").strip()
+            if fallback_mode == "upcoming_default" and action_data.get("date_filter_applied"):
+                return (
+                    f"I could not find events in that exact date window. Next upcoming match: {top.get('title')} on {date_label}. Link: {top.get('link')}",
+                    False,
+                    "",
+                )
+            if fallback_mode == "upcoming_default":
+                return (
+                    f"Here are the next {count} upcoming event(s). Top match: {top.get('title')} on {date_label}. Link: {top.get('link')}",
+                    False,
+                    "",
+                )
+            return (
+                f"I found {count} event match(es). Top match: {top.get('title')} on {date_label}. Link: {top.get('link')}",
+                False,
+                "",
+            )
+        if name == "search_news" and fallback_mode == "latest_default":
+            return (
+                f"Here are the latest {count} news item(s). Top match: {top.get('title')}. Link: {top.get('link')}",
+                False,
+                "",
+            )
+        return (
+            f"I found {count} {content_label} match(es). Top match: {top.get('title')}. Link: {top.get('link')}",
+            False,
+            "",
+        )
     if name == "help_faq":
         return (
-            "I can help with availability, renewals, account status, and recommendations. Try: 'Is Clean Code available?', 'renew loan 12', 'show my account status', or 'recommend psychology books'. For opening hours, check the library portal notice board.",
+            "I can help with books, events, news, videos, renewals, account status, recommendations, and opening hours. Try: 'Is Clean Code available?', 'what events are happening next week?', 'show me recent news', 'do you have a video on citations', or 'show my account status'.",
             False,
             "",
         )

@@ -9,11 +9,12 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, f1_score
 from sklearn.pipeline import Pipeline
 
-MODEL_DIR = Path("backend/ml/models")
+BASE_DIR = Path(__file__).resolve().parents[1]
+MODEL_DIR = BASE_DIR / "models"
 MODEL_DIR.mkdir(parents=True, exist_ok=True)
 
-TRAIN_PATH = Path("backend/ml/data/train.csv")
-VAL_PATH = Path("backend/ml/data/val.csv")
+TRAIN_PATH = BASE_DIR / "data" / "train.csv"
+VAL_PATH = BASE_DIR / "data" / "val.csv"
 MODEL_VERSION = "v1"
 
 MODEL_PATH = MODEL_DIR / f"intent_model_{MODEL_VERSION}.joblib"
@@ -94,8 +95,8 @@ def main():
     print(f"- {METADATA_PATH}")
     print(f"- {CONFUSION_PATH}")
 
-    print("\n[OK] Saved backend/ml/models/intent_model_v1.joblib")
-    print("[OK] Saved backend/ml/models/label_map_v1.json")
+    print(f"\n[OK] Saved {MODEL_PATH}")
+    print(f"[OK] Saved {LABEL_MAP_PATH}")
 
 if __name__ == "__main__":
     main()

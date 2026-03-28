@@ -10,6 +10,7 @@ inflection==0.5.1
 joblib==1.5.2
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
+pandas==2.2.3
 psycopg2-binary==2.9.11
 PyJWT==2.10.1
 python-dotenv==1.2.1

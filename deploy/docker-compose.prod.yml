@@ -74,11 +74,16 @@ services:
       CHATBOT_LLM_MAX_OUTPUT_TOKENS: ${CHATBOT_LLM_MAX_OUTPUT_TOKENS}
       OPENAI_API_KEY: ${OPENAI_API_KEY}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL}
+      GUNICORN_TIMEOUT: ${GUNICORN_TIMEOUT:-120}
+      GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}
     volumes:
       - staticfiles:/app/staticfiles
       - mediafiles:/app/media
       - ../backups:/app/backups
       - ../ml_artifacts:/app/ml_artifacts:ro
+    extra_hosts:
+      # Allows containers to reach host services (for local Ollama at host port 11434).
+      - "host.docker.internal:host-gateway"
     depends_on:
       db:
         condition: service_healthy

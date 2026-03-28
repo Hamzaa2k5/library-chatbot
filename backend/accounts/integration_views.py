@@ -19,6 +19,7 @@ from circulation.models import Loan
 from circulation.services import return_loan
 
 from .models import BorrowBlock, EventRegistration, Profile, StudentAdminNote, SystemSetting
+from .permissions import IsAdminOrLibrarian
 
 DEMO_UPCOMING_EVENTS = [
     {
@@ -217,6 +218,44 @@ DEMO_NEWS_ITEMS = [
         "publishedAt": "2026-03-18",
         "summary": "Featured design and human factors titles are now grouped for faster discovery.",
         "discoverableOnly": True,
+    },
+]
+
+DEMO_VIDEO_ITEMS = [
+    {
+        "id": "vid-citation-basics",
+        "title": "Citation Basics for Assignments",
+        "duration": "12m",
+        "summary": "Practical APA/Harvard citation walkthrough with common mistakes.",
+        "topics": ["research", "citations", "writing"],
+    },
+    {
+        "id": "vid-cybersecurity-phishing",
+        "title": "Phishing Defense Fundamentals",
+        "duration": "18m",
+        "summary": "Recognize phishing patterns and respond safely to suspicious messages.",
+        "topics": ["cybersecurity", "security awareness"],
+    },
+    {
+        "id": "vid-database-normalization",
+        "title": "Database Normalization in Practice",
+        "duration": "22m",
+        "summary": "Step-by-step normalization examples from 1NF to 3NF.",
+        "topics": ["database", "computer science"],
+    },
+    {
+        "id": "vid-econometrics-regression",
+        "title": "Regression Models for Beginners",
+        "duration": "25m",
+        "summary": "Intro to linear regression assumptions and interpretation.",
+        "topics": ["econometrics", "statistics"],
+    },
+    {
+        "id": "vid-psychology-research-methods",
+        "title": "Psychology Research Methods Overview",
+        "duration": "15m",
+        "summary": "Experimental design, bias control, and evidence interpretation.",
+        "topics": ["psychology", "research methods"],
     },
 ]
 

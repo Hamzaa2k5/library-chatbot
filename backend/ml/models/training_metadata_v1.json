@@ -1,6 +1,7 @@
 {
   "model_version": "v1",
-  "trained_at_utc": "2026-03-21T10:37:34.412788+00:00",
+  "sklearn_version": "1.5.2",
+  "trained_at_utc": "2026-03-25T12:07:45.554038+00:00",
   "train_rows": 361,
   "val_rows": 91,
   "train_intent_counts": {
