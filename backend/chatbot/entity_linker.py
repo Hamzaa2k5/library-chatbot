@@ -10,6 +10,8 @@ from catalog.models import Book, Subject
 COMMON_TEXT_NORMALIZATIONS: Tuple[Tuple[str, str], ...] = (
     (r"\bavaliability\b", "availability"),
     (r"\bavailablity\b", "availability"),
+    (r"\bavaliable\b", "available"),
+    (r"\bavalible\b", "available"),
     (r"\bpsycology\b", "psychology"),
     (r"\bpsycholgy\b", "psychology"),
     (r"\breccomend\b", "recommend"),
@@ -124,6 +126,13 @@ ORDINAL_ALIASES: Dict[str, int] = {
     "5": 4,
     "last": -1,
 }
+
+RESULT_REFERENCE_PATTERN = re.compile(
+    r"\b(first|1st|one|1|second|2nd|two|2|third|3rd|three|3|fourth|4th|four|4|fifth|5th|five|5|last)\b"
+)
+PRONOUN_REFERENCE_PATTERN = re.compile(r"\b(it|that one|this one|that book|this book)\b")
+OTHER_REFERENCE_PATTERN = re.compile(r"\b(the other one|other one|the other book|other book)\b")
+TOPIC_BOOK_REFERENCE_PATTERN = re.compile(r"\b(?:the|that|this)\s+([a-z0-9\-\s]{2,40})\s+book\b")
 
 
 def _is_meta_topic_phrase(value: str) -> bool:
@@ -459,6 +468,122 @@ def _resolve_ordinal_recommendation_reference(normalized_text: str, context: Dic
     return selected or None
 
 
+def _context_result_frame(context: Dict[str, Any]) -> Tuple[List[str], List[Optional[int]], str]:
+    titles = context.get("lastResultTitles") or context.get("lastRecommendationTitles") or context.get("lastDisambiguationTitles") or []
+    ids = context.get("lastResultBookIds") or context.get("lastDisambiguationBookIds") or []
+    source = str(context.get("lastResultSource") or context.get("lastClarificationType") or "").strip()
+    clean_titles = [str(item or "").strip() for item in titles if str(item or "").strip()]
+    clean_ids: List[Optional[int]] = []
+    for item in ids:
+        clean_ids.append(item if isinstance(item, int) else None)
+    return clean_titles, clean_ids, source
+
+
+def _reference_payload(titles: List[str], ids: List[Optional[int]], index: int, source: str) -> Optional[Dict[str, Any]]:
+    if index < 0 or index >= len(titles):
+        return None
+    book_id = ids[index] if index < len(ids) else None
+    return {
+        "title": titles[index],
+        "book_id": book_id,
+        "index": index,
+        "source": source or "results",
+    }
+
+
+def _resolve_generic_result_reference(normalized_text: str, context: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    titles, ids, source = _context_result_frame(context)
+    if not titles:
+        return None
+    result_topics_raw = context.get("lastResultTopics") or []
+
+    # Resolve explicit topical reference from previous mixed-result lists,
+    # e.g. "the law book" after "one finance, one law, one psychology book".
+    topic_reference = None
+    topic_match = TOPIC_BOOK_REFERENCE_PATTERN.search(normalized_text)
+    if topic_match:
+        topic_reference = _canonicalize_topic(topic_match.group(1).strip())
+    elif re.search(r"\bbook\b", normalized_text):
+        topic_reference = _canonicalize_topic(normalized_text)
+    if topic_reference and isinstance(result_topics_raw, list) and result_topics_raw:
+        for idx in range(min(len(titles), len(result_topics_raw))):
+            result_topic = _canonicalize_topic(str(result_topics_raw[idx] or "").strip())
+            if not result_topic:
+                continue
+            if result_topic == topic_reference:
+                return _reference_payload(titles, ids, idx, source)
+
+    ordinal_match = RESULT_REFERENCE_PATTERN.search(normalized_text)
+    if ordinal_match:
+        explicit_ordinal_reference = bool(
+            re.search(
+                r"\b(?:what about\s+)?(?:the\s+|this\s+|that\s+)?"
+                r"(first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|last)\s+"
+                r"(?:one|book|title|option|result|recommendation|recommendations?)?\b",
+                normalized_text,
+            )
+        )
+        standalone_ordinal_reference = bool(
+            re.fullmatch(
+                r"(?:first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|last|one|1|two|2|three|3)(?:\s+one)?",
+                normalized_text,
+            )
+        )
+        if explicit_ordinal_reference or standalone_ordinal_reference:
+            ordinal = ORDINAL_ALIASES.get(ordinal_match.group(1))
+            if ordinal is not None:
+                index = len(titles) - 1 if ordinal == -1 else ordinal
+                return _reference_payload(titles, ids, index, source)
+
+    if OTHER_REFERENCE_PATTERN.search(normalized_text):
+        selected_index = context.get("lastSelectedIndex")
+        if not isinstance(selected_index, int):
+            selected_title = str(context.get("lastSelectedTitle") or "").strip()
+            if selected_title and selected_title in titles:
+                selected_index = titles.index(selected_title)
+        if isinstance(selected_index, int) and len(titles) >= 2:
+            for idx in range(len(titles)):
+                if idx != selected_index:
+                    return _reference_payload(titles, ids, idx, source)
+        return None
+
+    if PRONOUN_REFERENCE_PATTERN.search(normalized_text):
+        selected_title = str(context.get("lastSelectedTitle") or "").strip()
+        if selected_title:
+            selected_index = context.get("lastSelectedIndex")
+            if isinstance(selected_index, int):
+                payload = _reference_payload(titles, ids, selected_index, source)
+                if payload and payload["title"] == selected_title:
+                    return payload
+            if selected_title in titles:
+                return _reference_payload(titles, ids, titles.index(selected_title), source)
+            return {
+                "title": selected_title,
+                "book_id": context.get("lastSelectedBookId") if isinstance(context.get("lastSelectedBookId"), int) else None,
+                "index": context.get("lastSelectedIndex") if isinstance(context.get("lastSelectedIndex"), int) else None,
+                "source": "selected",
+            }
+        if len(titles) == 1:
+            return _reference_payload(titles, ids, 0, source)
+    return None
+
+
+def _resolve_loan_reference(normalized_text: str, context: Dict[str, Any]) -> Optional[int]:
+    if str(context.get("lastActionName") or "") not in {"account_status", "renew_loan"}:
+        return None
+    if not re.search(r"\b(renew|extend)\b", normalized_text):
+        return None
+    if not re.search(r"\b(it|this|that|loan)\b", normalized_text):
+        return None
+    selected = context.get("lastSelectedLoanId")
+    if isinstance(selected, int):
+        return selected
+    loan_ids = [item for item in (context.get("lastLoanIds") or []) if isinstance(item, int)]
+    if len(loan_ids) == 1:
+        return loan_ids[0]
+    return None
+
+
 def link_entities(
     *,
     text: str,
@@ -469,22 +594,34 @@ def link_entities(
     linked = dict(entities or {})
     normalized_text = normalize_user_text(text)
 
-    ordinal_pick = _resolve_ordinal_recommendation_reference(normalized_text, context)
-    if ordinal_pick:
-        linked["bookTitle"] = ordinal_pick
-
     canonical_book_title, book_meta = _canonicalize_book_title(linked.get("bookTitle"), normalized_text)
     if canonical_book_title:
         linked["bookTitle"] = canonical_book_title
     elif book_meta.get("book_link_method") == "generic_filtered":
         linked["bookTitle"] = None
 
+    context_reference = None
+    if not linked.get("bookTitle"):
+        context_reference = _resolve_generic_result_reference(normalized_text, context)
+        if context_reference:
+            linked["bookTitle"] = context_reference["title"]
+            if context_reference.get("book_id") is not None:
+                linked["bookId"] = context_reference["book_id"]
+
+    if linked.get("loanId") is None:
+        resolved_loan_id = _resolve_loan_reference(normalized_text, context)
+        if resolved_loan_id is not None:
+            linked["loanId"] = resolved_loan_id
+
     topic = _canonicalize_topic(normalized_text)
     if topic:
         linked["topic"] = topic
 
     if not linked.get("bookTitle") and context.get("lastBookTitle"):
-        if re.search(r"\b(it|that one|this one|that book|this book|same one)\b", normalized_text):
+        result_titles, _, _ = _context_result_frame(context)
+        pronoun_reference = bool(re.search(r"\b(it|that one|this one|that book|this book|same one)\b", normalized_text))
+        ambiguous_result_frame = len(result_titles) > 1 and not context.get("lastSelectedTitle")
+        if pronoun_reference and not ambiguous_result_frame:
             linked["bookTitle"] = str(context["lastBookTitle"])
 
     metadata: Dict[str, Any] = {
@@ -492,6 +629,7 @@ def link_entities(
         "topic": topic,
         "topic_linked": bool(topic),
         "book_title_linked": bool(linked.get("bookTitle")),
+        "context_reference": context_reference,
         **book_meta,
     }
     return linked, metadata

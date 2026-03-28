@@ -14,7 +14,7 @@ from ml.src.entities import extract_entities
 from ml.src.predict import predict_intent
 
 from .entity_linker import link_entities
-from .llm import generate_llm_reply, llm_enabled
+from .llm import generate_llm_reply, should_attempt_llm
 from .models import ChatMessage, ChatSession
 from .router import route_intent_bucket
 from .serializers import ChatMessageSerializer, ChatRequestSerializer, PredictIntentRequestSerializer
@@ -92,6 +92,9 @@ def _resolve_intent_with_router(
             "account_status_pattern",
             "renewal_request_pattern",
             "named_book_pattern",
+            "event_content_pattern",
+            "news_content_pattern",
+            "video_content_pattern",
         }
         if help_rule_locked:
             final_intent = base_intent
@@ -110,11 +113,11 @@ def _resolve_intent_with_router(
             source = "router"
             reason = "router_reason_override"
         elif model_fallback or model_conf < 0.66:
-            if router_conf >= 0.62:
+            if router_conf >= 0.62 and router_intent != "fallback":
                 final_intent = router_intent
                 source = "router"
                 reason = "router_on_low_model_confidence"
-        elif router_conf >= 0.94 and router_intent != base_intent:
+        elif router_conf >= 0.94 and router_intent != base_intent and router_intent != "fallback":
             final_intent = router_intent
             source = "router"
             reason = "router_high_confidence_override"
@@ -342,7 +345,10 @@ class ChatView(APIView):
         )
 
         llm_used = False
-        if llm_enabled():
+        if should_attempt_llm(
+            predicted_intent=prediction["intent"],
+            action_ok=ok,
+        ):
             history_messages = session.messages.order_by("created_at", "id")[:]
             llm_reply = generate_llm_reply(
                 user_text=text,
@@ -403,10 +409,87 @@ class ChatView(APIView):
         updated_context = context_from_entities(current_context, entities)
         updated_context["lastIntent"] = prediction["intent"]
         updated_context["lastActionName"] = action.get("name")
+        previous_result_titles = list(current_context.get("lastResultTitles") or current_context.get("lastRecommendationTitles") or [])
+        previous_result_ids = list(current_context.get("lastResultBookIds") or [])
+
+        result_rows = action_data.get("results") or []
+        if isinstance(result_rows, list) and result_rows:
+            result_titles = [str(item.get("title") or "").strip() for item in result_rows if isinstance(item, dict)]
+            result_titles = [title for title in result_titles if title]
+            result_book_ids = [item.get("id") for item in result_rows if isinstance(item, dict)]
+            result_topics = [str(item.get("topic") or "").strip() for item in result_rows if isinstance(item, dict)]
+            if result_titles:
+                updated_context["lastResultTitles"] = result_titles[:8]
+                updated_context["lastResultBookIds"] = [
+                    value if isinstance(value, int) else None for value in result_book_ids[:8]
+                ]
+                if any(result_topics):
+                    updated_context["lastResultTopics"] = result_topics[:8]
+                updated_context["lastResultSource"] = action.get("name")
+                if len(result_titles) == 1:
+                    updated_context["lastSelectedTitle"] = result_titles[0]
+                    first_id = result_book_ids[0] if result_book_ids and isinstance(result_book_ids[0], int) else None
+                    if first_id is not None:
+                        updated_context["lastSelectedBookId"] = first_id
+                    updated_context["lastSelectedIndex"] = 0
+
         if action_data.get("matched_title"):
-            updated_context["lastBookTitle"] = action_data["matched_title"]
+            matched_title = str(action_data["matched_title"]).strip()
+            updated_context["lastBookTitle"] = matched_title
+            updated_context["lastSelectedTitle"] = matched_title
+        if action_data.get("matched_title"):
+            matched_title = str(action_data["matched_title"]).strip()
+            if previous_result_titles and matched_title in previous_result_titles:
+                selected_index = previous_result_titles.index(matched_title)
+                updated_context["lastSelectedIndex"] = selected_index
+                if selected_index < len(previous_result_ids) and isinstance(previous_result_ids[selected_index], int):
+                    updated_context["lastSelectedBookId"] = previous_result_ids[selected_index]
         if action_data.get("matched_book_id") is not None:
             updated_context["lastBookId"] = action_data["matched_book_id"]
+            updated_context["lastSelectedBookId"] = action_data["matched_book_id"]
+
+        if action.get("name") == "book_info_request":
+            book_payload = action_data.get("book") or {}
+            selected_title = str(book_payload.get("title") or action_data.get("matched_title") or "").strip()
+            selected_id = book_payload.get("id") if isinstance(book_payload.get("id"), int) else action_data.get("matched_book_id")
+            if selected_title:
+                updated_context["lastSelectedTitle"] = selected_title
+                if previous_result_titles and selected_title in previous_result_titles:
+                    selected_index = previous_result_titles.index(selected_title)
+                    updated_context["lastSelectedIndex"] = selected_index
+                    if selected_index < len(previous_result_ids) and isinstance(previous_result_ids[selected_index], int):
+                        updated_context["lastSelectedBookId"] = previous_result_ids[selected_index]
+                else:
+                    updated_context["lastResultTitles"] = [selected_title]
+                    updated_context["lastResultBookIds"] = [selected_id if isinstance(selected_id, int) else None]
+                    updated_context["lastResultSource"] = action.get("name")
+                    updated_context["lastSelectedIndex"] = 0
+                if isinstance(selected_id, int):
+                    updated_context["lastSelectedBookId"] = selected_id
+
+        if action_data.get("error_code") == "ambiguous_match":
+            disambiguation_titles = [str(item).strip() for item in (action_data.get("candidates") or []) if str(item).strip()]
+            if disambiguation_titles:
+                updated_context["lastDisambiguationTitles"] = disambiguation_titles[:8]
+                updated_context["lastClarificationType"] = "book_disambiguation"
+                id_map = {title: book_id for title, book_id in zip(previous_result_titles, previous_result_ids)}
+                updated_context["lastDisambiguationBookIds"] = [
+                    id_map.get(title) if isinstance(id_map.get(title), int) else None for title in disambiguation_titles[:8]
+                ]
+        else:
+            updated_context["lastDisambiguationTitles"] = []
+            updated_context["lastDisambiguationBookIds"] = []
+            updated_context["lastClarificationType"] = ""
+
+        if action.get("name") == "account_status":
+            loan_rows = action_data.get("active_loans") or []
+            loan_ids = [item.get("loan_id") for item in loan_rows if isinstance(item, dict) and isinstance(item.get("loan_id"), int)]
+            updated_context["lastLoanIds"] = loan_ids
+            if len(loan_ids) == 1:
+                updated_context["lastSelectedLoanId"] = loan_ids[0]
+            else:
+                updated_context["lastSelectedLoanId"] = None
+
         if prediction["intent"] == "recommendation_request":
             query_used = str(action_data.get("query_used") or text).strip()
             if query_used:

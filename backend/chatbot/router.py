@@ -39,7 +39,11 @@ def _normalize(text: str) -> str:
     normalized = str(text or "").strip().lower()
     normalized = re.sub(r"\bavaliability\b", "availability", normalized)
     normalized = re.sub(r"\bavailablity\b", "availability", normalized)
+    normalized = re.sub(r"\bavaliable\b", "available", normalized)
+    normalized = re.sub(r"\bavalible\b", "available", normalized)
     normalized = re.sub(r"\bmaths\b", "mathematics", normalized)
+    normalized = re.sub(r"\bboks\b", "books", normalized)
+    normalized = re.sub(r"\bbok\b", "book", normalized)
     normalized = re.sub(r"\bpsycology\b", "psychology", normalized)
     normalized = re.sub(r"\bpsycholgy\b", "psychology", normalized)
     normalized = re.sub(r"\s+", " ", normalized).strip()
@@ -229,7 +233,7 @@ def route_intent_bucket(
             "reason": "recommendation_pattern",
         }
 
-    if re.search(r"\b(available|availability|in stock|on shelf|do you have|have)\b", normalized):
+    if re.search(r"\b(available|availability|in stock|on shelf|do you have|have|got)\b", normalized):
         if has_book:
             return {
                 "bucket": "catalog",

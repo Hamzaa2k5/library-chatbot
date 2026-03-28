@@ -65,4 +65,14 @@ def test_model_runtime_error_gracefully_falls_back(monkeypatch):
 
     assert result["intent"] == "fallback"
     assert result["fallback_used"] is True
-    assert result["confidence"] == 0.0
+    assert 0.0 < result["confidence"] < 0.6
+
+
+def test_real_model_title_lookup_is_not_fallback():
+    predict.load_model.cache_clear()
+
+    result = predict.predict_intent("show me Clean Code")
+
+    assert result["intent"] != "fallback"
+    assert result["fallback_used"] is False
+    assert result["confidence"] > 0.0
