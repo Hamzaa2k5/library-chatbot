@@ -81,6 +81,9 @@ services:
       - mediafiles:/app/media
       - ../backups:/app/backups
       - ../ml_artifacts:/app/ml_artifacts:ro
+    extra_hosts:
+      # Allows containers to reach host services (for local Ollama at host port 11434).
+      - "host.docker.internal:host-gateway"
     depends_on:
       db:
         condition: service_healthy

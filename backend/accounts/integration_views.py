@@ -221,6 +221,44 @@ DEMO_NEWS_ITEMS = [
     },
 ]
 
+DEMO_VIDEO_ITEMS = [
+    {
+        "id": "vid-citation-basics",
+        "title": "Citation Basics for Assignments",
+        "duration": "12m",
+        "summary": "Practical APA/Harvard citation walkthrough with common mistakes.",
+        "topics": ["research", "citations", "writing"],
+    },
+    {
+        "id": "vid-cybersecurity-phishing",
+        "title": "Phishing Defense Fundamentals",
+        "duration": "18m",
+        "summary": "Recognize phishing patterns and respond safely to suspicious messages.",
+        "topics": ["cybersecurity", "security awareness"],
+    },
+    {
+        "id": "vid-database-normalization",
+        "title": "Database Normalization in Practice",
+        "duration": "22m",
+        "summary": "Step-by-step normalization examples from 1NF to 3NF.",
+        "topics": ["database", "computer science"],
+    },
+    {
+        "id": "vid-econometrics-regression",
+        "title": "Regression Models for Beginners",
+        "duration": "25m",
+        "summary": "Intro to linear regression assumptions and interpretation.",
+        "topics": ["econometrics", "statistics"],
+    },
+    {
+        "id": "vid-psychology-research-methods",
+        "title": "Psychology Research Methods Overview",
+        "duration": "15m",
+        "summary": "Experimental design, bias control, and evidence interpretation.",
+        "topics": ["psychology", "research methods"],
+    },
+]
+
 
 def _event_definitions_by_id():
     return {str(item.get("id", "")).strip(): item for item in DEMO_UPCOMING_EVENTS if item.get("id")}

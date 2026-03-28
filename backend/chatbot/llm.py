@@ -5,6 +5,7 @@ import re
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit, urlunsplit
 from typing import Any, Dict, Iterable, List, Optional
 
 from django.conf import settings
@@ -23,7 +24,13 @@ def _env_or_setting(name: str, default: str = "") -> str:
 
 def llm_enabled() -> bool:
     enabled = str(getattr(settings, "CHATBOT_LLM_ENABLED", False)).lower() in {"1", "true", "yes", "on"}
-    return enabled and bool(_env_or_setting("OPENAI_API_KEY"))
+    if not enabled:
+        return False
+    base_url = _env_or_setting("OPENAI_BASE_URL", "https://api.openai.com")
+    if _is_ollama_base_url(base_url):
+        # Local Ollama can run without provider API keys.
+        return True
+    return bool(_env_or_setting("OPENAI_API_KEY"))
 
 
 def _compact_action_data(action_data: Dict[str, Any]) -> Dict[str, Any]:
@@ -118,6 +125,21 @@ def _use_chat_completions_api(base_url: str) -> bool:
     if _is_ollama_base_url(base_url):
         return True
     return False
+
+
+def _normalize_ollama_base_url(base_url: str) -> str:
+    raw = str(base_url or "").strip().rstrip("/")
+    if not raw:
+        return "http://host.docker.internal:11434/v1"
+    parts = urlsplit(raw)
+    path = parts.path or ""
+    if path.endswith("/v1") or path == "/v1":
+        return raw
+    if not path:
+        path = "/v1"
+    else:
+        path = path.rstrip("/") + "/v1"
+    return urlunsplit((parts.scheme, parts.netloc, path, parts.query, parts.fragment))
 
 
 def _retryable_status(status: int) -> bool:
@@ -246,6 +268,8 @@ def generate_llm_reply(
     api_key = _env_or_setting("OPENAI_API_KEY")
     base_url = _env_or_setting("OPENAI_BASE_URL", "https://api.openai.com")
     local_ollama = _is_ollama_base_url(base_url)
+    if local_ollama:
+        base_url = _normalize_ollama_base_url(base_url)
     use_chat_completions = _use_chat_completions_api(base_url)
     if use_chat_completions:
         endpoint = f"{base_url.rstrip('/')}/chat/completions"
@@ -320,14 +344,14 @@ def generate_llm_reply(
         }
 
     data = json.dumps(request_payload).encode("utf-8")
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
     req = urllib.request.Request(
         endpoint,
         data=data,
         method="POST",
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-        },
+        headers=headers,
     )
 
     body: Dict[str, Any] = {}

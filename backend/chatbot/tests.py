@@ -1,4 +1,5 @@
 from datetime import timedelta
+import os
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
@@ -15,6 +16,7 @@ from circulation.models import Loan
 from ml.src.entities import extract_entities
 
 from .entity_linker import link_entities
+from .llm import generate_llm_reply, llm_enabled
 from .models import ChatMessage, ChatSession
 from .router import route_intent_bucket
 from .services import _resolve_book_candidates
@@ -2624,3 +2626,77 @@ class RouterLinkerUnitTests(APITestCase):
         )
         self.assertIsNone(linked.get("topic"))
         self.assertIsNone(meta.get("topic"))
+
+
+class LLMConfigTests(APITestCase):
+    @override_settings(
+        CHATBOT_LLM_ENABLED=True,
+        OPENAI_API_KEY="",
+        OPENAI_BASE_URL="http://host.docker.internal:11434",
+    )
+    @patch.dict(os.environ, {"OPENAI_API_KEY": "", "OPENAI_BASE_URL": "http://host.docker.internal:11434"})
+    def test_llm_enabled_allows_keyless_ollama(self):
+        self.assertTrue(llm_enabled())
+
+    @override_settings(
+        CHATBOT_LLM_ENABLED=True,
+        OPENAI_API_KEY="",
+        OPENAI_BASE_URL="https://api.openai.com",
+    )
+    @patch.dict(os.environ, {"OPENAI_API_KEY": "", "OPENAI_BASE_URL": "https://api.openai.com"})
+    def test_llm_enabled_requires_key_for_non_ollama_provider(self):
+        self.assertFalse(llm_enabled())
+
+    @override_settings(
+        CHATBOT_LLM_ENABLED=True,
+        OPENAI_API_KEY="",
+        OPENAI_BASE_URL="http://host.docker.internal:11434",
+        CHATBOT_LLM_MODEL="llama3.2:3b",
+    )
+    @patch.dict(
+        os.environ,
+        {
+            "OPENAI_API_KEY": "",
+            "OPENAI_BASE_URL": "http://host.docker.internal:11434",
+            "CHATBOT_LLM_API_MODE": "chat",
+        },
+    )
+    @patch("chatbot.llm.urllib.request.urlopen")
+    def test_generate_llm_reply_ollama_uses_v1_endpoint_without_auth_header(self, mock_urlopen):
+        class _FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+            def read(self):
+                return (
+                    b'{"choices":[{"message":{"content":"Organic Chemistry by Paula Yurkanis Bruice (0 available)."}}]}'
+                )
+
+        mock_urlopen.return_value = _FakeResponse()
+        reply = generate_llm_reply(
+            user_text="is organic chemistry available?",
+            base_reply="Organic Chemistry is available with 0 copies on shelf.",
+            predicted_intent="check_availability_stock",
+            entities={"bookTitle": "Organic Chemistry"},
+            action={"name": "check_availability"},
+            action_ok=True,
+            action_data={
+                "results": [
+                    {
+                        "title": "Organic Chemistry",
+                        "author": "Paula Yurkanis Bruice",
+                        "available_copies": 0,
+                    }
+                ]
+            },
+            action_error="",
+            history_messages=[],
+        )
+
+        self.assertIsNotNone(reply)
+        sent_request = mock_urlopen.call_args[0][0]
+        self.assertTrue(sent_request.full_url.endswith("/v1/chat/completions"))
+        self.assertNotIn("Authorization", dict(sent_request.header_items()))
