@@ -1,0 +1,489 @@
+﻿<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LibManage | Book Details</title>
+  <link href="vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="app-theme.css" rel="stylesheet" />
+  <style>
+    :root {
+      --details-bg: #0f1117;
+      --details-surface: rgba(20, 24, 32, 0.78);
+      --details-surface-border: rgba(255, 255, 255, 0.08);
+      --details-soft: rgba(255, 255, 255, 0.72);
+      --details-subtle: rgba(255, 255, 255, 0.58);
+      --details-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+      --details-hero-glow: radial-gradient(circle at 16% 16%, rgba(var(--app-primary-rgb), 0.28), transparent 48%);
+      --details-hero-bg: linear-gradient(130deg, #0d1118, #151a24 45%, #121826);
+      --details-panel-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0));
+      --details-chip-bg: rgba(255, 255, 255, 0.08);
+    }
+
+    html[data-bs-theme="light"] {
+      --details-bg: #eef2f9;
+      --details-surface: rgba(255, 255, 255, 0.92);
+      --details-surface-border: rgba(15, 23, 42, 0.09);
+      --details-soft: rgba(15, 23, 42, 0.74);
+      --details-subtle: rgba(15, 23, 42, 0.58);
+      --details-shadow: 0 22px 45px rgba(15, 23, 42, 0.12);
+      --details-hero-glow: radial-gradient(circle at 16% 16%, rgba(var(--app-primary-rgb), 0.2), transparent 52%);
+      --details-hero-bg: linear-gradient(130deg, #f6f8fd, #edf2ff 45%, #e4ebfb);
+      --details-panel-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.52));
+      --details-chip-bg: rgba(var(--app-primary-rgb), 0.12);
+    }
+
+    body {
+      background: var(--details-bg);
+      color: var(--bs-body-color);
+      min-height: 100vh;
+    }
+
+    .details-nav {
+      backdrop-filter: saturate(1.12) blur(8px);
+      background: color-mix(in srgb, var(--details-surface) 86%, transparent) !important;
+      border-bottom: 1px solid var(--details-surface-border);
+    }
+
+    .brand-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(var(--app-primary-rgb), 0.14);
+      border: 1px solid rgba(var(--app-primary-rgb), 0.36);
+      color: var(--app-primary);
+    }
+
+    .hero-shell {
+      border: 1px solid var(--details-surface-border);
+      border-radius: 28px;
+      background: var(--details-hero-glow), var(--details-hero-bg);
+      box-shadow: var(--details-shadow);
+      overflow: hidden;
+    }
+
+    .hero-shell .hero-copy {
+      color: var(--details-soft);
+      max-width: 760px;
+    }
+
+    .hero-shell .hero-title {
+      font-size: clamp(1.4rem, 3.6vw, 2.35rem);
+      font-weight: 800;
+      line-height: 1.18;
+      letter-spacing: -0.02em;
+      color: var(--bs-emphasis-color);
+    }
+
+    .hero-action-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+    }
+
+    .hero-action-row .btn {
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    .detail-shell {
+      border: 1px solid var(--details-surface-border);
+      border-radius: 24px;
+      background: var(--details-panel-bg);
+      box-shadow: var(--details-shadow);
+      overflow: hidden;
+    }
+
+    .cover-wrap {
+      position: sticky;
+      top: 1.4rem;
+      border-radius: 18px;
+      border: 1px solid var(--details-surface-border);
+      background: color-mix(in srgb, var(--details-surface) 88%, transparent);
+      padding: 0.9rem;
+    }
+
+    #bookCover {
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      object-fit: cover;
+      border-radius: 14px;
+      border: 1px solid var(--details-surface-border);
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.22);
+    }
+
+    .cover-note {
+      margin-top: 0.8rem;
+      font-size: 0.84rem;
+      color: var(--details-subtle);
+      line-height: 1.45;
+    }
+
+    .meta-line {
+      color: var(--details-soft);
+      font-size: 0.96rem;
+      line-height: 1.55;
+    }
+
+    #bookSubjects .badge {
+      border-radius: 999px;
+      background: var(--details-chip-bg) !important;
+      border: 1px solid color-mix(in srgb, var(--app-primary) 28%, transparent) !important;
+      color: var(--bs-emphasis-color);
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      padding: 0.45rem 0.72rem;
+    }
+
+    .rich-section {
+      border: 1px solid var(--details-surface-border);
+      border-radius: 16px;
+      padding: 1rem 1rem 1.05rem;
+      background: color-mix(in srgb, var(--details-surface) 88%, transparent);
+    }
+
+    .rich-section-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: var(--bs-emphasis-color);
+      margin-bottom: 0.55rem;
+    }
+
+    .rich-section p {
+      margin: 0;
+      color: var(--details-soft);
+      line-height: 1.72;
+    }
+
+    .availability-shell {
+      border: 1px solid var(--details-surface-border);
+      border-radius: 20px;
+      background: color-mix(in srgb, var(--details-surface) 90%, transparent);
+      box-shadow: var(--details-shadow);
+      overflow: hidden;
+    }
+
+    .availability-header {
+      padding: 0.9rem 1.1rem;
+      border-bottom: 1px solid var(--details-surface-border);
+      background: color-mix(in srgb, var(--app-primary) 11%, transparent);
+      font-weight: 700;
+      color: var(--bs-emphasis-color);
+    }
+
+    .availability-shell .table {
+      margin-bottom: 0;
+      --bs-table-bg: transparent;
+      --bs-table-striped-bg: color-mix(in srgb, var(--details-surface) 94%, transparent);
+      --bs-table-color: var(--bs-body-color);
+      --bs-table-border-color: var(--details-surface-border);
+    }
+
+    .availability-shell .table thead th {
+      font-size: 0.84rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--details-subtle);
+      border-bottom-width: 1px;
+    }
+
+    .availability-shell .table td {
+      font-size: 0.92rem;
+      vertical-align: middle;
+    }
+
+    .status-pill {
+      border-radius: 999px;
+      padding: 0.23rem 0.55rem;
+      font-size: 0.74rem;
+      border: 1px solid var(--details-surface-border);
+      background: color-mix(in srgb, var(--details-surface) 84%, transparent);
+      color: var(--bs-emphasis-color);
+      text-transform: capitalize;
+      white-space: nowrap;
+      display: inline-block;
+    }
+
+    @media (max-width: 991.98px) {
+      .cover-wrap {
+        position: static;
+      }
+      .hero-shell {
+        border-radius: 18px;
+      }
+      .detail-shell {
+        border-radius: 18px;
+      }
+    }
+  </style>
+</head>
+<body class="bg-body">
+  <nav class="navbar navbar-expand-lg sticky-top details-nav">
+    <div class="container-fluid px-3">
+      <button class="btn btn-outline-secondary d-lg-none me-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar" aria-label="Open menu">
+        <i class="bi bi-list"></i>
+      </button>
+      <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="index.html">
+        <span class="brand-icon"><i class="bi bi-book-half"></i></span>
+        <span>LibManage</span>
+      </a>
+      <div class="d-flex align-items-center gap-2 ms-auto">
+        <button class="btn btn-outline-secondary" id="themeToggle" type="button" aria-label="Toggle theme">
+          <i class="bi bi-moon-fill" id="themeIcon"></i>
+        </button>
+        <div class="dropdown">
+          <button class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" type="button" aria-label="Profile menu">
+            <img data-nav-avatar class="rounded-circle d-none me-1" alt="Profile picture" style="width:24px;height:24px;object-fit:cover;" />
+            <i data-nav-avatar-fallback class="bi bi-person-circle me-1"></i>
+            <span class="d-none d-sm-inline">Student</span>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="user-dashboard.html"><i class="bi bi-person-badge me-2"></i>My Profile</a></li>
+            <li><a class="dropdown-item" href="student-settings.html"><i class="bi bi-gear me-2"></i>Settings/Edit Profile</a></li>
+            <li><a class="dropdown-item" href="student-settings.html#saved"><i class="bi bi-bookmark-star me-2"></i>Saved Items</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item text-danger d-none" id="logoutBtn" href="login.html"><i class="bi bi-box-arrow-right me-2"></i>Logout</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <div class="offcanvas offcanvas-start" tabindex="-1" id="mobileSidebar">
+    <div class="offcanvas-header">
+      <h5 class="offcanvas-title fw-bold">Menu</h5>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
+    </div>
+    <div class="offcanvas-body">
+      <div class="list-group">
+        <a class="list-group-item list-group-item-action" href="user-dashboard.html"><i class="bi bi-speedometer2 me-2"></i>Dashboard</a>
+        <a class="list-group-item list-group-item-action" href="events.html"><i class="bi bi-calendar-event me-2"></i>Events</a>
+        <a class="list-group-item list-group-item-action" href="news.html"><i class="bi bi-newspaper me-2"></i>News</a>
+        <a class="list-group-item list-group-item-action" href="collections.html"><i class="bi bi-stars me-2"></i>New Books</a>
+        <a class="list-group-item list-group-item-action" href="chatbot.html"><i class="bi bi-chat-dots me-2"></i>Chatbot</a>
+        <a class="list-group-item list-group-item-action" href="student-settings.html"><i class="bi bi-gear me-2"></i>Settings</a>
+      </div>
+    </div>
+  </div>
+
+  <main class="container-fluid py-4 px-3 px-lg-4">
+    <section class="hero-shell p-3 p-md-4 mb-4">
+      <div class="d-flex flex-column flex-xl-row justify-content-between align-items-start gap-3">
+        <div class="hero-copy">
+          <div class="hero-title">Book intelligence card</div>
+          <p class="mb-0 mt-2">View title metadata, summary, author context, and live copy availability in one place. This page reads directly from the backend catalog API.</p>
+        </div>
+        <div class="hero-action-row">
+          <a href="collections.html" class="btn btn-outline-primary"><i class="bi bi-arrow-left me-1"></i>Back to Collections</a>
+          <button id="detailReadBtn" class="btn btn-primary d-none" type="button"><i class="bi bi-book me-1"></i>Read eBook</button>
+          <button id="detailDownloadBtn" class="btn btn-outline-primary d-none" type="button"><i class="bi bi-download me-1"></i>Download PDF</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="detailAlert" class="alert alert-info">Loading book details...</div>
+
+    <article id="bookDetailCard" class="detail-shell p-3 p-lg-4 d-none">
+      <div class="row g-4">
+        <div class="col-12 col-md-4 col-xl-3">
+          <div class="cover-wrap">
+            <img id="bookCover" src="Pictures_Evnt/placeholder_image.jpg" alt="Book cover" />
+            <div class="cover-note">
+              Cover preview and quick access actions update based on available catalog metadata.
+            </div>
+          </div>
+        </div>
+
+        <div class="col-12 col-md-8 col-xl-9">
+          <h1 id="bookTitle" class="h2 fw-bold mb-2">Book title</h1>
+          <div id="bookMeta" class="meta-line mb-3"></div>
+          <div id="bookSubjects" class="d-flex flex-wrap gap-2 mb-4"></div>
+
+          <div class="row g-3">
+            <div class="col-12">
+              <section class="rich-section">
+                <div class="rich-section-title"><i class="bi bi-journal-richtext"></i>Summary</div>
+                <p id="bookSummary"></p>
+              </section>
+            </div>
+            <div class="col-12">
+              <section class="rich-section">
+                <div class="rich-section-title"><i class="bi bi-person-vcard"></i>About the Author</div>
+                <p id="bookAuthorDescription"></p>
+              </section>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <section id="copySection" class="availability-shell mt-4 d-none">
+      <div class="availability-header"><i class="bi bi-layers me-1"></i>Availability and Copies</div>
+      <div class="table-responsive">
+        <table class="table table-striped align-middle">
+          <thead>
+            <tr>
+              <th>Barcode</th>
+              <th>Status</th>
+              <th>Branch</th>
+              <th>Shelf</th>
+            </tr>
+          </thead>
+          <tbody id="copyTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="config.js"></script>
+  <script src="app-client.js"></script>
+  <script src="app-theme.js"></script>
+  <script src="script.js"></script>
+  <script>
+    function esc(v) {
+      return String(v ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll("\"", "&quot;");
+    }
+
+    function candidateApiBases() {
+      const cfg = window.APP_CONFIG || {};
+      const configured = [];
+      if (typeof cfg.apiBase === "string" && cfg.apiBase.trim()) configured.push(cfg.apiBase.trim());
+      if (Array.isArray(cfg.apiBaseCandidates)) configured.push(...cfg.apiBaseCandidates.filter((v) => typeof v === "string"));
+      const host = window.location.hostname;
+      const isLocal = !host || host === "127.0.0.1" || host === "localhost";
+      const defaults = isLocal ? ["http://127.0.0.1:5600", "http://127.0.0.1:8000"] : [window.location.origin];
+      return [...configured, ...defaults]
+        .map((base) => String(base || "").trim().replace(/\/+$/, ""))
+        .filter((base, index, arr) => base && arr.indexOf(base) === index);
+    }
+
+    let activeApiBase = candidateApiBases()[0] || window.location.origin;
+    async function apiFetch(path) {
+      const ordered = [activeApiBase, ...candidateApiBases().filter((base) => base !== activeApiBase)];
+      for (const base of ordered) {
+        try {
+          const res = await fetch(`${base}${path}`, { headers: { Accept: "application/json" } });
+          if (res.ok || [400, 401, 403, 404, 409].includes(res.status)) {
+            activeApiBase = base;
+            return res;
+          }
+        } catch (_err) {}
+      }
+      throw new Error("API unavailable");
+    }
+
+    function mapStatusBadge(status) {
+      const value = String(status || "-").toUpperCase();
+      const label = value.replaceAll("_", " ").toLowerCase();
+      return `<span class="status-pill">${esc(label)}</span>`;
+    }
+
+    (async function initBookDetails() {
+      const alertEl = document.getElementById("detailAlert");
+      const card = document.getElementById("bookDetailCard");
+      const copySection = document.getElementById("copySection");
+      const copyTableBody = document.getElementById("copyTableBody");
+      const readBtn = document.getElementById("detailReadBtn");
+      const downloadBtn = document.getElementById("detailDownloadBtn");
+
+      const params = new URLSearchParams(window.location.search);
+      const id = params.get("id");
+      if (!id) {
+        alertEl.className = "alert alert-warning";
+        alertEl.textContent = "Missing book id in URL.";
+        return;
+      }
+
+      try {
+        const res = await apiFetch(`/api/v1/catalog/books/${encodeURIComponent(id)}/`);
+        if (!res.ok) {
+          alertEl.className = "alert alert-danger";
+          alertEl.textContent = `Could not load book details (${res.status}).`;
+          return;
+        }
+
+        const book = await res.json().catch(() => ({}));
+        document.title = `LibManage | ${book.title || "Book Details"}`;
+        document.getElementById("bookTitle").textContent = book.title || "Book";
+        document.getElementById("bookMeta").textContent = [
+          book.author || "Unknown author",
+          book.publication_date || book.year || "Unknown release",
+          book.publisher || "Unknown publisher",
+          book.genre || "General",
+          book.format || "Unknown format",
+        ].filter(Boolean).join(" • ");
+
+        document.getElementById("bookSummary").textContent =
+          book.summary || "No summary available.";
+        document.getElementById("bookAuthorDescription").textContent =
+          book.author_description || "No author description available.";
+
+        const cover = book.cover_image_url || "Pictures_Evnt/placeholder_image.jpg";
+        const img = document.getElementById("bookCover");
+        img.src = cover;
+        img.onerror = () => {
+          img.src = "Pictures_Evnt/placeholder_image.jpg";
+        };
+
+        const subjects = Array.isArray(book.subjects) ? book.subjects : [];
+        const subjectRoot = document.getElementById("bookSubjects");
+        subjectRoot.innerHTML = subjects.length
+          ? subjects
+              .map((s) => `<span class="badge">${esc(s.name || "")}</span>`)
+              .join("")
+          : `<span class="badge">General</span>`;
+
+        const copies = Array.isArray(book.copies) ? book.copies : [];
+        if (copies.length) {
+          copyTableBody.innerHTML = copies
+            .map(
+              (copy) => `
+            <tr>
+              <td>${esc(copy.barcode || "-")}</td>
+              <td>${mapStatusBadge(copy.status || "-")}</td>
+              <td>${esc(copy.branch?.name || "-")}</td>
+              <td>${esc(copy.shelf?.code || "-")}</td>
+            </tr>
+          `
+            )
+            .join("");
+          copySection.classList.remove("d-none");
+        }
+
+        const readUrl = (book.ebook_read_url || book.ebook_pdf_url || "").trim();
+        const pdfUrl = (book.ebook_pdf_url || "").trim();
+        if (readUrl) {
+          readBtn.classList.remove("d-none");
+          readBtn.addEventListener("click", () =>
+            window.open(readUrl, "_blank", "noopener,noreferrer")
+          );
+        }
+        if (pdfUrl) {
+          downloadBtn.classList.remove("d-none");
+          downloadBtn.addEventListener("click", () =>
+            window.open(pdfUrl, "_blank", "noopener,noreferrer")
+          );
+        }
+
+        alertEl.classList.add("d-none");
+        card.classList.remove("d-none");
+      } catch (_err) {
+        alertEl.className = "alert alert-danger";
+        alertEl.textContent = "Catalog API is unavailable right now.";
+      }
+    })();
+  </script>
+</body>
+</html>

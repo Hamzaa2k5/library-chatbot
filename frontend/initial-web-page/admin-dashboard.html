@@ -1,0 +1,1414 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <title>Admin Dashboard | LibManage</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link href="vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+  <link href="vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="app-theme.css" rel="stylesheet">
+</head>
+
+<body class="bg-body">
+  <!-- Top Bar -->
+  <nav class="navbar navbar-expand-lg border-bottom bg-body sticky-top">
+    <div class="container">
+      <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="#">
+        <span class="brand-icon"><i class="bi bi-book-half"></i></span>
+        <span>LibManage</span>
+      </a>
+
+      <div class="d-flex align-items-center gap-2">
+        <button id="themeToggle" class="btn btn-outline-secondary btn-sm" type="button"
+          title="Toggle theme" aria-label="Toggle light/dark theme" aria-pressed="false">
+          <i id="themeIcon" class="bi bi-moon-fill"></i>
+        </button>
+
+        <button id="adminLogoutBtn" class="btn btn-outline-danger btn-sm" type="button">Logout</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container py-4">
+    <!-- Header -->
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+      <div>
+        <h2 class="mb-1">Admin Dashboard</h2>
+        <p class="text-muted mb-0">Manage users, books, and system actions.</p>
+      </div>
+
+      <div class="d-flex gap-2">
+        <a href="index.html" class="btn btn-outline-secondary btn-sm">Home</a>
+        <a href="admin-login.html" class="btn btn-outline-secondary btn-sm">Admin Login</a>
+      </div>
+    </div>
+
+    <!-- Alerts -->
+    <div id="adminAlert" class="alert d-none"></div>
+
+    <!-- Quick Stats -->
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-md-3">
+        <div class="card shadow-sm h-100">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <div class="text-muted small">Total Users</div>
+                <div class="fs-3 fw-semibold" id="statUsers">128</div>
+              </div>
+              <div class="fs-4 text-primary"><i class="bi bi-people"></i></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-6 col-md-3">
+        <div class="card shadow-sm h-100">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <div class="text-muted small">Books</div>
+                <div class="fs-3 fw-semibold" id="statBooks">560</div>
+              </div>
+              <div class="fs-4 text-primary"><i class="bi bi-book"></i></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-6 col-md-3">
+        <div class="card shadow-sm h-100">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <div class="text-muted small">Issued</div>
+                <div class="fs-3 fw-semibold" id="statIssued">74</div>
+              </div>
+              <div class="fs-4 text-primary"><i class="bi bi-arrow-left-right"></i></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-6 col-md-3">
+        <div class="card shadow-sm h-100">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <div class="text-muted small">Overdue</div>
+                <div class="fs-3 fw-semibold text-danger" id="statOverdue">9</div>
+              </div>
+              <div class="fs-4 text-danger"><i class="bi bi-clock-history"></i></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Grid -->
+    <div class="row g-3">
+      <!-- Left: Books CRUD -->
+      <div class="col-lg-8">
+        <div class="card shadow-sm">
+          <div class="card-header bg-body">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <div class="fw-semibold">Manage Books (CRUD UI)</div>
+
+              <div class="d-flex gap-2">
+                <input id="bookSearch" class="form-control form-control-sm" style="max-width: 220px;"
+                  placeholder="Search books...">
+                <button class="btn btn-primary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#addBookModal">
+                  + Add Book
+                </button>
+              </div>
+            </div>
+            <div class="text-muted small mt-2">
+              Connected to backend books APIs.
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle">
+              <thead class="table-light">
+                <tr>
+                  <th style="width: 90px;">ID</th>
+                  <th>Title</th>
+                  <th>Author</th>
+                  <th style="width: 130px;">Status</th>
+                  <th class="text-end" style="width: 220px;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="booksTable">
+                <tr>
+                  <td>#B101</td>
+                  <td>Operating Systems Concepts</td>
+                  <td>Silberschatz</td>
+                  <td><span class="badge text-bg-success">Available</span></td>
+                  <td class="text-end">
+                    <button class="btn btn-outline-primary btn-sm js-view-book" type="button">View</button>
+                    <button class="btn btn-outline-secondary btn-sm js-edit-book" type="button">Edit</button>
+                    <button class="btn btn-outline-danger btn-sm js-delete-book" type="button">Delete</button>
+                  </td>
+                </tr>
+                <tr>
+                  <td>#B102</td>
+                  <td>Database System Concepts</td>
+                  <td>Korth</td>
+                  <td><span class="badge text-bg-warning">Issued</span></td>
+                  <td class="text-end">
+                    <button class="btn btn-outline-primary btn-sm js-view-book" type="button">View</button>
+                    <button class="btn btn-outline-secondary btn-sm js-edit-book" type="button">Edit</button>
+                    <button class="btn btn-outline-danger btn-sm js-delete-book" type="button">Delete</button>
+                  </td>
+                </tr>
+                <tr>
+                  <td>#B103</td>
+                  <td>Computer Networks</td>
+                  <td>Tanenbaum</td>
+                  <td><span class="badge text-bg-success">Available</span></td>
+                  <td class="text-end">
+                    <button class="btn btn-outline-primary btn-sm js-view-book" type="button">View</button>
+                    <button class="btn btn-outline-secondary btn-sm js-edit-book" type="button">Edit</button>
+                    <button class="btn btn-outline-danger btn-sm js-delete-book" type="button">Delete</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="card-footer bg-body d-flex justify-content-between align-items-center">
+            <div class="text-muted small">
+              Tip: Backend can populate this table from API and handle CRUD endpoints.
+            </div>
+            <button class="btn btn-outline-secondary btn-sm" type="button" id="refreshBtn">Refresh</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Student Search + Tools -->
+      <div class="col-lg-4">
+        <!-- Student Search -->
+        <div class="card shadow-sm mb-3">
+          <div class="card-header bg-body fw-semibold">Student Lookup</div>
+          <div class="card-body">
+            <label class="form-label small text-muted mb-1">Search by Student Number</label>
+            <div class="input-group">
+              <input id="studentNumberInput" class="form-control" placeholder="e.g., 21887064 / S12345" />
+              <button class="btn btn-primary" id="studentSearchBtn" type="button">Search</button>
+            </div>
+
+            <div class="text-muted small mt-2">
+              Connected to backend student APIs.
+            </div>
+
+            <hr class="my-3" />
+
+            <!-- Result panel -->
+            <div id="studentResult" class="small">
+              <div class="text-muted">No student selected.</div>
+            </div>
+
+            <!-- Student Actions (only visible when student is loaded) -->
+            <div id="studentActions" class="mt-3 d-none">
+              <div class="fw-semibold mb-2">Student Actions</div>
+
+              <div class="border rounded p-3">
+                <!-- Fine -->
+                <div class="mb-3">
+                  <div class="fw-semibold">Add Fine</div>
+                  <div class="text-muted small mb-2">
+                    Use this for overdue returns, damages, or lost books.
+                  </div>
+
+                  <div class="row g-2">
+                    <div class="col-5">
+                      <label class="form-label small mb-1">Amount (AED)</label>
+                      <input id="fineAmount" type="number" min="0" step="0.5" class="form-control form-control-sm" placeholder="e.g., 10">
+                    </div>
+                    <div class="col-7">
+                      <label class="form-label small mb-1">Reason</label>
+                      <select id="fineReason" class="form-select form-select-sm">
+                        <option value="OVERDUE" selected>Overdue</option>
+                        <option value="DAMAGE">Damage</option>
+                        <option value="LOST">Lost Book</option>
+                        <option value="OTHER">Other</option>
+                      </select>
+                    </div>
+                    <div class="col-12">
+                      <label class="form-label small mb-1">Comment</label>
+                      <input id="fineComment" class="form-control form-control-sm" placeholder="e.g., 3 days late, Book #B102">
+                    </div>
+                  </div>
+
+                  <button id="applyFineBtn" class="btn btn-warning btn-sm mt-2" type="button">
+                    Apply Fine
+                  </button>
+
+                </div>
+
+                <hr />
+
+                <!-- Admin Note -->
+                <div class="mb-3">
+                  <div class="fw-semibold">Add Admin Note</div>
+                  <div class="text-muted small mb-2">
+                    Notes help track special cases (e.g., warnings, payment arrangements).
+                  </div>
+                  <textarea id="adminNote" class="form-control form-control-sm" rows="2" placeholder="Write a note..."></textarea>
+                  <button id="saveNoteBtn" class="btn btn-outline-primary btn-sm mt-2" type="button">
+                    Save Note
+                  </button>
+
+                </div>
+
+                <hr />
+
+                <!-- Status Change -->
+                <div>
+                  <div class="fw-semibold">Change Student Status</div>
+                  <div class="text-muted small mb-2">
+                    Suitable if the student repeatedly returns books late or has unpaid fines.
+                  </div>
+
+                  <div class="d-flex gap-2">
+                    <select id="studentStatusSelect" class="form-select form-select-sm">
+                      <option value="ACTIVE" selected>Active</option>
+                      <option value="SUSPENDED">Suspended</option>
+                    </select>
+                    <button id="updateStatusBtn" class="btn btn-outline-danger btn-sm" type="button">
+                      Update
+                    </button>
+                  </div>
+
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="card shadow-sm mb-3">
+          <div class="card-header bg-body fw-semibold">Quick Actions</div>
+          <div class="card-body d-grid gap-2">
+            <button class="btn btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#addUserModal">
+              + Add User
+            </button>
+            <button class="btn btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#systemModal">
+              System Settings
+            </button>
+            <button class="btn btn-outline-warning" type="button" id="exportBtn">
+              Export Report (Demo)
+            </button>
+          </div>
+        </div>
+
+        <!-- Recent Activity -->
+        <div class="card shadow-sm">
+          <div class="card-header bg-body fw-semibold">Recent Activity</div>
+          <div class="list-group list-group-flush" id="activityList">
+            <div class="list-group-item">
+              <div class="text-muted small">Loading recent activity...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div><!-- /row -->
+  </div><!-- /container -->
+
+  <!-- =========================
+       BOOK CRUD MODALS
+       ========================= -->
+
+  <!-- Create (Add Book) -->
+  <div class="modal fade" id="addBookModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Add Book (Create)</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <div class="modal-body">
+          <form id="addBookForm" novalidate>
+            <input class="form-control mb-2" id="newBookId" placeholder="Book ID (e.g., #B200)" required>
+            <input class="form-control mb-2" id="newBookTitle" placeholder="Title" required>
+            <input class="form-control mb-2" id="newBookAuthor" placeholder="Author" required>
+            <select class="form-select mb-2" id="newBookStatus">
+              <option value="Available" selected>Available</option>
+              <option value="Issued">Issued</option>
+            </select>
+
+            <button class="btn btn-primary w-100" type="submit">Create</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Read (View Book) -->
+  <div class="modal fade" id="viewBookModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Book Details (Read)</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <div class="modal-body">
+          <div class="row g-2">
+            <div class="col-12">
+              <div class="text-muted small">Book ID</div>
+              <div class="fw-semibold" id="viewBookId">-</div>
+            </div>
+            <div class="col-12">
+              <div class="text-muted small">Title</div>
+              <div class="fw-semibold" id="viewBookTitle">-</div>
+            </div>
+            <div class="col-12">
+              <div class="text-muted small">Author</div>
+              <div class="fw-semibold" id="viewBookAuthor">-</div>
+            </div>
+            <div class="col-12">
+              <div class="text-muted small">Status</div>
+              <div class="fw-semibold" id="viewBookStatus">-</div>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="modal-footer">
+          <button class="btn btn-outline-secondary" data-bs-dismiss="modal" type="button">Close</button>
+          <button class="btn btn-primary js-open-edit-from-view" type="button">Edit</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Update (Edit Book) -->
+  <div class="modal fade" id="editBookModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Edit Book (Update)</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <div class="modal-body">
+          <form id="editBookForm" novalidate>
+            <input class="form-control mb-2" id="editBookId" placeholder="Book ID" readonly>
+            <input class="form-control mb-2" id="editBookTitle" placeholder="Title" required>
+            <input class="form-control mb-2" id="editBookAuthor" placeholder="Author" required>
+            <select class="form-select mb-2" id="editBookStatus">
+              <option value="Available">Available</option>
+              <option value="Issued">Issued</option>
+            </select>
+
+            <button class="btn btn-primary w-100" type="submit">Save Changes</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete (Confirm Delete) -->
+  <div class="modal fade" id="deleteBookModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title text-danger">Delete Book (Delete)</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <div class="modal-body">
+          <div class="mb-2">
+            Are you sure you want to delete:
+          </div>
+          <div class="p-2 border rounded bg-body-tertiary">
+            <div class="fw-semibold" id="deleteBookName">-</div>
+            <div class="text-muted small" id="deleteBookId">-</div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button class="btn btn-outline-secondary" data-bs-dismiss="modal" type="button">Cancel</button>
+          <button class="btn btn-danger" id="confirmDeleteBookBtn" type="button">Delete</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================
+       OTHER MODALS
+       ========================= -->
+
+  <!-- Add User Modal -->
+  <div class="modal fade" id="addUserModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Add User</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <div class="modal-body">
+          <form id="addUserForm" novalidate>
+            <input class="form-control mb-2" id="newUserName" placeholder="Full name" required>
+            <input class="form-control mb-2" id="newUserEmail" type="email" placeholder="Email" required>
+            <button class="btn btn-primary w-100" type="submit">Create User</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- System Settings Modal -->
+  <div class="modal fade" id="systemModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">System Settings</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <div class="modal-body">
+          <div class="mb-2">
+            <label class="form-label">Library Name</label>
+            <input id="libraryNameInput" class="form-control" value="LibManage">
+          </div>
+          <div class="mb-2">
+            <label class="form-label">Overdue Days Limit</label>
+            <input id="overdueDaysInput" class="form-control" type="number" value="14">
+          </div>
+          <button id="saveSystemSettingsBtn" class="btn btn-primary w-100" type="button">Save</button>
+          <div class="text-muted small mt-2">
+            Changes are saved via backend settings API.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chatbot -->
+  <button
+    id="chatbotToggle"
+    type="button"
+    class="btn btn-primary rounded-circle position-fixed shadow"
+    style="bottom: 20px; right: 20px; width: 56px; height: 56px; z-index: 1050;"
+    aria-label="Open chatbot"
+  >
+    <i class="bi bi-chat-dots-fill"></i>
+  </button>
+
+  <div
+    id="chatbotBox"
+    class="card shadow position-fixed d-none"
+    style="bottom: 88px; right: 20px; width: 340px; max-width: calc(100vw - 24px); height: 460px; z-index: 1050;"
+  >
+    <div class="card-header d-flex justify-content-between align-items-center gap-2">
+      <div>
+        <div class="fw-semibold">LibManage Bot</div>
+        <div class="small text-muted">Connected to backend ML chat API</div>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <button id="clearChatbot" type="button" class="btn btn-sm btn-outline-secondary">New</button>
+        <button id="closeChatbot" type="button" class="btn-close" aria-label="Close chatbot"></button>
+      </div>
+    </div>
+    <div id="chatMessages" class="card-body overflow-auto" style="height: 320px;">
+      <div class="text-muted small">
+        Ask about books, availability, recommendations, renewals, and account status.
+      </div>
+    </div>
+    <div class="card-footer">
+      <div class="input-group">
+        <input id="chatInput" class="form-control" placeholder="Type a message..." autocomplete="off" />
+        <button id="sendChat" class="btn btn-primary" type="button">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bootstrap JS (for modals) -->
+  <script src="vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+
+  <!-- PDF Export (jsPDF + AutoTable) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="config.js"></script>
+  <script src="app-theme.js"></script>
+
+    <script>
+    const root = document.documentElement;
+    const themeToggle = document.getElementById("themeToggle");
+    const themeIcon = document.getElementById("themeIcon");
+    const adminAlert = document.getElementById("adminAlert");
+    const booksTable = document.getElementById("booksTable");
+    const bookSearch = document.getElementById("bookSearch");
+    const studentNumberInput = document.getElementById("studentNumberInput");
+    const studentSearchBtn = document.getElementById("studentSearchBtn");
+    const studentResult = document.getElementById("studentResult");
+    const studentActions = document.getElementById("studentActions");
+    const activityList = document.getElementById("activityList");
+    const systemModalEl = document.getElementById("systemModal");
+    const systemModal = systemModalEl ? new bootstrap.Modal(systemModalEl) : null;
+    const addUserModalEl = document.getElementById("addUserModal");
+    const addUserModal = addUserModalEl ? new bootstrap.Modal(addUserModalEl) : null;
+    const addBookModalEl = document.getElementById("addBookModal");
+    const addBookModal = addBookModalEl ? new bootstrap.Modal(addBookModalEl) : null;
+    const viewBookModalEl = document.getElementById("viewBookModal");
+    const viewBookModal = viewBookModalEl ? new bootstrap.Modal(viewBookModalEl) : null;
+    const editBookModalEl = document.getElementById("editBookModal");
+    const editBookModal = editBookModalEl ? new bootstrap.Modal(editBookModalEl) : null;
+    const deleteBookModalEl = document.getElementById("deleteBookModal");
+    const deleteBookModal = deleteBookModalEl ? new bootstrap.Modal(deleteBookModalEl) : null;
+    const chatbotToggle = document.getElementById("chatbotToggle");
+    const chatbotBox = document.getElementById("chatbotBox");
+    const closeChatbot = document.getElementById("closeChatbot");
+    const clearChatbot = document.getElementById("clearChatbot");
+    const chatInput = document.getElementById("chatInput");
+    const sendChat = document.getElementById("sendChat");
+    const chatMessages = document.getElementById("chatMessages");
+
+    const config = window.APP_CONFIG || {};
+    const API_BASE = config.apiBase || "http://127.0.0.1:8000";
+    const storageKeys = config.storage || {};
+    const ACCESS_KEY = storageKeys.accessToken || "accessToken";
+    const REFRESH_KEY = storageKeys.refreshToken || "refreshToken";
+    const CURRENT_KEY = storageKeys.currentUser || "currentUser";
+
+    let selectedDeleteBookRef = null;
+    let selectedStudentNumber = null;
+    let bookSearchTimer = null;
+    let chatbotSessionId = null;
+
+    function setTheme(theme) {
+      const safe = (theme === "dark" || theme === "light") ? theme : "light";
+      root.setAttribute("data-bs-theme", safe);
+      if (themeIcon) themeIcon.className = safe === "dark" ? "bi bi-sun-fill" : "bi bi-moon-fill";
+      if (themeToggle) themeToggle.setAttribute("aria-pressed", String(safe === "dark"));
+    }
+
+    function showAlert(type, msg, durationMs = 2600) {
+      if (!adminAlert) return;
+      adminAlert.className = "alert alert-" + type;
+      adminAlert.textContent = msg;
+      adminAlert.classList.remove("d-none");
+      setTimeout(() => adminAlert.classList.add("d-none"), durationMs);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function clearSession() {
+      localStorage.removeItem(ACCESS_KEY);
+      localStorage.removeItem(REFRESH_KEY);
+      localStorage.removeItem(CURRENT_KEY);
+    }
+
+    async function refreshAccessToken() {
+      const refresh = localStorage.getItem(REFRESH_KEY);
+      if (!refresh) return null;
+      const res = await fetch(`${API_BASE}/api/auth/refresh/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh }),
+      });
+      if (!res.ok) return null;
+      const data = await res.json().catch(() => ({}));
+      if (data.access) localStorage.setItem(ACCESS_KEY, data.access);
+      return data.access || null;
+    }
+
+    async function apiFetch(path, options = {}) {
+      const headers = { ...(options.headers || {}) };
+      const token = localStorage.getItem(ACCESS_KEY);
+      if (token) headers.Authorization = `Bearer ${token}`;
+      if (!headers["Content-Type"] && options.body !== undefined) {
+        headers["Content-Type"] = "application/json";
+      }
+
+      const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+      if (res.status !== 401 || options._retry) return res;
+      const refreshed = await refreshAccessToken();
+      if (!refreshed) return res;
+      return apiFetch(path, { ...options, _retry: true });
+    }
+
+    async function getErrorMessage(res, fallback = "Request failed") {
+      const data = await res.json().catch(() => ({}));
+      return data.detail || data.error || fallback;
+    }
+
+    function normalizeBookRef(rawValue) {
+      let token = String(rawValue || "").trim();
+      if (!token) return "";
+      if (token.startsWith("#")) token = token.slice(1);
+      return token;
+    }
+
+    function parseRowBook(row) {
+      const tds = row.querySelectorAll("td");
+      return {
+        id: (tds[0]?.textContent || "").trim(),
+        title: (tds[1]?.textContent || "").trim(),
+        author: (tds[2]?.textContent || "").trim(),
+        status: (tds[3]?.textContent || "").replace(/\s+/g, " ").trim(),
+      };
+    }
+
+    function statusBadge(status) {
+      const isIssued = String(status || "").toLowerCase() === "issued";
+      return `<span class="badge ${isIssued ? "text-bg-warning" : "text-bg-success"}">${isIssued ? "Issued" : "Available"}</span>`;
+    }
+
+    function renderBooksTable(books) {
+      if (!booksTable) return;
+      if (!Array.isArray(books) || books.length === 0) {
+        booksTable.innerHTML = `
+          <tr>
+            <td colspan="5" class="text-center text-muted py-4">No books found.</td>
+          </tr>
+        `;
+        return;
+      }
+
+      booksTable.innerHTML = books.map((book) => {
+        const idLabel = `#B${book.id}`;
+        const ref = `B${book.id}`;
+        return `
+          <tr data-book-ref="${escapeHtml(ref)}">
+            <td>${escapeHtml(idLabel)}</td>
+            <td>${escapeHtml(book.title)}</td>
+            <td>${escapeHtml(book.author)}</td>
+            <td>${statusBadge(book.status)}</td>
+            <td class="text-end">
+              <button class="btn btn-outline-primary btn-sm js-view-book" type="button">View</button>
+              <button class="btn btn-outline-secondary btn-sm js-edit-book" type="button">Edit</button>
+              <button class="btn btn-outline-danger btn-sm js-delete-book" type="button">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderStudentResult(state, data = null) {
+      if (!studentResult) return;
+
+      if (state === "idle") {
+        studentResult.innerHTML = `<div class="text-muted">No student selected.</div>`;
+        selectedStudentNumber = null;
+        studentActions?.classList.add("d-none");
+        return;
+      }
+
+      if (state === "loading") {
+        studentResult.innerHTML = `
+          <div class="d-flex align-items-center gap-2">
+            <div class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></div>
+            <div class="text-muted">Searching...</div>
+          </div>
+        `;
+        studentActions?.classList.add("d-none");
+        return;
+      }
+
+      if (state === "notfound") {
+        studentResult.innerHTML = `<div class="alert alert-warning py-2 mb-0">No student found.</div>`;
+        selectedStudentNumber = null;
+        studentActions?.classList.add("d-none");
+        return;
+      }
+
+      selectedStudentNumber = data.studentNumber || null;
+      studentResult.innerHTML = `
+        <div class="alert alert-success py-2 mb-3">Student loaded.</div>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <tbody>
+              <tr><th style="width: 40%;">Student Number</th><td>${escapeHtml(data.studentNumber)}</td></tr>
+              <tr><th>Full Name</th><td>${escapeHtml(data.fullName)}</td></tr>
+              <tr><th>Email</th><td>${escapeHtml(data.email)}</td></tr>
+              <tr><th>Phone</th><td>${escapeHtml(data.phone)}</td></tr>
+              <tr><th>Course</th><td>${escapeHtml(data.course)}</td></tr>
+              <tr><th>Status</th><td>${escapeHtml(data.status)}</td></tr>
+              <tr><th>Unpaid Fines</th><td>${escapeHtml(data.unpaidFines || "0.00")} AED</td></tr>
+            </tbody>
+          </table>
+        </div>
+      `;
+      studentActions?.classList.remove("d-none");
+      const statusSelect = document.getElementById("studentStatusSelect");
+      if (statusSelect) {
+        statusSelect.value = String(data.status).toUpperCase().includes("SUSP") ? "SUSPENDED" : "ACTIVE";
+      }
+    }
+
+    function timeAgo(isoTimestamp) {
+      const ts = Date.parse(isoTimestamp || "");
+      if (Number.isNaN(ts)) return "-";
+      const seconds = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+      if (seconds < 60) return `${seconds}s`;
+      const minutes = Math.floor(seconds / 60);
+      if (minutes < 60) return `${minutes}m`;
+      const hours = Math.floor(minutes / 60);
+      if (hours < 24) return `${hours}h`;
+      const days = Math.floor(hours / 24);
+      return `${days}d`;
+    }
+
+    function renderRecentActivity(rows) {
+      if (!activityList) return;
+      if (!Array.isArray(rows) || rows.length === 0) {
+        activityList.innerHTML = `
+          <div class="list-group-item">
+            <div class="text-muted small">No recent activity found.</div>
+          </div>
+        `;
+        return;
+      }
+
+      activityList.innerHTML = rows.map((row) => {
+        const title = `${row.action || "ACTION"} - ${row.target_model || "Target"}`;
+        const detailParts = [];
+        if (row.reason) detailParts.push(row.reason);
+        if (row.actor_username) detailParts.push(`by ${row.actor_username}`);
+        const detail = detailParts.join(" ");
+        return `
+          <div class="list-group-item">
+            <div class="d-flex justify-content-between">
+              <div class="fw-semibold">${escapeHtml(title)}</div>
+              <div class="text-muted small">${escapeHtml(timeAgo(row.timestamp))}</div>
+            </div>
+            <div class="text-muted small">${escapeHtml(detail || `id ${row.id}`)}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function appendChatBubble(text, sender) {
+      if (!chatMessages) return;
+      const wrapper = document.createElement("div");
+      wrapper.className = `mb-2 d-flex ${sender === "user" ? "justify-content-end" : "justify-content-start"}`;
+
+      const bubble = document.createElement("div");
+      bubble.className = sender === "user"
+        ? "rounded-3 px-3 py-2 small bg-primary text-white"
+        : "rounded-3 px-3 py-2 small bg-body-tertiary border";
+      bubble.style.maxWidth = "88%";
+      bubble.textContent = String(text || "");
+      wrapper.appendChild(bubble);
+      chatMessages.appendChild(wrapper);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    function appendChatMeta(metaText) {
+      if (!chatMessages || !metaText) return;
+      const metaRow = document.createElement("div");
+      metaRow.className = "mb-2 small text-muted text-start";
+      metaRow.textContent = String(metaText);
+      chatMessages.appendChild(metaRow);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    function appendChatTyping() {
+      if (!chatMessages) return null;
+      const row = document.createElement("div");
+      row.className = "mb-2 d-flex justify-content-start";
+      row.setAttribute("data-chat-typing", "1");
+
+      const bubble = document.createElement("div");
+      bubble.className = "rounded-3 px-3 py-2 small bg-body-tertiary border text-muted";
+      bubble.textContent = "Thinking...";
+      row.appendChild(bubble);
+      chatMessages.appendChild(row);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+      return row;
+    }
+
+    function resetChatWindow() {
+      chatbotSessionId = null;
+      if (!chatMessages) return;
+      chatMessages.innerHTML = `
+        <div class="text-muted small">
+          Ask about books, availability, recommendations, renewals, and account status.
+        </div>
+      `;
+    }
+
+    async function sendChatMessage() {
+      const text = (chatInput?.value || "").trim();
+      if (!text) return;
+
+      appendChatBubble(text, "user");
+      chatInput.value = "";
+      if (chatInput) chatInput.disabled = true;
+      if (sendChat) sendChat.disabled = true;
+
+      const typingRow = appendChatTyping();
+      try {
+        const payload = { text };
+        if (chatbotSessionId) payload.session_id = chatbotSessionId;
+
+        const res = await apiFetch("/api/v1/ml/chat/", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const errMsg = data.detail || data.error || "Chatbot request failed.";
+          appendChatBubble(errMsg, "bot");
+          return;
+        }
+
+        if (data.session_id) chatbotSessionId = data.session_id;
+        appendChatBubble(data.reply || "No response returned.", "bot");
+      } catch (err) {
+        appendChatBubble("Unable to reach chatbot service right now.", "bot");
+      } finally {
+        typingRow?.remove();
+        if (chatInput) {
+          chatInput.disabled = false;
+          chatInput.focus();
+        }
+        if (sendChat) sendChat.disabled = false;
+      }
+    }
+
+    chatbotToggle?.addEventListener("click", () => {
+      chatbotBox?.classList.toggle("d-none");
+      if (chatInput && chatbotBox && !chatbotBox.classList.contains("d-none")) {
+        chatInput.focus();
+      }
+    });
+
+    closeChatbot?.addEventListener("click", () => chatbotBox?.classList.add("d-none"));
+    clearChatbot?.addEventListener("click", resetChatWindow);
+    sendChat?.addEventListener("click", () => { void sendChatMessage(); });
+    chatInput?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        void sendChatMessage();
+      }
+    });
+
+    async function ensureAdminSession() {
+      const token = localStorage.getItem(ACCESS_KEY);
+      if (!token) {
+        window.location.href = "admin-login.html";
+        return false;
+      }
+
+      const profileRes = await apiFetch("/api/me/", { method: "GET" });
+      if (!profileRes.ok) {
+        clearSession();
+        window.location.href = "admin-login.html";
+        return false;
+      }
+
+      const profile = await profileRes.json().catch(() => ({}));
+      localStorage.setItem(CURRENT_KEY, JSON.stringify(profile));
+      const adminRes = await apiFetch("/api/v1/dashboard/admin/", { method: "GET" });
+      if (!adminRes.ok) {
+        const msg = await getErrorMessage(adminRes, "Admin access denied.");
+        showAlert("danger", msg, 3000);
+        clearSession();
+        setTimeout(() => (window.location.href = "admin-login.html"), 900);
+        return false;
+      }
+
+      return true;
+    }
+
+    async function loadBooks() {
+      const query = (bookSearch?.value || "").trim();
+      const params = new URLSearchParams();
+      if (query) params.set("q", query);
+      const path = params.toString() ? `/api/books/?${params.toString()}` : "/api/books/";
+      const res = await apiFetch(path, { method: "GET" });
+      if (!res.ok) {
+        throw new Error(await getErrorMessage(res, "Failed to load books."));
+      }
+      const books = await res.json().catch(() => []);
+      renderBooksTable(books);
+      return books;
+    }
+
+    async function loadStats() {
+      const results = await Promise.allSettled([
+        apiFetch("/api/v1/admin/users/", { method: "GET" }),
+        apiFetch("/api/books/", { method: "GET" }),
+        apiFetch("/api/v1/admin/reports/overdues/?page=1&page_size=1", { method: "GET" }),
+      ]);
+
+      const usersEl = document.getElementById("statUsers");
+      const booksEl = document.getElementById("statBooks");
+      const issuedEl = document.getElementById("statIssued");
+      const overdueEl = document.getElementById("statOverdue");
+
+      if (results[0].status === "fulfilled" && results[0].value.ok) {
+        const users = await results[0].value.json().catch(() => []);
+        if (usersEl) usersEl.textContent = String(Array.isArray(users) ? users.length : 0);
+      }
+
+      if (results[1].status === "fulfilled" && results[1].value.ok) {
+        const books = await results[1].value.json().catch(() => []);
+        const total = Array.isArray(books) ? books.length : 0;
+        const issued = Array.isArray(books) ? books.filter((b) => String(b.status).toLowerCase() === "issued").length : 0;
+        if (booksEl) booksEl.textContent = String(total);
+        if (issuedEl) issuedEl.textContent = String(issued);
+      }
+
+      if (results[2].status === "fulfilled" && results[2].value.ok) {
+        const overdues = await results[2].value.json().catch(() => ({}));
+        const count = overdues.count ?? overdues.meta?.total ?? 0;
+        if (overdueEl) overdueEl.textContent = String(count);
+      }
+    }
+
+    async function loadSystemSettings() {
+      const res = await apiFetch("/api/settings/", { method: "GET" });
+      if (!res.ok) {
+        throw new Error(await getErrorMessage(res, "Failed to load settings."));
+      }
+      const settings = await res.json().catch(() => ({}));
+      const libNameEl = document.getElementById("libraryNameInput");
+      const overdueEl = document.getElementById("overdueDaysInput");
+      if (libNameEl) libNameEl.value = settings.libraryName || "LibManage";
+      if (overdueEl) overdueEl.value = settings.overdueDaysLimit || 14;
+    }
+
+    async function loadRecentActivity() {
+      const res = await apiFetch("/api/v1/admin/audit-logs/?page=1&page_size=6", { method: "GET" });
+      if (!res.ok) {
+        throw new Error(await getErrorMessage(res, "Failed to load recent activity."));
+      }
+      const payload = await res.json().catch(() => ({}));
+      renderRecentActivity(payload.results || []);
+    }
+
+    async function fetchStudent(studentNumber) {
+      const res = await apiFetch(`/api/students/${encodeURIComponent(studentNumber)}/`, { method: "GET" });
+      if (res.status === 404) {
+        renderStudentResult("notfound");
+        return null;
+      }
+      if (!res.ok) {
+        throw new Error(await getErrorMessage(res, "Failed to fetch student."));
+      }
+      const student = await res.json().catch(() => ({}));
+      renderStudentResult("found", student);
+      return student;
+    }
+
+    async function handleStudentSearch() {
+      const q = (studentNumberInput?.value || "").trim();
+      if (!q) {
+        showAlert("warning", "Please enter a student number.");
+        renderStudentResult("idle");
+        return;
+      }
+
+      renderStudentResult("loading");
+      try {
+        const student = await fetchStudent(q);
+        if (student) showAlert("success", "Student details loaded.");
+      } catch (err) {
+        showAlert("danger", err.message || "Unable to search student.");
+      }
+    }
+
+    async function loadBookDetailsIntoView(bookRef, fallback = null) {
+      const ref = normalizeBookRef(bookRef);
+      if (!ref) return;
+      const res = await apiFetch(`/api/books/${encodeURIComponent(ref)}/`, { method: "GET" });
+      if (res.ok) {
+        const book = await res.json().catch(() => ({}));
+        document.getElementById("viewBookId").textContent = `#B${book.id}`;
+        document.getElementById("viewBookTitle").textContent = book.title || "-";
+        document.getElementById("viewBookAuthor").textContent = book.author || "-";
+        document.getElementById("viewBookStatus").textContent = book.status || "-";
+        return;
+      }
+
+      if (fallback) {
+        document.getElementById("viewBookId").textContent = fallback.id || "-";
+        document.getElementById("viewBookTitle").textContent = fallback.title || "-";
+        document.getElementById("viewBookAuthor").textContent = fallback.author || "-";
+        document.getElementById("viewBookStatus").textContent = fallback.status || "-";
+      }
+    }
+
+    bookSearch?.addEventListener("input", () => {
+      clearTimeout(bookSearchTimer);
+      bookSearchTimer = setTimeout(async () => {
+        try {
+          await loadBooks();
+        } catch (err) {
+          showAlert("danger", err.message || "Failed to search books.");
+        }
+      }, 250);
+    });
+
+    booksTable?.addEventListener("click", async (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+
+      const row = e.target.closest("tr");
+      if (!row) return;
+      const rowBook = parseRowBook(row);
+      const bookRef = row.dataset.bookRef || normalizeBookRef(rowBook.id);
+
+      if (btn.classList.contains("js-view-book")) {
+        await loadBookDetailsIntoView(bookRef, rowBook);
+        viewBookModal?.show();
+        return;
+      }
+
+      if (btn.classList.contains("js-edit-book")) {
+        document.getElementById("editBookId").value = rowBook.id || "";
+        document.getElementById("editBookTitle").value = rowBook.title || "";
+        document.getElementById("editBookAuthor").value = rowBook.author || "";
+        document.getElementById("editBookStatus").value = rowBook.status === "Issued" ? "Issued" : "Available";
+        editBookModal?.show();
+        return;
+      }
+
+      if (btn.classList.contains("js-delete-book")) {
+        selectedDeleteBookRef = bookRef;
+        document.getElementById("deleteBookName").textContent = rowBook.title || "-";
+        document.getElementById("deleteBookId").textContent = rowBook.id || "-";
+        deleteBookModal?.show();
+      }
+    });
+
+    document.querySelector(".js-open-edit-from-view")?.addEventListener("click", () => {
+      const id = document.getElementById("viewBookId")?.textContent?.trim() || "";
+      const title = document.getElementById("viewBookTitle")?.textContent?.trim() || "";
+      const author = document.getElementById("viewBookAuthor")?.textContent?.trim() || "";
+      const status = document.getElementById("viewBookStatus")?.textContent?.trim() || "Available";
+      document.getElementById("editBookId").value = id;
+      document.getElementById("editBookTitle").value = title;
+      document.getElementById("editBookAuthor").value = author;
+      document.getElementById("editBookStatus").value = status === "Issued" ? "Issued" : "Available";
+      viewBookModal?.hide();
+      editBookModal?.show();
+    });
+
+    document.getElementById("addBookForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        id: document.getElementById("newBookId")?.value?.trim() || "",
+        title: document.getElementById("newBookTitle")?.value?.trim() || "",
+        author: document.getElementById("newBookAuthor")?.value?.trim() || "",
+        status: document.getElementById("newBookStatus")?.value?.trim() || "Available",
+      };
+
+      if (!payload.title || !payload.author) {
+        showAlert("warning", "Title and author are required.");
+        return;
+      }
+
+      const res = await apiFetch("/api/books/", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        showAlert("danger", await getErrorMessage(res, "Unable to create book."));
+        return;
+      }
+
+      showAlert("success", "Book created.");
+      e.target.reset();
+      addBookModal?.hide();
+      await loadBooks();
+      await loadStats();
+      await loadRecentActivity();
+    });
+
+    document.getElementById("editBookForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const editId = document.getElementById("editBookId")?.value?.trim() || "";
+      const ref = normalizeBookRef(editId);
+      const payload = {
+        title: document.getElementById("editBookTitle")?.value?.trim() || "",
+        author: document.getElementById("editBookAuthor")?.value?.trim() || "",
+        status: document.getElementById("editBookStatus")?.value?.trim() || "Available",
+      };
+
+      if (!ref) {
+        showAlert("warning", "Invalid book reference.");
+        return;
+      }
+
+      const res = await apiFetch(`/api/books/${encodeURIComponent(ref)}/`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        showAlert("danger", await getErrorMessage(res, "Unable to update book."));
+        return;
+      }
+
+      showAlert("success", "Book updated.");
+      editBookModal?.hide();
+      await loadBooks();
+      await loadStats();
+      await loadRecentActivity();
+    });
+
+    document.getElementById("confirmDeleteBookBtn")?.addEventListener("click", async () => {
+      const ref = normalizeBookRef(selectedDeleteBookRef);
+      if (!ref) {
+        showAlert("warning", "No book selected to delete.");
+        return;
+      }
+      const res = await apiFetch(`/api/books/${encodeURIComponent(ref)}/`, { method: "DELETE" });
+      if (!res.ok) {
+        showAlert("danger", await getErrorMessage(res, "Unable to delete book."));
+        return;
+      }
+
+      showAlert("success", "Book deleted.");
+      selectedDeleteBookRef = null;
+      deleteBookModal?.hide();
+      await loadBooks();
+      await loadStats();
+      await loadRecentActivity();
+    });
+
+    studentSearchBtn?.addEventListener("click", handleStudentSearch);
+    studentNumberInput?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        handleStudentSearch();
+      }
+    });
+
+    document.getElementById("applyFineBtn")?.addEventListener("click", async () => {
+      if (!selectedStudentNumber) {
+        showAlert("warning", "Search and load a student first.");
+        return;
+      }
+
+      const amount = Number(document.getElementById("fineAmount")?.value || 0);
+      const reason = document.getElementById("fineReason")?.value || "OVERDUE";
+      const comment = document.getElementById("fineComment")?.value?.trim() || "";
+      if (!amount || amount <= 0) {
+        showAlert("warning", "Enter a valid fine amount.");
+        return;
+      }
+
+      const res = await apiFetch(`/api/students/${encodeURIComponent(selectedStudentNumber)}/fines/`, {
+        method: "POST",
+        body: JSON.stringify({ amount, currency: "AED", reason, comment }),
+      });
+      if (!res.ok) {
+        showAlert("danger", await getErrorMessage(res, "Unable to apply fine."));
+        return;
+      }
+
+      showAlert("success", "Fine applied.");
+      document.getElementById("fineAmount").value = "";
+      document.getElementById("fineComment").value = "";
+      document.getElementById("fineReason").value = "OVERDUE";
+      await fetchStudent(selectedStudentNumber);
+      await loadRecentActivity();
+    });
+
+    document.getElementById("saveNoteBtn")?.addEventListener("click", async () => {
+      if (!selectedStudentNumber) {
+        showAlert("warning", "Search and load a student first.");
+        return;
+      }
+
+      const note = document.getElementById("adminNote")?.value?.trim() || "";
+      if (!note) {
+        showAlert("warning", "Write a note first.");
+        return;
+      }
+
+      const res = await apiFetch(`/api/students/${encodeURIComponent(selectedStudentNumber)}/notes/`, {
+        method: "POST",
+        body: JSON.stringify({ note }),
+      });
+      if (!res.ok) {
+        showAlert("danger", await getErrorMessage(res, "Unable to save note."));
+        return;
+      }
+
+      showAlert("success", "Note saved.");
+      document.getElementById("adminNote").value = "";
+      await fetchStudent(selectedStudentNumber);
+      await loadRecentActivity();
+    });
+
+    document.getElementById("updateStatusBtn")?.addEventListener("click", async () => {
+      if (!selectedStudentNumber) {
+        showAlert("warning", "Search and load a student first.");
+        return;
+      }
+
+      const status = document.getElementById("studentStatusSelect")?.value || "ACTIVE";
+      const res = await apiFetch(`/api/students/${encodeURIComponent(selectedStudentNumber)}/`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) {
+        showAlert("danger", await getErrorMessage(res, "Unable to update status."));
+        return;
+      }
+
+      const updated = await res.json().catch(() => ({}));
+      renderStudentResult("found", updated);
+      showAlert("success", "Student status updated.");
+      await loadRecentActivity();
+    });
+
+    document.getElementById("addUserForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        fullName: document.getElementById("newUserName")?.value?.trim() || "",
+        email: (document.getElementById("newUserEmail")?.value || "").trim(),
+      };
+      if (!payload.fullName || !payload.email) {
+        showAlert("warning", "Full name and email are required.");
+        return;
+      }
+
+      const res = await apiFetch("/api/users/", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        showAlert("danger", await getErrorMessage(res, "Unable to create user."));
+        return;
+      }
+
+      const created = await res.json().catch(() => ({}));
+      const msg = created.temporaryPassword
+        ? `User created. Temp password: ${created.temporaryPassword}`
+        : "User created.";
+      showAlert("success", msg, 5000);
+      e.target.reset();
+      addUserModal?.hide();
+      await loadStats();
+      await loadRecentActivity();
+    });
+
+    systemModalEl?.addEventListener("show.bs.modal", async () => {
+      try {
+        await loadSystemSettings();
+      } catch (err) {
+        showAlert("danger", err.message || "Unable to load settings.");
+      }
+    });
+
+    document.getElementById("saveSystemSettingsBtn")?.addEventListener("click", async () => {
+      const libraryName = document.getElementById("libraryNameInput")?.value?.trim() || "";
+      const overdueDaysLimit = Number(document.getElementById("overdueDaysInput")?.value || 0);
+      const res = await apiFetch("/api/settings/", {
+        method: "PATCH",
+        body: JSON.stringify({ libraryName, overdueDaysLimit }),
+      });
+      if (!res.ok) {
+        showAlert("danger", await getErrorMessage(res, "Unable to save settings."));
+        return;
+      }
+
+      showAlert("success", "Settings updated.");
+      systemModal?.hide();
+      await loadRecentActivity();
+    });
+
+    function exportReportToPDF() {
+      try {
+        const hasJsPdf = window.jspdf && window.jspdf.jsPDF;
+        if (!hasJsPdf) throw new Error("jsPDF not loaded");
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ unit: "pt", format: "a4" });
+        const now = new Date();
+        const title = "LibManage - Admin Report";
+        const subtitle = `Generated: ${now.toLocaleString()}`;
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(16);
+        doc.text(title, 40, 50);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(10);
+        doc.text(subtitle, 40, 70);
+
+        const stats = [
+          ["Total Users", document.getElementById("statUsers")?.textContent?.trim() || "-"],
+          ["Books", document.getElementById("statBooks")?.textContent?.trim() || "-"],
+          ["Issued", document.getElementById("statIssued")?.textContent?.trim() || "-"],
+          ["Overdue", document.getElementById("statOverdue")?.textContent?.trim() || "-"],
+        ];
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(12);
+        doc.text("Quick Stats", 40, 105);
+        if (doc.autoTable) {
+          doc.autoTable({
+            startY: 115,
+            head: [["Metric", "Value"]],
+            body: stats,
+            styles: { font: "helvetica", fontSize: 10 },
+            headStyles: { fillColor: [245, 245, 245], textColor: 20 },
+            theme: "grid",
+            margin: { left: 40, right: 40 },
+          });
+        }
+
+        doc.save(`LibManage_Admin_Report_${now.toISOString().slice(0, 10)}.pdf`);
+        showAlert("success", "PDF downloaded successfully.");
+      } catch (err) {
+        console.error(err);
+        showAlert("warning", "PDF export unavailable. Opening print dialog instead...");
+        window.print();
+      }
+    }
+
+    document.getElementById("exportBtn")?.addEventListener("click", exportReportToPDF);
+
+    document.getElementById("refreshBtn")?.addEventListener("click", async () => {
+      try {
+        await Promise.all([loadBooks(), loadStats(), loadRecentActivity()]);
+        if (selectedStudentNumber) await fetchStudent(selectedStudentNumber);
+        showAlert("secondary", "Data refreshed.");
+      } catch (err) {
+        showAlert("danger", err.message || "Refresh failed.");
+      }
+    });
+
+    document.getElementById("adminLogoutBtn")?.addEventListener("click", () => {
+      clearSession();
+      window.location.href = "admin-login.html";
+    });
+
+    const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    setTheme(prefersDark ? "dark" : "light");
+    themeToggle?.addEventListener("click", () => {
+      const current = root.getAttribute("data-bs-theme") === "dark" ? "dark" : "light";
+      setTheme(current === "dark" ? "light" : "dark");
+    });
+
+    (async function init() {
+      renderStudentResult("idle");
+      const ok = await ensureAdminSession();
+      if (!ok) return;
+      try {
+        await Promise.all([loadBooks(), loadStats(), loadRecentActivity()]);
+      } catch (err) {
+        showAlert("danger", err.message || "Unable to load dashboard data.");
+      }
+    })();
+  </script>
+</body>
+</html>
+

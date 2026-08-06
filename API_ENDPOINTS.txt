@@ -1,0 +1,152 @@
+LEXI Backend API Endpoints (Current)
+====================================
+Frontend Contract Version: v1.4-m4 (frozen 2026-03-20)
+
+Base URL (local):
+http://127.0.0.1:8000
+
+Auth
+----
+POST /api/auth/register/
+POST /api/auth/login/
+POST /api/auth/refresh/
+POST /api/auth/logout/
+GET  /api/auth/sso/login-url/
+POST /api/auth/sso/callback/
+GET  /api/me/
+
+Health and Docs
+---------------
+GET /api/health/
+GET /api/schema/
+GET /api/docs/
+
+Catalog
+-------
+GET    /api/v1/catalog/search/
+GET    /api/v1/catalog/feeds/new-arrivals/
+GET    /api/v1/catalog/feeds/trending/
+GET    /api/v1/catalog/scan/
+GET    /api/v1/catalog/isbn-lookup/
+GET    /api/v1/catalog/books/
+POST   /api/v1/catalog/books/
+GET    /api/v1/catalog/books/{id}/
+PUT    /api/v1/catalog/books/{id}/
+PATCH  /api/v1/catalog/books/{id}/
+DELETE /api/v1/catalog/books/{id}/
+POST   /api/v1/catalog/books/{id}/copies/
+GET    /api/v1/catalog/copies/{id}/
+PUT    /api/v1/catalog/copies/{id}/
+PATCH  /api/v1/catalog/copies/{id}/
+DELETE /api/v1/catalog/copies/{id}/
+
+Circulation
+-----------
+POST /api/loans/borrow/
+GET  /api/loans/me/
+POST /api/loans/loans/{loan_id}/renew/
+POST /api/loans/loans/{loan_id}/return/
+
+Fines
+-----
+GET  /api/fines/
+POST /api/fines/{fine_id}/pay/
+POST /api/fines/{fine_id}/waive/
+
+Dashboard
+---------
+GET /api/v1/dashboard/student/
+GET /api/v1/dashboard/librarian/
+GET /api/v1/dashboard/admin/
+
+Chatbot / ML (Milestone 4)
+--------------------------
+POST /api/v1/ml/predict-intent/
+POST /api/v1/ml/chat/
+GET  /api/v1/ml/sessions/{session_id}/history/
+
+Notes:
+- `/api/v1/ml/chat/` requires authenticated JWT and derives role server-side.
+- Chat sessions/history are persisted in DB (`chatbot_chatsession`, `chatbot_chatmessage`).
+- Model version/path are runtime-configurable with `ML_MODEL_VERSION` and `ML_MODEL_PATH`.
+- LLM polish is optional and controlled with `CHATBOT_LLM_*` env vars. The API returns `llm_used=true|false`.
+- Intent coverage includes greeting, search catalog, recommendations, availability, book-info, renewal, account status, FAQ, and fallback.
+- Hybrid fallback routing is enabled: if classifier falls back, keyword/entity rules can still route to actionable intents. Response includes `heuristic_override=true|false`.
+- Response contract also includes `matched_title`, `match_type`, `match_confidence`, and `next_step`.
+
+Admin Ops (Milestone 3 - Day 1)
+-------------------------------
+GET    /api/v1/admin/users/
+PATCH  /api/v1/admin/users/{user_id}/role/
+GET    /api/v1/admin/users/{user_id}/borrow-block/
+POST   /api/v1/admin/users/{user_id}/borrow-block/
+DELETE /api/v1/admin/users/{user_id}/borrow-block/
+
+Admin Reports and Audit (Milestone 3 - Day 2)
+----------------------------------------------
+GET /api/v1/admin/reports/overdues/
+GET /api/v1/admin/reports/holds/
+GET /api/v1/admin/reports/popular-titles/
+GET /api/v1/admin/reports/inventory/
+GET /api/v1/admin/audit-logs/
+
+CSV export:
+- add query `?export=csv` to any of the report/audit endpoints above
+
+Day 3 query support:
+- pagination: `?page=1&page_size=25` on all admin report/audit JSON endpoints
+- overdues filters: `due_from`, `due_to`, `user_id`, `book_id`, `q`, `min_days_overdue`
+- holds filters: `status`, `user_id`, `book_id`, `created_from`, `created_to`, `q`
+- popular titles filters: `date_from`, `date_to`, `top`, `q`
+- inventory filters: `q`, `status`, `branch_id`
+- audit filters: `action`, `target_model`, `target_pk`, `actor_id`, `actor_username`, `date_from`, `date_to`, `q`, `include_changes=1`
+  - guardrails: unknown query params rejected (400), invalid action/date/id rejected (400)
+  - safety: default audit lookback window = last 90 days when no date filters are provided
+  - csv export cap: `?export=csv` uses `limit` (default 500, max 1000)
+
+Frontend Admin Integration (Milestone 3 - Shrey)
+------------------------------------------------
+GET    /api/books/
+POST   /api/books/
+GET    /api/books/{book_id_or_prefixed_ref}/
+PUT    /api/books/{book_id_or_prefixed_ref}/
+PATCH  /api/books/{book_id_or_prefixed_ref}/
+DELETE /api/books/{book_id_or_prefixed_ref}/
+
+GET    /api/students/{studentNumber}/
+PATCH  /api/students/{studentNumber}/
+POST   /api/students/{studentNumber}/fines/
+POST   /api/students/{studentNumber}/notes/
+POST   /api/users/
+GET    /api/settings/
+PATCH  /api/settings/
+
+Notes:
+- `book_id_or_prefixed_ref` accepts `123`, `B123`, or `#B123`.
+- Student status values: `ACTIVE` or `SUSPENDED`.
+- All routes above are admin-only (staff JWT required).
+
+Events and Registration Flow (Milestone 4)
+------------------------------------------
+GET  /api/events-news/                 (public feed for events/news page)
+GET  /api/events-registrations/        (auth required; students get own, admin/librarian get all)
+POST /api/events-registrations/        (auth required; student event registration)
+
+Notes:
+- `POST /api/events-registrations/` requires `eventId` and accepts optional `note`.
+- Duplicate registration returns `409 Conflict` with existing registration payload.
+
+Role Expectations (high-level)
+------------------------------
+- Student: auth, /api/me, catalog read/search, student dashboard.
+- Librarian/Admin (staff): circulation issue/return, catalog create/update/delete.
+- Admin: admin dashboard and fine admin actions.
+
+Security (Rate limiting)
+------------------------
+- Global throttles enabled (anon + user) and endpoint-specific throttles applied.
+- Typical 429-sensitive scopes:
+  - auth login/register/refresh
+  - health checks
+  - admin reports and audit endpoints
+

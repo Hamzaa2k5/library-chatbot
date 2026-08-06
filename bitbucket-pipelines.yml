@@ -1,0 +1,79 @@
+image: python:3.12-slim
+
+pipelines:
+  default:
+    - step:
+        name: Backend Release Gate
+        caches:
+          - pip
+        script:
+          - python -m pip install --upgrade pip
+          - pip install -r backend/requirements.txt -r backend/ml/requirements.txt
+          - cd backend
+          - python scripts/release_gate.py
+    - step:
+        name: E2E Playwright
+        image: mcr.microsoft.com/playwright/python:v1.52.0-jammy
+        caches:
+          - pip
+        script:
+          - python -m pip install --upgrade pip
+          - pip install -r backend/requirements.txt -r e2e/requirements.txt
+          - cd backend
+          - python manage.py migrate
+          - python scripts/seed_e2e_users.py
+          - python manage.py runserver 127.0.0.1:8000 --noreload &
+          - cd ..
+          - python -m http.server 5500 --bind 127.0.0.1 --directory frontend/initial-web-page &
+          - python - <<'PY'
+import time, urllib.request
+for _ in range(60):
+    try:
+        urllib.request.urlopen("http://127.0.0.1:8000/api/health/", timeout=2)
+        urllib.request.urlopen("http://127.0.0.1:5500/admin-login.html", timeout=2)
+        break
+    except Exception:
+        time.sleep(1)
+else:
+    raise SystemExit("Services did not start in time")
+PY
+          - pytest -q e2e
+
+  pull-requests:
+    "**":
+      - step:
+          name: Backend Release Gate
+          caches:
+            - pip
+          script:
+            - python -m pip install --upgrade pip
+            - pip install -r backend/requirements.txt -r backend/ml/requirements.txt
+            - cd backend
+            - python scripts/release_gate.py
+      - step:
+          name: E2E Playwright
+          image: mcr.microsoft.com/playwright/python:v1.52.0-jammy
+          caches:
+            - pip
+          script:
+            - python -m pip install --upgrade pip
+            - pip install -r backend/requirements.txt -r e2e/requirements.txt
+            - cd backend
+            - python manage.py migrate
+            - python scripts/seed_e2e_users.py
+            - python manage.py runserver 127.0.0.1:8000 --noreload &
+            - cd ..
+            - python -m http.server 5500 --bind 127.0.0.1 --directory frontend/initial-web-page &
+            - python - <<'PY'
+import time, urllib.request
+for _ in range(60):
+    try:
+        urllib.request.urlopen("http://127.0.0.1:8000/api/health/", timeout=2)
+        urllib.request.urlopen("http://127.0.0.1:5500/admin-login.html", timeout=2)
+        break
+    except Exception:
+        time.sleep(1)
+else:
+    raise SystemExit("Services did not start in time")
+PY
+            - pytest -q e2e

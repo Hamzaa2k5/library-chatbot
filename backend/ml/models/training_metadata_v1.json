@@ -1,0 +1,33 @@
+{
+  "model_version": "v1",
+  "sklearn_version": "1.5.2",
+  "trained_at_utc": "2026-03-25T12:07:45.554038+00:00",
+  "train_rows": 361,
+  "val_rows": 91,
+  "train_intent_counts": {
+    "check_availability_stock": 81,
+    "account_status": 50,
+    "help_faq": 43,
+    "book_update_request": 40,
+    "search_catalog": 36,
+    "fallback": 34,
+    "renewal_request": 30,
+    "recommendation_request": 27,
+    "greeting": 20
+  },
+  "val_intent_counts": {
+    "check_availability_stock": 21,
+    "account_status": 12,
+    "help_faq": 11,
+    "book_update_request": 10,
+    "search_catalog": 9,
+    "fallback": 9,
+    "recommendation_request": 7,
+    "renewal_request": 7,
+    "greeting": 5
+  },
+  "pipeline": {
+    "vectorizer": "TfidfVectorizer(ngram_range=(1, 2))",
+    "classifier": "LogisticRegression(max_iter=1000, random_state=42)"
+  }
+}

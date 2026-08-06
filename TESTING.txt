@@ -1,0 +1,157 @@
+Testing Procedure
+
+This project uses layered testing to validate correctness and integration. Use the steps below before merging to dev.
+
+1) Unit Tests (fast)
+Run Django unit tests:
+
+cd backend
+python manage.py test
+
+Expected: all tests pass.
+
+1.1) Release Gate (required before final merge)
+This enforces migration freeze + backend regression + smoke validation:
+
+cd backend
+python scripts/release_gate.py
+
+Expected: script completes with "[release-gate] all checks passed"
+
+1.2) ML/chatbot regression (pytest)
+Install ML test/runtime deps once:
+
+pip install -r backend/ml/requirements.txt
+
+Run ML regression suite:
+
+python -m pytest -c backend/ml/pytest.ini backend/ml/tests -q
+
+Expected: all tests pass (intent/entity/chat flow).
+
+2) Integration Smoke Test (live server)
+This verifies the main API paths: auth, catalog, circulation, dashboards, schema/docs.
+
+cd backend
+python manage.py migrate
+python manage.py runserver 127.0.0.1:8000
+
+In a second terminal:
+
+python backend/test_api_smoke.py
+
+Expected: "Smoke test OK" with all status codes as 200/201/400/403/409 where expected.
+
+2.1) Chatbot UAT (live server)
+With backend server running:
+
+python backend/scripts/uat_chatbot_api.py
+
+Expected: "Chatbot UAT OK"
+Checks:
+- register/login auth flow for chatbot user
+- `/api/v1/ml/predict-intent/`
+- `/api/v1/ml/chat/` multi-turn flow
+- `/api/v1/ml/sessions/{session_id}/history/`
+- LLM compatibility contract field: `llm_used`
+
+2.2) Chatbot benchmark (offline APIClient)
+Runs production-style chatbot benchmark with 300+ graded cases, retrieval metrics, and trace grading:
+
+python backend/scripts/eval_chatbot_benchmark.py
+
+Expected:
+- enforces thresholds:
+  - total cases >= 320
+  - pass rate >= configured minimum
+  - intent accuracy >= configured minimum
+  - 5xx count <= configured maximum
+  - strict tool rate >= configured minimum
+- prints summary with intent accuracy/pass rate/fallback rate/server error count
+- prints router/entity-link/calibration metrics:
+  - strict tool rate
+  - router source rate
+  - topic link accuracy
+  - confidence-band distribution
+- prints retrieval top-1/top-3/top-5 accuracy
+- writes:
+  - `backend/chatbot/eval/benchmark_latest.json`
+  - `backend/chatbot/eval/BENCHMARK_REPORT.md`
+- includes trace-grade details per case for failure localization:
+  - fail reasons (`intent_mismatch`, `missing_grounded_evidence`, `http_5xx`, etc.)
+  - tool-call metadata (`tool_name`, `tool_policy`, `tool_validation_errors`)
+  - grounded evidence count and abstain markers
+
+3) Manual API Spot Checks (optional)
+- Health: GET /api/health/
+- Docs: GET /api/docs/
+- Search: GET /api/v1/catalog/search/?q=test
+- New arrivals: GET /api/v1/catalog/feeds/new-arrivals/
+- Trending: GET /api/v1/catalog/feeds/trending/
+- SSO login URL: GET /api/auth/sso/login-url/
+- SSO callback: POST /api/auth/sso/callback/ (requires provider code/state)
+- Logout/revocation: POST /api/auth/logout/ with refresh token payload
+- Chat intent: POST /api/v1/ml/predict-intent/
+- Chat orchestration: POST /api/v1/ml/chat/ (authenticated)
+- Chat history: GET /api/v1/ml/sessions/{session_id}/history/ (authenticated)
+
+4) Frontend Integration (home page + admin dashboard)
+Set frontend/initial-web-page/config.js:
+
+window.APP_CONFIG = {
+  apiBase: "http://127.0.0.1:8000",
+  authMode: "api",
+  storage: {
+    accessToken: "accessToken",
+    refreshToken: "refreshToken",
+    currentUser: "currentUser"
+  }
+};
+
+Open frontend/initial-web-page/index.html and check:
+- Search returns results
+- New Arrivals and Trending render cards
+
+Open frontend/initial-web-page/admin-login.html and check:
+- Admin login succeeds and redirects to admin-dashboard.html
+- Books CRUD actions succeed
+- Student search/actions (fine, note, status) succeed
+- Add User and System Settings save succeed
+- Recent Activity list updates from audit API
+
+5) Browser E2E (Playwright)
+Install E2E dependencies:
+
+pip install -r e2e/requirements.txt
+playwright install chromium
+
+Run:
+
+python backend/manage.py migrate
+python backend/scripts/seed_full_demo_data.py
+python backend/manage.py runserver 127.0.0.1:8000 --noreload
+python -m http.server 5500 --bind 127.0.0.1 --directory frontend/initial-web-page
+pytest -q e2e
+
+6) Production Readiness Drill
+Validate prod env:
+
+python backend/scripts/validate_prod_env.py --env-file deploy/.env.prod
+
+Run dockerized backup/restore drill:
+
+powershell -ExecutionPolicy Bypass -File deploy/scripts/prod_stack_drill.ps1 -EnvFile deploy/.env.prod
+
+Notes
+- If a migration was added (e.g., circulation renewal_count), run python manage.py migrate before smoke tests.
+- E2E suite covers admin dashboard flows, student route guards, and circulation borrow/return API flow using authenticated browser session.
+- Background jobs worker loop for production cron replacement:
+  - `python backend/scripts/run_background_jobs.py`
+- Chatbot model runtime can be switched using:
+  - `ML_MODEL_PATH` (artifact path)
+  - `ML_MODEL_VERSION` (response metadata label)
+- Optional LLM polish layer:
+  - `CHATBOT_LLM_ENABLED`
+  - `CHATBOT_LLM_MODEL`
+  - `OPENAI_API_KEY`
+  - `OPENAI_BASE_URL`
